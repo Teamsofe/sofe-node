@@ -275,6 +275,9 @@
             <span style="font-size: 0.72rem; color: #FFB800; font-weight: 800;">📅 Month:</span>
             <select id="podiumMonthSelect" onchange="renderPodiumWinners(this.value)" style="background: transparent; border: none; color: #fff; font-size: 0.74rem; font-weight: 700; cursor: pointer; outline: none;"></select>
           </div>
+          <button class="btn btn-ghost btn-sm" onclick="if(window.showPanel) window.showPanel('payments', document.querySelector('[data-panel=\'payments\']')); if(window.switchPayTab) switchPayTab('rewards', document.getElementById('payTabBtnRewards'));" style="border: 1px solid rgba(16,185,129,0.4); color: #10b981;">
+            📜 Financial Rewards Log &rarr;
+          </button>
           <button class="btn btn-ghost btn-sm" onclick="switchSettingsTab('platform', document.querySelector('#settingsSubTabs button:first-child')); if(window.showPanel) window.showPanel('settings', document.querySelector('[data-panel=\'settings\']'));" style="border: 1px solid rgba(200,215,240,0.25);">
             ⚙️ Modify Prize Rates
           </button>
@@ -1468,6 +1471,7 @@
       <button class="sub-tab" onclick="switchPayTab('bank',this)">Bank transfers</button>
       <button class="sub-tab" onclick="switchPayTab('paystack',this)">Paystack</button>
       <button class="sub-tab" onclick="switchPayTab('commissions',this)">Commissions</button>
+      <button class="sub-tab" id="payTabBtnRewards" onclick="switchPayTab('rewards',this)">Financial Rewards Log</button>
     </div>
     <div id="pay-tab-all">
       <div class="filter-row">
@@ -1481,6 +1485,43 @@
     <div id="pay-tab-bank" style="display:none;"><div id="bankTransferList"><div class="empty-state"><div class="empty-state-text">Connect Firebase</div></div></div></div>
     <div id="pay-tab-paystack" style="display:none;"><div class="empty-state"><div class="empty-state-text">Connect Firebase</div></div></div>
     <div id="pay-tab-commissions" style="display:none;"><div class="table-wrap"><table><thead><tr><th>Referrer</th><th>Referee</th><th>Course</th><th>Commission</th><th>Status</th><th>Action</th></tr></thead><tbody id="commissionsTable"><tr><td colspan="6"><div class="empty-state"><div class="empty-state-text">Connect Firebase</div></div></td></tr></tbody></table></div></div>
+    <div id="pay-tab-rewards" style="display:none;">
+      <div class="stats-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:1rem;">
+        <div class="stat-card green"><div class="stat-label">Total Wallet Rewards</div><div class="stat-num" id="rewStatTotal">—</div></div>
+        <div class="stat-card orange"><div class="stat-label">Leaderboard Prizes</div><div class="stat-num" id="rewStatLeaderboard">—</div></div>
+        <div class="stat-card"><div class="stat-label">Bounty Prizes</div><div class="stat-num" id="rewStatBounty">—</div></div>
+        <div class="stat-card"><div class="stat-label">Earned Commissions</div><div class="stat-num" id="rewStatCommissions">—</div></div>
+      </div>
+      <div class="filter-row" style="margin-bottom:.75rem;">
+        <button class="filter-btn active" onclick="filterRewardsLog('all',this)">All Financial Rewards</button>
+        <button class="filter-btn" onclick="filterRewardsLog('leaderboard_prize',this)">Leaderboard Prizes</button>
+        <button class="filter-btn" onclick="filterRewardsLog('bounty_prize',this)">Bounty Prizes</button>
+        <button class="filter-btn" onclick="filterRewardsLog('commission',this)">Earned Commissions</button>
+        <input class="search-input" id="rewardsSearchInput" placeholder="Search recipient or description…" style="margin-left:auto;" oninput="renderFinancialRewardsTable()"/>
+        <button class="btn btn-ghost btn-sm" onclick="loadFinancialRewardsTab()" style="border:1px solid var(--border);">🔄 Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <div class="table-head">
+          <span class="table-title">Backend Financial Rewards &amp; Payouts Ledger</span>
+          <span style="font-size:.7rem;color:var(--muted);">Includes wallet_transactions, commissions &amp; legacy settlement audit</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Date (WAT)</th>
+              <th>Recipient</th>
+              <th>Category</th>
+              <th>Details / Source</th>
+              <th style="text-align:right;">Amount</th>
+              <th>Audit Status</th>
+            </tr>
+          </thead>
+          <tbody id="financialRewardsTable">
+            <tr><td colspan="6"><div class="empty-state"><div class="empty-state-text">Click Financial Rewards Log to load backend ledger</div></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
 
   <!-- ═══ XP & BADGES ═══ -->
@@ -1596,7 +1637,13 @@
         <input class="search-input" id="xpLogSearchInput" placeholder="Search student…" style="margin-left:auto;" oninput="filterXpLogTable()"/>
       </div>
       <div class="table-wrap">
-        <div class="table-head"><span class="table-title">XP transaction log</span></div>
+        <div class="table-head" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;">
+          <span class="table-title">XP transaction log</span>
+          <div style="display:flex;align-items:center;gap:.6rem;">
+            <span id="xpLogLiveBadge" style="font-size:.68rem;font-weight:700;color:#10b981;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.3);padding:.2rem .55rem;border-radius:999px;">🟢 Live Sync</span>
+            <button class="btn btn-ghost btn-sm" onclick="loadAdminXpLog(true)" style="border:1px solid var(--border);padding:.25rem .6rem;font-size:.7rem;">🔄 Refresh</button>
+          </div>
+        </div>
         <div id="xpLogList">
           <div class="empty-state"><div class="empty-state-icon">⚡</div><div class="empty-state-text">Connect Firebase to load XP log</div></div>
         </div>
@@ -3603,47 +3650,88 @@ function loadXpData() {
 var _xpLogDocs = [];      // cached raw docs from the last fetch
 var _xpLogUsersMap = {};  // cached uid -> user data
 var _xpLogActiveFilter = 'all'; // 'all' | 'manual' | 'modules' | 'deductions'
+var _xpLogUnsubscribe = null;
 
-async function loadAdminXpLog() {
+function _xpLogTsMillis(d) {
+  var val = d.claimed_at || d.created_at || d.timestamp;
+  if (!val) return 0;
+  if (val.toMillis) return val.toMillis();
+  if (val._seconds) return val._seconds * 1000;
+  var parsed = new Date(val).getTime();
+  return isNaN(parsed) ? 0 : parsed;
+}
+
+async function _processXpLogSnapshot(xpSnap) {
   var listEl = document.getElementById('xpLogList');
   if (!listEl) return;
-  listEl.innerHTML = '<div class="empty-state"><div class="empty-state-text">⏳ Loading XP log…</div></div>';
 
-  try {
-    // 'xp' collection — daily claims + manual XP events + Cloud-Function-driven
-    // awards (referral bonuses, course completion). NO orderBy here — a doc
-    // missing claimed_at would be silently excluded from an ordered query
-    // rather than raising an error. Fetch everything, sort client-side instead.
-    var xpSnap = await getDocs(collection(db, 'xp'));
+  if (xpSnap.empty) {
+    _xpLogDocs = [];
+    listEl.innerHTML = '<div class="empty-state"><div class="empty-state-icon">⚡</div><div class="empty-state-text">No XP events yet</div></div>';
+    return;
+  }
 
-    if (xpSnap.empty) {
-      _xpLogDocs = [];
-      listEl.innerHTML = '<div class="empty-state"><div class="empty-state-icon">⚡</div><div class="empty-state-text">No XP events yet</div></div>';
-      return;
-    }
+  _xpLogDocs = xpSnap.docs.slice().sort(function(a, b) {
+    return _xpLogTsMillis(b.data()) - _xpLogTsMillis(a.data());
+  }).slice(0, 200);
 
-    _xpLogDocs = xpSnap.docs.slice().sort(function(a, b) {
-      var ta = a.data().claimed_at?.toMillis ? a.data().claimed_at.toMillis() : 0;
-      var tb = b.data().claimed_at?.toMillis ? b.data().claimed_at.toMillis() : 0;
-      return tb - ta; // newest first
-    }).slice(0, 100);
+  // Seed map from _allStudents cache first to minimize reads
+  if (Array.isArray(window._allStudents)) {
+    window._allStudents.forEach(function(st) {
+      var id = st.uid || st.id;
+      if (id && !_xpLogUsersMap[id]) _xpLogUsersMap[id] = st;
+    });
+  }
 
-    // Collect unique user_ids (students) AND awarded_by uids (admins) to
-    // batch-fetch names for both in one combined pass.
-    var uids = [...new Set(_xpLogDocs.map(d => d.data().user_id).filter(Boolean))];
-    var adminUids = [...new Set(_xpLogDocs.map(d => d.data().awarded_by).filter(Boolean))];
-    var allUidsToFetch = [...new Set([...uids, ...adminUids])];
-    _xpLogUsersMap = {};
-    await Promise.all(allUidsToFetch.slice(0, 80).map(async uid => {
+  var uids = [...new Set(_xpLogDocs.map(function(d) { return d.data().user_id; }).filter(Boolean))];
+  var adminUids = [...new Set(_xpLogDocs.map(function(d) { return d.data().awarded_by; }).filter(Boolean))];
+  var missingUids = [...new Set([...uids, ...adminUids])].filter(function(uid) { return !_xpLogUsersMap[uid]; });
+
+  if (missingUids.length > 0) {
+    await Promise.all(missingUids.slice(0, 120).map(async function(uid) {
       try {
         var uSnap = await getDoc(doc(db, 'users', uid));
         if (uSnap.exists()) _xpLogUsersMap[uid] = uSnap.data();
-      } catch(e) {}
+      } catch (e) {}
     }));
+  }
 
-    renderXpLogTable();
+  var badge = document.getElementById('xpLogLiveBadge');
+  if (badge) {
+    var nowWat = new Date().toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    badge.textContent = '🟢 Live Sync · ' + nowWat;
+  }
 
-  } catch(e) {
+  renderXpLogTable();
+}
+
+async function loadAdminXpLog(forceOneShot) {
+  var listEl = document.getElementById('xpLogList');
+  if (!listEl) return;
+
+  if (!_xpLogDocs.length || forceOneShot) {
+    listEl.innerHTML = '<div class="empty-state"><div class="empty-state-text">⏳ Syncing live XP log…</div></div>';
+  }
+
+  try {
+    // Use real-time onSnapshot listener if available so XP log stays live-synced
+    if (typeof window.onSnapshot === 'function' && !forceOneShot) {
+      if (_xpLogUnsubscribe) {
+        _xpLogUnsubscribe();
+        _xpLogUnsubscribe = null;
+      }
+      _xpLogUnsubscribe = window.onSnapshot(collection(db, 'xp'), function(snap) {
+        _processXpLogSnapshot(snap);
+      }, function(err) {
+        console.error('[ADMIN-XP-LOG-LIVE]', err.message);
+        listEl.innerHTML = '<div class="empty-state"><div class="empty-state-text">Error syncing live XP log: ' + err.message + '</div></div>';
+      });
+      return;
+    }
+
+    var xpSnap = await getDocs(collection(db, 'xp'));
+    await _processXpLogSnapshot(xpSnap);
+  } catch (e) {
     console.error('[ADMIN-XP-LOG]', e.message);
     listEl.innerHTML = '<div class="empty-state"><div class="empty-state-text">Error loading XP log: ' + e.message + '</div></div>';
   }
@@ -4465,14 +4553,20 @@ function switchEnrolTab(id, el) {
   }
 }
 function switchPayTab(id, el) {
-  ['all','bank','paystack','commissions'].forEach(t => document.getElementById('pay-tab-'+t).style.display = 'none');
-  document.getElementById('pay-tab-'+id).style.display = '';
+  ['all','bank','paystack','commissions','rewards'].forEach(t => {
+    const pane = document.getElementById('pay-tab-'+t);
+    if (pane) pane.style.display = 'none';
+  });
+  const target = document.getElementById('pay-tab-'+id);
+  if (target) target.style.display = '';
   document.querySelectorAll('#panel-payments .sub-tab').forEach(b => b.classList.remove('active'));
   if (el) el.classList.add('active');
   // Load data for tab
   if (id === 'paystack')     loadPaystackTab();
   if (id === 'commissions')  loadCommissionsTab();
+  if (id === 'rewards')      loadFinancialRewardsTab();
 }
+window.switchPayTab = switchPayTab;
 
 // ════════════════════════════════════════════════════════════════════════════
 // PAYMENTS PANEL — Load from Firestore
@@ -4950,6 +5044,235 @@ async function payCommission(referralId) {
   }
 }
 window.payCommission = payCommission;
+
+// ── FINANCIAL REWARDS & WALLET LEDGER TAB ──────────────────────────────────
+var _financialRewardRows = [];
+var _financialRewardsFilter = 'all';
+
+function _parseMsAny(val) {
+  if (!val) return 0;
+  if (val.toMillis) return val.toMillis();
+  if (val._seconds) return val._seconds * 1000;
+  const ms = new Date(val).getTime();
+  return isNaN(ms) ? 0 : ms;
+}
+
+async function loadFinancialRewardsTab() {
+  const tbody = document.getElementById('financialRewardsTable');
+  if (!tbody) return;
+  tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--muted);">⏳ Loading backend financial reward ledger…</td></tr>';
+
+  try {
+    const [wtSnap, commSnap, usersSnap] = await Promise.all([
+      getDocs(collection(db, 'wallet_transactions')).catch(() => ({ docs: [] })),
+      getDocs(collection(db, 'commissions')).catch(() => ({ docs: [] })),
+      getDocs(collection(db, 'users')).catch(() => ({ docs: [] }))
+    ]);
+
+    const userMap = {};
+    usersSnap.docs.forEach(d => { userMap[d.id] = { id: d.id, ...d.data() }; });
+
+    const rows = [];
+    const loggedWalletKeys = new Set();
+
+    let totalLbNgn = 0;
+    let totalBountyNgn = 0;
+    let totalCommNgn = 0;
+
+    // 1. wallet_transactions (authoritative backend financial rewards)
+    wtSnap.docs.forEach(d => {
+      const tx = d.data() || {};
+      const uid = tx.user_id || '';
+      const u = userMap[uid] || {};
+      const name = ((u.first_name || '') + ' ' + (u.last_name || '')).trim() || u.email || uid.slice(0, 8) || 'Unknown';
+      const amtNgn = Number(tx.amount_ngn || tx.amount || 0);
+      const amtUsd = Number(tx.amount_usd || 0);
+      const cat = tx.category || (tx.type === 'debit' ? 'withdrawal' : 'reward');
+      const ms = _parseMsAny(tx.created_at);
+
+      if (cat === 'leaderboard_prize') totalLbNgn += amtNgn;
+      else if (cat === 'bounty_prize') totalBountyNgn += amtNgn;
+
+      loggedWalletKeys.add(`${uid}_${tx.period_id || ''}_${amtNgn}`);
+
+      rows.push({
+        id: d.id,
+        ms,
+        name,
+        email: u.email || '',
+        uid,
+        category: cat,
+        title: tx.title || 'Wallet Credit',
+        details: tx.period_label || tx.period_id || tx.bounty_id || 'wallet_transactions',
+        amtNgn,
+        amtUsd,
+        status: tx.type === 'debit' ? 'Debited' : 'Verified Ledger'
+      });
+    });
+
+    // 2. Non-zero referral commissions from collection 'commissions'
+    commSnap.docs.forEach(d => {
+      const c = d.data() || {};
+      const amt = Number(c.amount || 0);
+      if (amt <= 0) return;
+      const uid = c.user_id || '';
+      const u = userMap[uid] || {};
+      const name = ((u.first_name || '') + ' ' + (u.last_name || '')).trim() || u.email || uid.slice(0, 8) || 'Unknown';
+      const ms = _parseMsAny(c.created_at);
+      totalCommNgn += amt;
+
+      rows.push({
+        id: d.id,
+        ms,
+        name,
+        email: u.email || '',
+        uid,
+        category: 'commission',
+        title: c.description || 'Referral Commission',
+        details: `From ${c.payer_email || c.payer_uid || 'referee'} · ${c.course_id || ''}`,
+        amtNgn: amt,
+        amtUsd: 0,
+        status: c.status === 'paid' ? 'Paid' : (c.status || 'Pending')
+      });
+    });
+
+    // 3. Audit fallback: surface legacy direct wallet credits in users.leaderboardHistory or users.wallet_balance without a wallet_transactions doc
+    usersSnap.docs.forEach(d => {
+      const u = d.data() || {};
+      const uid = d.id;
+      const name = ((u.first_name || '') + ' ' + (u.last_name || '')).trim() || u.email || uid;
+      const history = Array.isArray(u.leaderboardHistory) ? u.leaderboardHistory : [];
+      let historySum = 0;
+
+      history.forEach((h, idx) => {
+        const amtNgn = Number(h.reward_ngn || 0);
+        const periodId = h.month || h.period_id || '';
+        historySum += amtNgn;
+        if (!loggedWalletKeys.has(`${uid}_${periodId}_${amtNgn}`)) {
+          totalLbNgn += amtNgn;
+          rows.push({
+            id: `legacy_${uid}_${idx}`,
+            ms: _parseMsAny(h.rewardedAt),
+            name,
+            email: u.email || '',
+            uid,
+            category: 'leaderboard_prize',
+            title: `Rank #${h.rank || '?'} Leaderboard Reward (${h.month_label || periodId})`,
+            details: `Legacy settlement credit · ${h.xp || 0} XP`,
+            amtNgn,
+            amtUsd: Number(h.reward_usd || 0),
+            status: 'Legacy Credit (No Tx Doc)'
+          });
+        }
+      });
+
+      const bal = Number(u.wallet_balance || 0);
+      const txSumForUser = rows.filter(r => r.uid === uid && r.category !== 'commission').reduce((s, r) => s + r.amtNgn, 0);
+      if (bal > txSumForUser) {
+        const unexplained = bal - txSumForUser;
+        rows.push({
+          id: `unlogged_bal_${uid}`,
+          ms: _parseMsAny(u.updated_at),
+          name,
+          email: u.email || '',
+          uid,
+          category: 'leaderboard_prize',
+          title: 'Direct Wallet Balance Credit (Pre-Ledger)',
+          details: `Current balance: ₦${bal.toLocaleString('en-NG')} · Leaderboard Wins: ${u.leaderboardWinsCount || u.leaderboard_wins_count || 0}`,
+          amtNgn: unexplained,
+          amtUsd: 0,
+          status: 'Unlogged Balance'
+        });
+      }
+    });
+
+    rows.sort((a, b) => b.ms - a.ms);
+    _financialRewardRows = rows;
+
+    const totalWalletNgn = totalLbNgn + totalBountyNgn;
+    const setEl = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setEl('rewStatTotal', '₦' + totalWalletNgn.toLocaleString('en-NG'));
+    setEl('rewStatLeaderboard', '₦' + totalLbNgn.toLocaleString('en-NG'));
+    setEl('rewStatBounty', '₦' + totalBountyNgn.toLocaleString('en-NG'));
+    setEl('rewStatCommissions', '₦' + totalCommNgn.toLocaleString('en-NG'));
+
+    renderFinancialRewardsTable();
+  } catch (err) {
+    console.error('[FINANCIAL-REWARDS]', err);
+    tbody.innerHTML = '<tr><td colspan="6" style="color:#ff7070;text-align:center;padding:1.5rem;">Error loading rewards ledger: ' + err.message + '</td></tr>';
+  }
+}
+window.loadFinancialRewardsTab = loadFinancialRewardsTab;
+
+function filterRewardsLog(cat, btn) {
+  _financialRewardsFilter = cat;
+  if (btn && btn.parentElement) {
+    btn.parentElement.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  renderFinancialRewardsTable();
+}
+window.filterRewardsLog = filterRewardsLog;
+
+function renderFinancialRewardsTable() {
+  const tbody = document.getElementById('financialRewardsTable');
+  if (!tbody) return;
+  const search = (document.getElementById('rewardsSearchInput')?.value || '').trim().toLowerCase();
+
+  const filtered = _financialRewardRows.filter(r => {
+    if (_financialRewardsFilter !== 'all' && r.category !== _financialRewardsFilter) return false;
+    if (search) {
+      const hay = `${r.name} ${r.email} ${r.title} ${r.details}`.toLowerCase();
+      if (!hay.includes(search)) return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state"><div class="empty-state-icon">💸</div><div class="empty-state-text">No financial reward transactions match this filter</div></div></td></tr>';
+    return;
+  }
+
+  const fmtDate = (ms) => {
+    if (!ms) return '—';
+    const d = new Date(ms);
+    return d.toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' }) + ' ' + d.toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' });
+  };
+
+  tbody.innerHTML = filtered.map(r => {
+    const catBadge = r.category === 'leaderboard_prize'
+      ? '<span class="badge badge-orange">🏆 Leaderboard Prize</span>'
+      : r.category === 'bounty_prize'
+        ? '<span class="badge badge-blue">🎯 Bounty Prize</span>'
+        : r.category === 'commission'
+          ? '<span class="badge badge-green">🤝 Commission</span>'
+          : '<span class="badge badge-gray">💸 Wallet Tx</span>';
+
+    const statusBadge = r.status.includes('Legacy') || r.status.includes('Unlogged')
+      ? `<span class="badge badge-orange" title="Credited directly to user wallet before ledger logging">${r.status}</span>`
+      : r.status === 'Verified Ledger' || r.status === 'Paid'
+        ? `<span class="badge badge-green">✓ ${r.status}</span>`
+        : `<span class="badge badge-gray">${r.status}</span>`;
+
+    return `<tr>
+      <td style="font-size:.74rem;color:var(--muted);">${fmtDate(r.ms)}</td>
+      <td>
+        <div style="font-weight:600;font-size:.82rem;">${r.name}</div>
+        <div style="font-size:.68rem;color:var(--muted);">${r.email || r.uid}</div>
+      </td>
+      <td>${catBadge}</td>
+      <td>
+        <div style="font-size:.8rem;font-weight:600;">${r.title}</div>
+        <div style="font-size:.68rem;color:var(--muted);">${r.details}</div>
+      </td>
+      <td style="text-align:right;font-weight:800;color:var(--green);">
+        ₦${r.amtNgn.toLocaleString('en-NG')}${r.amtUsd > 0 ? `<div style="font-size:.66rem;color:var(--muted);font-weight:600;">($${r.amtUsd})</div>` : ''}
+      </td>
+      <td>${statusBadge}</td>
+    </tr>`;
+  }).join('');
+}
+window.renderFinancialRewardsTable = renderFinancialRewardsTable;
 
 // ════════════════════════════════════════════════════════════════════════════
 // ENROLMENTS & COURSE PROGRESS ANALYTICS HUB
@@ -8832,124 +9155,22 @@ window.settleLeaderboardPodium = async function() {
       }
     } catch(e) {}
 
-    var prizes = [
-      { rank: 1, usd: prize1st, ngn: Math.round(prize1st * usdRate) },
-      { rank: 2, usd: prize2nd, ngn: Math.round(prize2nd * usdRate) },
-      { rank: 3, usd: prize3rd, ngn: Math.round(prize3rd * usdRate) }
-    ];
-
-    var settledWinnersList = [];
-    var totalNgn = 0;
-    var totalUsd = 0;
-    var adminEmail = (auth.currentUser ? auth.currentUser.email : 'Admin');
-
-    for (var i = 0; i < winners.length && i < 3; i++) {
-      var w = winners[i];
-      var p = prizes[i];
-      var userId = w.id;
-      if (!userId) continue;
-
-      var userRef = doc(db, 'users', userId);
-      var userSnap = await getDoc(userRef);
-      var uData = userSnap.exists() ? userSnap.data() : {};
-
-      var boostBaseTime = Date.now();
-      if (uData.affiliateBoostExpiresAt) {
-        var currExp = uData.affiliateBoostExpiresAt.toDate
-          ? uData.affiliateBoostExpiresAt.toDate()
-          : new Date(uData.affiliateBoostExpiresAt);
-        if (currExp && !isNaN(currExp.getTime()) && currExp.getTime() > boostBaseTime) {
-          boostBaseTime = currExp.getTime();
-        }
-      }
-      var newBoostExpiresAt = new Date(boostBaseTime + 30 * 24 * 60 * 60 * 1000);
-      var updatedWins = (Number(uData.leaderboardWinsCount || uData.leaderboard_wins_count || 0)) + 1;
-
-      var historyEntry = {
-        month: targetPeriod,
-        month_label: periodLabel,
-        rank: p.rank,
-        xp: Number(w.xp_this_period || 0),
-        reward_usd: p.usd,
-        reward_ngn: p.ngn,
-        rewardedAt: new Date().toISOString()
-      };
-
-      var existingHistory = Array.isArray(uData.leaderboardHistory) ? uData.leaderboardHistory : [];
-
-      await updateDoc(userRef, {
-        wallet_balance: increment(p.ngn),
-        leaderboardWinsCount: updatedWins,
-        leaderboard_wins_count: updatedWins,
-        affiliateBoostExpiresAt: newBoostExpiresAt.toISOString(),
-        leaderboardHistory: [...existingHistory, historyEntry],
-        pendingCelebration: {
-          type: 'leaderboard',
-          period_id: targetPeriod,
-          period_label: periodLabel,
-          rank: p.rank,
-          reward_usd: p.usd,
-          reward_ngn: p.ngn,
-          xpEarned: Number(w.xp_this_period || 0),
-          multiplierCount: updatedWins,
-          multiplierText: updatedWins + 'X Top Leaderboard Winner',
-          timestamp: Date.now()
-        }
-      });
-
-      await addDoc(collection(db, 'wallet_transactions'), {
-        user_id: userId,
-        type: 'credit',
-        category: 'leaderboard_prize',
-        title: 'Rank #' + p.rank + ' Leaderboard Season Prize (' + periodLabel + ')',
-        amount_usd: p.usd,
-        amount_ngn: p.ngn,
-        period_id: targetPeriod,
-        period_label: periodLabel,
-        created_at: serverTimestamp()
-      });
-
-      await addDoc(collection(db, 'notifications'), {
-        user_id: userId,
-        type: 'reward',
-        title: '🏆 Top 3 Season Leaderboard Winner (' + periodLabel + ')!',
-        message: 'Congratulations! You placed #' + p.rank + ' on the ' + periodLabel + ' Monthly Leaderboard with ' + (w.xp_this_period || 0) + ' XP. You received $' + p.usd + ' (₦' + p.ngn.toLocaleString('en-NG') + ') in your wallet + an upgraded 30-Day Affiliate Boost!',
-        read: false,
-        created_at: serverTimestamp()
-      });
-
-      settledWinnersList.push({
-        userId: userId,
-        name: (w.first_name || uData.first_name || 'Sofian') + ' ' + (w.last_initial || ''),
-        rank: p.rank,
-        xp: Number(w.xp_this_period || 0),
-        prizeUsd: p.usd,
-        prizeNgn: p.ngn
-      });
-      totalNgn += p.ngn;
-      totalUsd += p.usd;
+    if (typeof window._httpsCallable !== 'function' || !window._functions) {
+      throw new Error('Cloud Functions not initialized. Please refresh the page.');
     }
 
-    // Save settlement record
-    await setDoc(doc(db, 'leaderboard_settlements', targetPeriod), {
-      period_id: targetPeriod,
-      period_label: periodLabel,
-      settled: true,
-      settled_at: serverTimestamp(),
-      settled_by: adminEmail,
-      winners: settledWinnersList,
-      total_prizes_usd: totalUsd,
-      total_prizes_ngn: totalNgn
-    }, { merge: true });
+    const settleFn = window._httpsCallable(window._functions, 'settleMonthlyLeaderboard');
+    const res = await settleFn({
+      periodId: targetPeriod,
+      periodLabel: periodLabel,
+      prize1st: prize1st,
+      prize2nd: prize2nd,
+      prize3rd: prize3rd,
+      usdRate: usdRate,
+      force: !!isSettled
+    });
 
-    await setDoc(doc(db, 'leaderboard_archive', targetPeriod), {
-      period_id: targetPeriod,
-      period_label: periodLabel,
-      settled: true,
-      settled_at: serverTimestamp(),
-      settled_by: adminEmail
-    }, { merge: true });
-
+    const settledWinnersList = res?.data?.settledWinners || [];
     showToast('✓ Successfully settled ' + periodLabel + ' Leaderboard! Top ' + settledWinnersList.length + ' winners credited.', 'success');
     await window.renderPodiumWinners(targetPeriod);
     if (typeof loadAdminLeaderboard === 'function') loadAdminLeaderboard();
@@ -9111,7 +9332,7 @@ window.grantQuickBoost = function(uid) {
 // ── Single import from firebase.js ───────────────────────────────────────────
 import { auth, db, onAuthStateChanged, signOut, doc, getDoc, getDocs,
          addDoc, updateDoc, setDoc, deleteDoc, collection, query, where, orderBy, limit,
-         serverTimestamp, increment, runTransaction, writeBatch,
+         serverTimestamp, increment, runTransaction, writeBatch, onSnapshot,
          storage, ref, getDownloadURL, functions, httpsCallable }
   from './firebase.js';
 
@@ -9120,6 +9341,7 @@ window._auth = auth;
 window._signOut = signOut;
 window.db = db;
 window.auth = auth;
+window.onSnapshot = onSnapshot;
 window.storage = storage;
 window.ref = ref;
 window.getDownloadURL = getDownloadURL;

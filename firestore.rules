@@ -621,7 +621,7 @@ service cloud.firestore {
         && isOwner(resource.data.user_id)
         && onlyChanges(['read', 'read_at']);
 
-      allow create: if hasAdminRole(['super_admin', 'chief_operations', 'community_manager', 'admin']);
+      allow create: if hasAdminRole(['super_admin', 'chief_operations', 'community_manager', 'finance_admin', 'admin']);
       allow delete: if isSuperAdmin();
     }
 
@@ -811,6 +811,17 @@ service cloud.firestore {
         allow read: if isAdmin();
         allow write: if isAdmin();
       }
+    }
+
+    match /leaderboard_settlements/{periodId} {
+      allow read: if isAdmin();
+      allow write: if hasAdminRole(['super_admin', 'community_manager', 'admin']);
+    }
+
+    match /wallet_transactions/{txId} {
+      allow read: if isOwner(resource.data.user_id) || hasAdminRole(['super_admin', 'finance_admin', 'community_manager', 'admin']);
+      allow create, update: if hasAdminRole(['super_admin', 'finance_admin', 'community_manager', 'admin']);
+      allow delete: if isSuperAdmin();
     }
 
     // AI Assistant Progress Tracking: Deny ALL client reads and writes (Server Admin SDK only)

@@ -1682,6 +1682,13 @@ async function executeLeaderboardSettlement(db, options = {}) {
   const now = new Date();
   const prevMonthDate = new Date(now.getUTCFullYear(), now.getUTCMonth() - 1, 1);
   const periodId = options.periodId || `${prevMonthDate.getUTCFullYear()}-${String(prevMonthDate.getUTCMonth() + 1).padStart(2, '0')}`;
+  const periodLabel = options.periodLabel || periodId;
+
+  // Idempotency guard: prevent accidental double-payout unless force === true
+  const existingSettlementSnap = await db.collection('leaderboard_settlements').doc(periodId).get();
+  if (existingSettlementSnap.exists && existingSettlementSnap.data()?.settled === true && options.force !== true) {
+    throw new HttpsError('failed-precondition', `${periodLabel} has already been settled.`);
+  }
 
   // Fetch platform settings for configurable leaderboard rewards
   const settingsSnap = await db.collection('settings').doc('platform').get();
@@ -1787,10 +1794,12 @@ async function executeLeaderboardSettlement(db, options = {}) {
       user_id: userId,
       type: 'credit',
       category: 'leaderboard_prize',
-      title: `Rank #${rank} Leaderboard Season Prize`,
+      title: `Rank #${rank} Leaderboard Season Prize (${periodLabel})`,
       amount_usd: prize.usd,
       amount_ngn: prize.ngn,
       period_id: periodId,
+      period_label: periodLabel,
+      settled_by: options.settledBy || 'admin',
       created_at: admin.firestore.FieldValue.serverTimestamp()
     });
 
@@ -1799,8 +1808,8 @@ async function executeLeaderboardSettlement(db, options = {}) {
     batch.set(notifRef, {
       user_id: userId,
       type: 'reward',
-      title: '🏆 Top 3 Season Leaderboard Winner!',
-      message: `Congratulations! You placed #${rank} on the Monthly Leaderboard with ${lbData.xp_this_period || 0} XP. You received $${prize.usd} (₦${prize.ngn.toLocaleString('en-NG')}) in your wallet + an upgraded 30-Day Affiliate Commission Boost!`,
+      title: `🏆 Top 3 Season Leaderboard Winner (${periodLabel})!`,
+      message: `Congratulations! You placed #${rank} on the ${periodLabel} Monthly Leaderboard with ${lbData.xp_this_period || 0} XP. You received $${prize.usd} (₦${prize.ngn.toLocaleString('en-NG')}) in your wallet + an upgraded 30-Day Affiliate Commission Boost!`,
       read: false,
       created_at: admin.firestore.FieldValue.serverTimestamp()
     });
@@ -1818,28 +1827,29 @@ async function executeLeaderboardSettlement(db, options = {}) {
     rankIdx++;
   }
 
+  // Record settlement atomically in the same batch
+  batch.set(db.collection('leaderboard_settlements').doc(periodId), {
+    period_id: periodId,
+    period_label: periodLabel,
+    settled: true,
+    settled_at: admin.firestore.FieldValue.serverTimestamp(),
+    settled_by: options.settledBy || 'admin',
+    winners: results,
+    total_usd: results.reduce((sum, r) => sum + r.prizeUsd, 0),
+    total_ngn: results.reduce((sum, r) => sum + r.prizeNgn, 0),
+    total_prizes_usd: results.reduce((sum, r) => sum + r.prizeUsd, 0),
+    total_prizes_ngn: results.reduce((sum, r) => sum + r.prizeNgn, 0)
+  }, { merge: true });
+
+  batch.set(db.collection('leaderboard_archive').doc(periodId), {
+    period_id: periodId,
+    period_label: periodLabel,
+    settled: true,
+    settled_at: admin.firestore.FieldValue.serverTimestamp(),
+    settled_by: options.settledBy || 'admin'
+  }, { merge: true });
+
   await batch.commit();
-
-  // Record settlement in leaderboard_settlements
-  try {
-    await db.collection('leaderboard_settlements').doc(periodId).set({
-      period_id: periodId,
-      settled: true,
-      settled_at: admin.firestore.FieldValue.serverTimestamp(),
-      settled_by: options.settledBy || 'admin',
-      winners: results,
-      total_usd: results.reduce((sum, r) => sum + r.prizeUsd, 0),
-      total_ngn: results.reduce((sum, r) => sum + r.prizeNgn, 0)
-    }, { merge: true });
-
-    await db.collection('leaderboard_archive').doc(periodId).set({
-      settled: true,
-      settled_at: admin.firestore.FieldValue.serverTimestamp(),
-      settled_by: options.settledBy || 'admin'
-    }, { merge: true });
-  } catch (recErr) {
-    console.warn('[executeLeaderboardSettlement] Could not record settlement receipt:', recErr);
-  }
 
   return { success: true, periodId, settledWinners: results };
 }
@@ -1864,7 +1874,10 @@ exports.settleMonthlyLeaderboard = onCall(async (request) => {
     throw new HttpsError('permission-denied', 'Only Super Admins or Community Managers can settle the monthly leaderboard.');
   }
 
-  return await executeLeaderboardSettlement(db, request.data || {});
+  return await executeLeaderboardSettlement(db, {
+    ...(request.data || {}),
+    settledBy: callerData.email || request.auth.token?.email || callerUid
+  });
 });
 
 // ═══════════════════════════════════════════════════════════════════════════

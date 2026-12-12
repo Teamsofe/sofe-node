@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import EventGallery from './EventGallery';
 
 export default function BceClient() {
   const [timeLeft, setTimeLeft] = useState({ days: 45, hours: 12, mins: 30, secs: 15 });
@@ -94,6 +95,16 @@ export default function BceClient() {
           </div>
         </div>
       </section>
+
+      {/* ── PAST EDITION HIGHLIGHTS ── */}
+      <EventGallery
+        variant="bce"
+        tag="BCE 2024 Highlights"
+        title="Inside Previous "
+        titleAccent="Editions"
+        subtitle="Highlights from Blockchain Career Expo 2024 — keynote sessions, partner booths, and hundreds of builders."
+        showCtaToEvents
+      />
 
       {/* ── TICKETS ── */}
       <section id="tickets" style={{ padding: '5rem 5vw' }}>

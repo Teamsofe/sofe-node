@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import SofeIntro from './SofeIntro';
+import EventGallery from './EventGallery';
 
 export default function HomeClient() {
   const [activeTab, setActiveTab] = useState('b2c');
@@ -163,6 +164,16 @@ export default function HomeClient() {
           ))}
         </div>
       </div>
+
+      {/* ── EVENT TRACK RECORD ─────────────────────────────────────────── */}
+      <EventGallery
+        variant="strip"
+        tag="In Action Across Campuses"
+        title="Real Events. Real "
+        titleAccent="Traction."
+        subtitle="Snapshots from IRL campus activations we facilitated for global Web3 brands and our flagship conferences."
+        showCtaToEvents
+      />
 
       {/* ── ABOUT ──────────────────────────────────────────────────────── */}
       <section id="about">

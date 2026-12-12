@@ -27,7 +27,8 @@ import {
   where,
   orderBy,
   limit,
-  increment
+  increment,
+  callFunction
 } from '@/lib/firebase';
 import WinnerMultiplierBadge from '@/components/WinnerMultiplierBadge';
 import { getEffectiveAffiliateTier } from '@/lib/affiliateTiers';
@@ -658,12 +659,11 @@ export default function DashboardClient() {
     handleCopyText(url, 'Referral Link');
   };
 
-  // Daily Streak Claim
+  // Daily Streak Claim (Server-atomic via claimDailyXp Cloud Function)
   const handleDailyClaim = async () => {
     if (claimedToday || !currentUser) return;
     try {
       const todayWat = getWatDateString(new Date());
-      const yesterdayWat = getWatYesterdayString();
       const lastClaimWat = userData?.last_daily_claim ? getWatDateString(userData.last_daily_claim) : null;
 
       if (lastClaimWat === todayWat) {
@@ -671,55 +671,45 @@ export default function DashboardClient() {
         return;
       }
 
-      // If user claimed yesterday, continue streak. If missed a day (or claiming for first time), reset to 1!
-      const isYesterday = lastClaimWat === yesterdayWat;
-      const currentStoredStreak = Number(userData?.daily_streak) || 0;
-      const newStreak = isYesterday ? currentStoredStreak + 1 : 1;
-
-      let bonusXp = 0;
-      let bonusLabel = 'Daily Login';
-      if (newStreak % 100 === 0) {
-        bonusXp = 50;
-        bonusLabel = '100-Day Streak Bonus!';
-      } else if (newStreak % 30 === 0) {
-        bonusXp = 25;
-        bonusLabel = '30-Day Streak Bonus!';
-      } else if (newStreak % 7 === 0) {
-        bonusXp = 10;
-        bonusLabel = '7-Day Streak Bonus!';
+      const result = await callFunction('claimDailyXp', {});
+      const data = result?.data || {};
+      if (!data.success) {
+        throw new Error(data.message || 'Could not claim daily XP.');
       }
-      const earned = 2 + bonusXp;
+
+      const earned = Number(data.xpEarned) || 2;
+      const newStreak = Number(data.newStreak) || 1;
+      const bonusXp = Number(data.bonus) || 0;
+      const bonusLabel = bonusXp >= 50
+        ? '100-Day Streak Bonus!'
+        : bonusXp >= 25
+          ? '30-Day Streak Bonus!'
+          : bonusXp >= 10
+            ? '7-Day Streak Bonus!'
+            : 'Daily Login';
+
+      // Award milestone badge if hit
+      const milestones = { 7: 'consistent_node', 30: 'month_long_node', 100: 'century_node' };
+      if (milestones[newStreak]) {
+        try {
+          const bRef = doc(db, 'user_badges', `${currentUser.uid}_${milestones[newStreak]}`);
+          const bSnap = await getDoc(bRef);
+          if (!bSnap.exists()) {
+            await setDoc(bRef, {
+              user_id: currentUser.uid,
+              badge_id: milestones[newStreak],
+              awarded_at: serverTimestamp(),
+              source: 'streak_auto'
+            });
+          }
+        } catch (badgeErr) {
+          console.warn('[BADGE] non-fatal:', badgeErr.message);
+        }
+      }
+
       const newTotal = xpTotal + earned;
       const currentPeriodXp = Number(userData?.xp_this_period ?? userData?.monthly_xp ?? 0);
       const newPeriodXp = currentPeriodXp + earned;
-
-      // 1. Update users document
-      await updateDoc(doc(db, 'users', currentUser.uid), {
-        xp_total: newTotal,
-        daily_streak: newStreak,
-        last_daily_claim: serverTimestamp(),
-        xp_this_period: newPeriodXp,
-        monthly_xp: newPeriodXp
-      });
-
-      // 2. Append permanent transaction record in collection 'xp'
-      await addDoc(collection(db, 'xp'), {
-        user_id: currentUser.uid,
-        xp_earned: earned,
-        source: 'streak_auto',
-        bonus_label: bonusLabel,
-        claimed_at: serverTimestamp(),
-        streak_day: newStreak,
-        bonus_xp: bonusXp
-      }).catch((err) => console.warn('Could not write xp ledger doc:', err));
-
-      // 3. Keep leaderboard document in sync
-      await setDoc(doc(db, 'leaderboard', currentUser.uid), {
-        xp_total: newTotal,
-        xp_this_period: newPeriodXp,
-        daily_streak: newStreak,
-        updated_at: serverTimestamp()
-      }, { merge: true }).catch((err) => console.warn('Could not update leaderboard doc:', err));
 
       setXpTotal(newTotal);
       setDailyStreak(newStreak);
@@ -728,6 +718,7 @@ export default function DashboardClient() {
         ...prev,
         xp_total: newTotal,
         daily_streak: newStreak,
+        last_daily_claim: new Date(),
         xp_this_period: newPeriodXp,
         monthly_xp: newPeriodXp
       } : prev);
@@ -738,7 +729,14 @@ export default function DashboardClient() {
         loadUserXpLogs();
       }
     } catch (e) {
-      alert('Could not record daily claim: ' + e.message);
+      const msg = e?.message || '';
+      if (msg.toLowerCase().includes('already claimed')) {
+        setClaimedToday(true);
+        setPayoutToast('Daily XP already claimed today.');
+        setTimeout(() => setPayoutToast(null), 3500);
+        return;
+      }
+      alert('Could not record daily claim: ' + msg);
     }
   };
 

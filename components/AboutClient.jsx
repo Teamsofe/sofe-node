@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import EventGallery from './EventGallery';
 
 export default function AboutClient() {
   const [nodeSlide, setNodeSlide] = useState(0);
@@ -368,6 +369,16 @@ export default function AboutClient() {
           </div>
         </div>
       </section>
+
+      {/* ── COMMUNITY MOMENTS ── */}
+      <EventGallery
+        variant="about"
+        tag="Community Moments"
+        title="Life Across Our "
+        titleAccent="Campus Nodes"
+        subtitle="Real moments from our meetups, brand activations, and student conferences across Nigerian campuses."
+        showCtaToEvents
+      />
 
       {/* ── UN SDGS ── */}
       <section style={{ padding: '5rem 5vw' }}>

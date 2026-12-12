@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import EventGallery from './EventGallery';
 
 const services = [
   {
@@ -148,6 +149,16 @@ export default function PartnersClient() {
           </div>
         </div>
       </section>
+
+      {/* ── PAST BRAND ACTIVATIONS GALLERY ── */}
+      <EventGallery
+        variant="partners"
+        tag="IRL Brand Activations"
+        title="Events Hosted for "
+        titleAccent="Web3 Brands"
+        subtitle="From Busha and CoinW campus activations to packed university auditoriums — see our node distribution network in action."
+        showCtaToEvents
+      />
 
       {/* ── WHY SOFE NODE ── */}
       <section id="why">
