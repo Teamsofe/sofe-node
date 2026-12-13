@@ -16,7 +16,8 @@ import {
   getDoc,
   query,
   where,
-  serverTimestamp
+  serverTimestamp,
+  runTransaction
 } from '@/lib/firebase';
 
 /* ── Account-type configuration ───────────────────────────────────── */
@@ -358,9 +359,27 @@ export default function SignupClient() {
 
       setNodeWhatsappLink(whatsapp);
 
+      // 5b. Auto-issue next sequential Sofian ID atomically from counters/sofian_id
+      let assignedSofianId = null;
+      try {
+        assignedSofianId = await runTransaction(db, async (tx) => {
+          const counterRef = doc(db, 'counters', 'sofian_id');
+          const counterSnap = await tx.get(counterRef);
+          const currVal = counterSnap.exists() ? (Number(counterSnap.data().value) || 0) : 0;
+          const nextVal = currVal + 1;
+          tx.set(counterRef, { value: nextVal, updated_at: serverTimestamp() }, { merge: true });
+          return 'SN-' + String(nextVal).padStart(6, '0');
+        });
+      } catch (idErr) {
+        console.warn('Client sofian_id allocation fallback to server trigger:', idErr.message);
+      }
+
+      const refInputUpper = form.referralCode.trim() ? form.referralCode.trim().toUpperCase() : null;
+
       // 6. Create user document in Firestore (Country & State reflect directly into user dashboard settings)
       const userDocData = {
         uid: user.uid,
+        sofian_id: assignedSofianId,
         first_name: form.firstName.trim(),
         last_name: form.lastName.trim(),
         email: form.email.trim().toLowerCase(),
@@ -376,7 +395,8 @@ export default function SignupClient() {
         xp_tier: 'Genesis',
         wallet_balance: 0,
         referral_code: myRefCode,
-        referred_by_code: form.referralCode.trim() ? form.referralCode.trim().toUpperCase() : null,
+        referred_by: refInputUpper,
+        referred_by_code: refInputUpper,
         chapter_id: isOrgAccount ? null : resolvedChapterId,
         node_label: isOrgAccount ? null : resolvedNodeLabel,
         source: form.source || '',

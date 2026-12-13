@@ -1486,24 +1486,51 @@
     <div id="pay-tab-paystack" style="display:none;"><div class="empty-state"><div class="empty-state-text">Connect Firebase</div></div></div>
     <div id="pay-tab-commissions" style="display:none;"><div class="table-wrap"><table><thead><tr><th>Referrer</th><th>Referee</th><th>Course</th><th>Commission</th><th>Status</th><th>Action</th></tr></thead><tbody id="commissionsTable"><tr><td colspan="6"><div class="empty-state"><div class="empty-state-text">Connect Firebase</div></div></td></tr></tbody></table></div></div>
     <div id="pay-tab-rewards" style="display:none;">
-      <div class="stats-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:1rem;">
-        <div class="stat-card green"><div class="stat-label">Total Wallet Rewards</div><div class="stat-num" id="rewStatTotal">—</div></div>
+      <div class="stats-grid" style="grid-template-columns:repeat(5,1fr);margin-bottom:1rem;">
+        <div class="stat-card green"><div class="stat-label">Total Settled Rewards</div><div class="stat-num" id="rewStatTotal">—</div></div>
         <div class="stat-card orange"><div class="stat-label">Leaderboard Prizes</div><div class="stat-num" id="rewStatLeaderboard">—</div></div>
         <div class="stat-card"><div class="stat-label">Bounty Prizes</div><div class="stat-num" id="rewStatBounty">—</div></div>
         <div class="stat-card"><div class="stat-label">Earned Commissions</div><div class="stat-num" id="rewStatCommissions">—</div></div>
+        <div class="stat-card blue"><div class="stat-label">Total Disbursed (Paid)</div><div class="stat-num" id="rewStatPaidDisbursed">—</div></div>
       </div>
+
+      <!-- Payout / Withdrawal Requests Queue -->
+      <div class="table-wrap" style="margin-bottom:1.25rem;border-color:rgba(255,138,0,.22);">
+        <div class="table-head">
+          <span class="table-title">🏦 User Payout &amp; Withdrawal Requests</span>
+          <span style="font-size:.7rem;color:var(--muted);">Review pending withdrawal claims (28th–30th schedule) &amp; mark paid with proof</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Requested</th>
+              <th>Recipient</th>
+              <th>Eligibility</th>
+              <th>Payout Destination</th>
+              <th style="text-align:right;">Amount</th>
+              <th>Status / Proof</th>
+              <th style="text-align:right;">Action</th>
+            </tr>
+          </thead>
+          <tbody id="payoutRequestsTable">
+            <tr><td colspan="7"><div class="empty-state"><div class="empty-state-text">Loading withdrawal requests…</div></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+
       <div class="filter-row" style="margin-bottom:.75rem;">
         <button class="filter-btn active" onclick="filterRewardsLog('all',this)">All Financial Rewards</button>
         <button class="filter-btn" onclick="filterRewardsLog('leaderboard_prize',this)">Leaderboard Prizes</button>
         <button class="filter-btn" onclick="filterRewardsLog('bounty_prize',this)">Bounty Prizes</button>
         <button class="filter-btn" onclick="filterRewardsLog('commission',this)">Earned Commissions</button>
+        <button class="filter-btn" onclick="filterRewardsLog('payout',this)">Paid Withdrawals</button>
         <input class="search-input" id="rewardsSearchInput" placeholder="Search recipient or description…" style="margin-left:auto;" oninput="renderFinancialRewardsTable()"/>
         <button class="btn btn-ghost btn-sm" onclick="loadFinancialRewardsTab()" style="border:1px solid var(--border);">🔄 Refresh</button>
       </div>
       <div class="table-wrap">
         <div class="table-head">
           <span class="table-title">Backend Financial Rewards &amp; Payouts Ledger</span>
-          <span style="font-size:.7rem;color:var(--muted);">Includes wallet_transactions, commissions &amp; legacy settlement audit</span>
+          <span style="font-size:.7rem;color:var(--muted);">Distinguishes Settled (Available) rewards from Paid disbursements (with proof)</span>
         </div>
         <table>
           <thead>
@@ -1513,13 +1540,43 @@
               <th>Category</th>
               <th>Details / Source</th>
               <th style="text-align:right;">Amount</th>
-              <th>Audit Status</th>
+              <th>Status / Proof</th>
             </tr>
           </thead>
           <tbody id="financialRewardsTable">
             <tr><td colspan="6"><div class="empty-state"><div class="empty-state-text">Click Financial Rewards Log to load backend ledger</div></div></td></tr>
           </tbody>
         </table>
+      </div>
+    </div>
+
+    <!-- Modal: Mark Payout Paid + Upload Proof -->
+    <div class="modal-overlay" id="modal-mark-payout-paid">
+      <div class="modal" style="max-width:520px;">
+        <div class="modal-head">
+          <div class="modal-title">💸 Mark Withdrawal Paid &amp; Attach Proof</div>
+          <button class="modal-close" onclick="closeModal('modal-mark-payout-paid')">✕</button>
+        </div>
+        <div class="modal-body" style="display:flex;flex-direction:column;gap:.9rem;">
+          <input type="hidden" id="markPaidRequestId" />
+          <div id="markPaidSummaryBox" style="background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:8px;padding:.8rem;font-size:.78rem;line-height:1.5;"></div>
+          <div class="form-group">
+            <label class="form-label">Upload Payment Receipt / Screenshot (Image or PDF)</label>
+            <input type="file" class="form-input" id="payoutProofFile" accept="image/*,application/pdf" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Or Paste Proof Receipt URL / Tx Explorer Link</label>
+            <input type="url" class="form-input" id="payoutProofUrl" placeholder="https://..." />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Payment Reference / Transaction Hash</label>
+            <input type="text" class="form-input" id="payoutPaymentRef" placeholder="e.g. NIP-202612-8841 or 0x..." />
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost" onclick="closeModal('modal-mark-payout-paid')">Cancel</button>
+          <button class="btn btn-primary" id="btnConfirmMarkPaid" onclick="submitMarkDisbursementPaid()">✓ Confirm Paid &amp; Notify User</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1543,7 +1600,7 @@
         <div class="card">
           <div class="card-title">Award or deduct XP</div>
           <div class="form-group" style="margin-bottom:.85rem;">
-            <label class="form-label">Student</label>
+            <label class="form-label">Recipient (Sofian or Admin)</label>
             <input class="form-input" id="xpStudentSearch" placeholder="Name, email, Sofian ID, referral ID, or UID…" oninput="searchStudentForXp(this.value)"/>
             <div id="xpStudentResults" style="display:none;background:var(--deep);border:1px solid var(--border);border-radius:6px;margin-top:.3rem;max-height:160px;overflow-y:auto;"></div>
             <div id="xpSelectedStudent" style="display:none;background:rgba(20,40,255,.08);border:1px solid rgba(20,40,255,.2);border-radius:6px;padding:.6rem .85rem;margin-top:.3rem;font-size:.78rem;color:var(--white);display:none;align-items:center;justify-content:space-between;"></div>
@@ -3673,7 +3730,7 @@ async function _processXpLogSnapshot(xpSnap) {
 
   _xpLogDocs = xpSnap.docs.slice().sort(function(a, b) {
     return _xpLogTsMillis(b.data()) - _xpLogTsMillis(a.data());
-  }).slice(0, 200);
+  }).slice(0, 600);
 
   // Seed map from _allStudents cache first to minimize reads
   if (Array.isArray(window._allStudents)) {
@@ -3775,6 +3832,29 @@ function renderXpLogTable() {
     return;
   }
 
+  function getMonthGroupMeta(r) {
+    var ms = _xpLogTsMillis(r);
+    if (!ms) return { key: 'unknown', label: 'Undated Events' };
+    var d = new Date(ms);
+    var ym = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    var lbl = d.toLocaleDateString('en-NG', { month: 'long', year: 'numeric' });
+    return { key: ym, label: lbl };
+  }
+
+  // Group filtered XP rows by month (newest month first)
+  var monthGroups = [];
+  var monthMap = {};
+  filtered.forEach(function(d) {
+    var r = d.data();
+    var m = getMonthGroupMeta(r);
+    if (!monthMap[m.key]) {
+      monthMap[m.key] = { key: m.key, label: m.label, docs: [], netXp: 0 };
+      monthGroups.push(monthMap[m.key]);
+    }
+    monthMap[m.key].docs.push(d);
+    monthMap[m.key].netXp += Number(r.xp_earned || r.amount || 0);
+  });
+
   var html = '<table style="width:100%;border-collapse:collapse;font-size:.8rem;">' +
     '<thead><tr>' +
       '<th style="padding:.5rem .75rem;text-align:left;font-size:.6rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border);">Sofian</th>' +
@@ -3784,45 +3864,53 @@ function renderXpLogTable() {
       '<th style="padding:.5rem .75rem;text-align:left;font-size:.6rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border);">Date</th>' +
     '</tr></thead><tbody>';
 
-  filtered.forEach(function(d) {
-    var r = d.data();
-    var u = _xpLogUsersMap[r.user_id] || {};
-    var name = (((u.first_name||'')+ ' '+(u.last_name||'')).trim()) || u.email || (r.user_id||'—').slice(-8);
-    var xpAmt = r.xp_earned || r.amount || 0;
-    var bonus = r.bonus_xp > 0 ? ' <span style="font-size:.6rem;color:var(--orange);">(+' + r.bonus_xp + ' bonus)</span>' : '';
-    var isManual = r.source === 'manual';
-
-    var typeLabel;
-    if (isManual) {
-      // Show the actual reason instead of a generic "Manual award/deduction"
-      // label — falls back to the generic label only if no reason was
-      // recorded (older entries from before this field existed).
-      var reasonText = r.bonus_label || (xpAmt < 0 ? 'Manual deduction' : 'Manual award');
-      var icon = xpAmt < 0 ? '➖' : '🔧';
-      typeLabel = icon + ' ' + reasonText;
-
-      // Under the Manual Awards / Deductions filters specifically, also show
-      // WHO issued it, resolved to a name where possible.
-      if (_xpLogActiveFilter === 'manual' || _xpLogActiveFilter === 'deductions') {
-        var admin = _xpLogUsersMap[r.awarded_by] || {};
-        var adminName = (((admin.first_name||'')+ ' '+(admin.last_name||'')).trim()) || admin.email || (r.awarded_by ? r.awarded_by.slice(-8) : 'Unknown admin');
-        typeLabel += '<br/><span style="font-size:.62rem;color:var(--muted);">Issued by ' + adminName + '</span>';
-      }
-    } else {
-      typeLabel = r.source === 'session_completion' ? '📘 Session completed'
-                : r.source === 'course_completion' ? '🎓 Course completed'
-                : r.source === 'referral_bonus' ? '🤝 Referral bonus'
-                : r.source === 'bounty_winner' ? '🏆 Bounty winner'
-                : r.bonus_label ? '🎉 ' + r.bonus_label
-                : '⚡ Daily claim';
-    }
-    html += '<tr style="border-bottom:1px solid rgba(200,215,240,.04);">' +
-      '<td style="padding:.55rem .75rem;font-weight:600;">' + name + '</td>' +
-      '<td style="padding:.55rem .75rem;font-size:.72rem;color:var(--muted);">' + typeLabel + '</td>' +
-      '<td style="padding:.55rem .75rem;text-align:right;font-weight:800;color:' + (xpAmt < 0 ? '#ef4444' : 'var(--orange)') + ';">' + (xpAmt >= 0 ? '+' : '') + xpAmt + bonus + '</td>' +
-      '<td style="padding:.55rem .75rem;text-align:right;font-size:.72rem;color:var(--muted);">' + (r.streak_day || '—') + '</td>' +
-      '<td style="padding:.55rem .75rem;font-size:.68rem;color:var(--muted);">' + fmt(r.claimed_at || r.created_at) + '</td>' +
+  monthGroups.forEach(function(grp) {
+    html += '<tr style="background:rgba(20,40,255,.08);border-top:1px solid var(--border);border-bottom:1px solid var(--border);">' +
+      '<td colspan="5" style="padding:.55rem .75rem;font-size:.74rem;font-weight:800;letter-spacing:.03em;color:#fff;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+          '<span>📅 ' + grp.label + '</span>' +
+          '<span style="font-size:.68rem;font-weight:700;color:var(--orange);">' + grp.docs.length + ' event' + (grp.docs.length === 1 ? '' : 's') + ' · Net ' + (grp.netXp >= 0 ? '+' : '') + grp.netXp.toLocaleString('en-NG') + ' XP</span>' +
+        '</div>' +
+      '</td>' +
     '</tr>';
+
+    const esc = (v) => String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    grp.docs.forEach(function(d) {
+      var r = d.data();
+      var u = _xpLogUsersMap[r.user_id] || {};
+      var name = esc((((u.first_name||'')+ ' '+(u.last_name||'')).trim()) || u.email || (r.user_id||'—').slice(-8));
+      var roleTag = u.role === 'admin' ? ' <span style="font-size:.56rem;padding:1px 5px;border-radius:3px;background:rgba(255,138,0,.15);color:#FF8A00;border:1px solid rgba(255,138,0,.35);">ADMIN</span>' : '';
+      var xpAmt = r.xp_earned || r.amount || 0;
+      var bonus = r.bonus_xp > 0 ? ' <span style="font-size:.6rem;color:var(--orange);">(+' + r.bonus_xp + ' bonus)</span>' : '';
+      var isManual = r.source === 'manual';
+
+      var typeLabel;
+      if (isManual) {
+        var reasonText = esc(r.bonus_label || (xpAmt < 0 ? 'Manual deduction' : 'Manual award'));
+        var icon = xpAmt < 0 ? '➖' : '🔧';
+        typeLabel = icon + ' ' + reasonText;
+
+        if (_xpLogActiveFilter === 'manual' || _xpLogActiveFilter === 'deductions') {
+          var admin = _xpLogUsersMap[r.awarded_by] || {};
+          var adminName = esc((((admin.first_name||'')+ ' '+(admin.last_name||'')).trim()) || admin.email || (r.awarded_by ? r.awarded_by.slice(-8) : 'Unknown admin'));
+          typeLabel += '<br/><span style="font-size:.62rem;color:var(--muted);">Issued by ' + adminName + '</span>';
+        }
+      } else {
+        typeLabel = r.source === 'session_completion' ? '📘 Session completed'
+                  : r.source === 'course_completion' ? '🎓 Course completed'
+                  : r.source === 'referral_bonus' ? '🤝 Referral bonus'
+                  : r.source === 'bounty_winner' ? '🏆 Bounty winner'
+                  : r.bonus_label ? '🎉 ' + esc(r.bonus_label)
+                  : '⚡ Daily claim';
+      }
+      html += '<tr style="border-bottom:1px solid rgba(200,215,240,.04);">' +
+        '<td style="padding:.55rem .75rem;font-weight:600;">' + name + roleTag + '</td>' +
+        '<td style="padding:.55rem .75rem;font-size:.72rem;color:var(--muted);">' + typeLabel + '</td>' +
+        '<td style="padding:.55rem .75rem;text-align:right;font-weight:800;color:' + (xpAmt < 0 ? '#ef4444' : 'var(--orange)') + ';">' + (xpAmt >= 0 ? '+' : '') + xpAmt + bonus + '</td>' +
+        '<td style="padding:.55rem .75rem;text-align:right;font-size:.72rem;color:var(--muted);">' + (r.streak_day || '—') + '</td>' +
+        '<td style="padding:.55rem .75rem;font-size:.68rem;color:var(--muted);">' + fmt(r.claimed_at || r.created_at) + '</td>' +
+      '</tr>';
+    });
   });
   html += '</tbody></table>';
   listEl.innerHTML = html;
@@ -3988,7 +4076,7 @@ async function runStudentSearch(trimmed, resultsEl) {
     // 1. Direct UID lookup — Firebase Auth UIDs are typically 20-36 alphanumeric chars
     if (/^[A-Za-z0-9]{20,36}$/.test(trimmed)) {
       const directSnap = await getDoc(doc(db, 'users', trimmed));
-      if (directSnap.exists() && directSnap.data().role !== 'admin') {
+      if (directSnap.exists()) {
         matches.push({ id: directSnap.id, ...directSnap.data() });
       }
     }
@@ -4000,7 +4088,7 @@ async function runStudentSearch(trimmed, resultsEl) {
       getDocs(query(collection(db, 'users'), where('sofian_id', '==', trimmed), limit(5))),
     ]);
     [...referralSnap.docs, ...sofianIdSnap.docs].forEach(d => {
-      if (d.data().role !== 'admin' && !matches.find(m => m.id === d.id)) {
+      if (!matches.find(m => m.id === d.id)) {
         matches.push({ id: d.id, ...d.data() });
       }
     });
@@ -4014,7 +4102,7 @@ async function runStudentSearch(trimmed, resultsEl) {
       limit(8)
     ));
     emailSnap.docs.forEach(d => {
-      if (d.data().role !== 'admin' && !matches.find(m => m.id === d.id)) {
+      if (!matches.find(m => m.id === d.id)) {
         matches.push({ id: d.id, ...d.data() });
       }
     });
@@ -4029,7 +4117,7 @@ async function runStudentSearch(trimmed, resultsEl) {
         limit(8)
       ));
       nameSnap.docs.forEach(d => {
-        if (d.data().role !== 'admin' && !matches.find(m => m.id === d.id)) {
+        if (!matches.find(m => m.id === d.id)) {
           matches.push({ id: d.id, ...d.data() });
         }
       });
@@ -4038,19 +4126,20 @@ async function runStudentSearch(trimmed, resultsEl) {
     matches = matches.slice(0, 8);
 
     if (matches.length === 0) {
-      resultsEl.innerHTML = '<div style="padding:.6rem .85rem;font-size:.72rem;color:var(--muted);">No students found. Try a different name, email, or UID.</div>';
+      resultsEl.innerHTML = '<div style="padding:.6rem .85rem;font-size:.72rem;color:var(--muted);">No recipients found. Try a different name, email, or UID.</div>';
       return;
     }
 
     resultsEl.innerHTML = matches.map(u => {
       const name  = ((u.first_name || '') + ' ' + (u.last_name || '')).trim() || 'Unnamed';
       const email = u.email || '—';
+      const rolePill = u.role === 'admin' ? ' <span style="font-size:.58rem;padding:1px 5px;border-radius:3px;background:rgba(255,138,0,.15);color:#FF8A00;border:1px solid rgba(255,138,0,.35);">ADMIN</span>' : '';
       const idBits = [u.sofian_id, u.referral_code].filter(Boolean).join(' · ');
       const safeName = name.replace(/'/g, "\\'").replace(/"/g, '&quot;');
       return `<div style="padding:.55rem .85rem;cursor:pointer;font-size:.78rem;border-bottom:1px solid rgba(200,215,240,.05);"
                    onmouseover="this.style.background='rgba(255,255,255,.04)'" onmouseout="this.style.background='transparent'"
                    onclick="selectStudentForXp('${u.id}','${safeName}','${email}')">
-                <strong>${name}</strong><br/><span style="color:var(--muted);font-size:.65rem;">${email}${idBits ? ' · ' + idBits : ''}</span>
+                <strong>${name}</strong>${rolePill}<br/><span style="color:var(--muted);font-size:.65rem;">${email}${idBits ? ' · ' + idBits : ''}</span>
               </div>`;
     }).join('');
 
@@ -4098,9 +4187,11 @@ async function submitXpAward() {
     const batch = writeBatch(db);
     const userRef = doc(db, 'users', selectedXpStudent.uid);
 
-    // 1. Update user XP total
+    // 1. Update user XP totals (all-time + current period)
     batch.update(userRef, {
-      xp_total: increment(delta)
+      xp_total: increment(delta),
+      monthly_xp: increment(delta),
+      xp_this_period: increment(delta)
     });
 
     // 2. Log to xp collection (renamed from xp_transactions)
@@ -4123,6 +4214,7 @@ async function submitXpAward() {
     if (updatedSnap.exists()) {
       const u = updatedSnap.data();
       const newXp = Number(u.xp_total) || 0;
+      const newPeriodXp = Math.max(0, Number(u.xp_this_period || u.monthly_xp) || 0);
       const XP_TIERS_AW = [
         {name:'Genesis Scout',min:0},{name:'Validator',min:500},
         {name:'Crypto Knight',min:1500},{name:'Chain Architect',min:4000},
@@ -4133,6 +4225,8 @@ async function submitXpAward() {
         first_name:   u.first_name || '',
         last_initial: u.last_name  ? u.last_name[0].toUpperCase() + '.' : '',
         xp_total:     newXp,
+        monthly_xp:   newPeriodXp,
+        xp_this_period: newPeriodXp,
         tier:         tier.name,
         updated_at:   serverTimestamp(),
       }, { merge: true });
@@ -4667,7 +4761,7 @@ async function loadPayments() {
       const d = p.date?.toDate ? p.date.toDate() : (p.created_at?.toDate ? p.created_at.toDate() : null);
       return d && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
     });
-    const pending = payments.filter(p => p.status === 'pending');
+    const pending = payments.filter(p => (p.status || '').startsWith('pending'));
 
     const totalAmt = confirmed.reduce((s, p) => s + (p.amount || 0), 0);
     const monthAmt = thisMonth.reduce((s, p) => s + (p.amount || 0), 0);
@@ -4694,13 +4788,13 @@ async function loadPayments() {
 
       const statusBadge = isConfirmed
         ? '<span class="badge badge-green">Confirmed</span>'
-        : p.status === 'pending'
-          ? '<span class="badge badge-yellow">Pending</span>'
-          : p.status === 'failed'
-            ? '<span class="badge badge-yellow" style="background:rgba(251,191,36,.15);color:#fbbf24;">Pending Bank</span>'
+        : (p.status === 'pending' || (p.status || '').startsWith('pending'))
+          ? '<span class="badge badge-yellow">' + (p.status === 'pending_confirmation' ? 'Awaiting Crypto' : 'Pending') + '</span>'
+          : p.status === 'failed' || p.status === 'rejected'
+            ? '<span class="badge badge-red">' + (p.status === 'rejected' ? 'Rejected' : 'Failed') + '</span>'
             : '<span class="badge badge-red">' + (p.status || 'Unknown') + '</span>';
 
-      const amtStr = '₦' + (p.amount || 0).toLocaleString('en-NG');
+      const amtStr = '₦' + (p.amount || 0).toLocaleString('en-NG') + (p.amount_usd ? '<div style="font-size:.66rem;color:var(--muted);font-weight:500;">$' + Number(p.amount_usd).toFixed(2) + ' USD</div>' : '');
 
       // Action: Review button for ALL unconfirmed payments
       let actionHtml = '—';
@@ -4760,7 +4854,7 @@ async function loadPayments() {
               '<td style="font-size:.75rem;">' + dateStr + '</td>' +
               '<td style="font-size:.8rem;font-weight:600;">' + studentName + '</td>' +
               '<td style="font-size:.78rem;">' + (p.course || p.course_id || 'CBIE') + '</td>' +
-              '<td style="font-weight:600;">₦' + (p.amount || 0).toLocaleString('en-NG') + '</td>' +
+              '<td style="font-weight:600;">₦' + (p.amount || 0).toLocaleString('en-NG') + (p.amount_usd ? '<div style="font-size:.66rem;color:var(--muted);font-weight:500;">$' + Number(p.amount_usd).toFixed(2) + ' USD</div>' : '') + '</td>' +
               '<td style="font-size:.65rem;color:var(--muted);">' + (p.reference || p.id?.substring(0,12) || '—') + '</td>' +
               '<td>' + statusBadge + '</td>' +
               '<td>' + actionHtml + '</td>' +
@@ -4809,9 +4903,9 @@ function _renderPaymentRow(p) {
   const statusBadge = isConfirmed
     ? '<span class="badge badge-green">Confirmed</span>'
     : (p.status === 'pending' || (p.status || '').startsWith('pending'))
-      ? '<span class="badge badge-yellow">Pending</span>'
+      ? '<span class="badge badge-yellow">' + (p.status === 'pending_confirmation' ? 'Awaiting Crypto' : 'Pending') + '</span>'
       : p.status === 'failed' || p.status === 'rejected'
-        ? '<span class="badge badge-yellow" style="background:rgba(251,191,36,.15);color:#fbbf24;">Pending Bank</span>'
+        ? '<span class="badge badge-red">' + (p.status === 'rejected' ? 'Rejected' : 'Failed') + '</span>'
         : '<span class="badge badge-red">' + (p.status || 'Unknown') + '</span>';
 
   let actionHtml = '—';
@@ -4830,7 +4924,7 @@ function _renderPaymentRow(p) {
     '<td style="font-size:.75rem;">' + dateStr + '</td>' +
     '<td><div style="font-weight:600;font-size:.8rem;">' + studentName + '</div><div style="font-size:.65rem;color:var(--muted);">' + studentEmail + '</div></td>' +
     '<td style="font-size:.78rem;">' + (p.course || p.course_id || '—') + '</td>' +
-    '<td style="font-weight:600;">₦' + (p.amount || 0).toLocaleString('en-NG') + '</td>' +
+    '<td style="font-weight:600;">₦' + (p.amount || 0).toLocaleString('en-NG') + (p.amount_usd ? '<div style="font-size:.66rem;color:var(--muted);font-weight:500;">$' + Number(p.amount_usd).toFixed(2) + ' USD</div>' : '') + '</td>' +
     '<td style="font-size:.75rem;">' + (p.gateway || p.method || p.payment_method || 'Bank Transfer') + '</td>' +
     '<td style="font-size:.65rem;color:var(--muted);">' + (p.reference || p.id?.substring(0,12) || '—') + '</td>' +
     '<td>' + statusBadge + '</td>' +
@@ -4860,7 +4954,7 @@ function loadPaystackTab() {
       return '<tr><td style="font-size:.75rem;">' + dateStr + '</td>' +
         '<td style="font-weight:600;font-size:.8rem;">' + (p.student_name || p.user_name || '—') + '</td>' +
         '<td style="font-size:.78rem;">' + (p.course || p.course_id || '—') + '</td>' +
-        '<td style="font-weight:600;">₦' + (p.amount || 0).toLocaleString('en-NG') + '</td>' +
+        '<td style="font-weight:600;">₦' + (p.amount || 0).toLocaleString('en-NG') + (p.amount_usd ? '<div style="font-size:.66rem;color:var(--muted);font-weight:500;">$' + Number(p.amount_usd).toFixed(2) + ' USD</div>' : '') + '</td>' +
         '<td style="font-size:.65rem;color:var(--muted);">' + (p.reference || p.paystack_reference || '—') + '</td>' +
         '<td>' + badge + '</td></tr>';
     }).join('') +
@@ -5057,20 +5151,121 @@ function _parseMsAny(val) {
   return isNaN(ms) ? 0 : ms;
 }
 
+function _escHtml(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+function _safeHttpUrl(u) {
+  const s = String(u || '').trim();
+  return /^https?:\/\//i.test(s) ? s : '';
+}
+
+window._payoutRequestMap = {};
+
 async function loadFinancialRewardsTab() {
   const tbody = document.getElementById('financialRewardsTable');
+  const reqTbody = document.getElementById('payoutRequestsTable');
   if (!tbody) return;
   tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--muted);">⏳ Loading backend financial reward ledger…</td></tr>';
+  if (reqTbody) reqTbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:1.5rem;color:var(--muted);">⏳ Loading withdrawal requests…</td></tr>';
 
   try {
-    const [wtSnap, commSnap, usersSnap] = await Promise.all([
+    const [wtSnap, commSnap, usersSnap, disbSnap] = await Promise.all([
       getDocs(collection(db, 'wallet_transactions')).catch(() => ({ docs: [] })),
       getDocs(collection(db, 'commissions')).catch(() => ({ docs: [] })),
-      getDocs(collection(db, 'users')).catch(() => ({ docs: [] }))
+      getDocs(collection(db, 'users')).catch(() => ({ docs: [] })),
+      getDocs(collection(db, 'disbursement_requests')).catch(() => ({ docs: [] }))
     ]);
 
     const userMap = {};
     usersSnap.docs.forEach(d => { userMap[d.id] = { id: d.id, ...d.data() }; });
+
+    const fmtDateShort = (ms) => {
+      if (!ms) return '—';
+      const d = new Date(ms);
+      return d.toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' }) + ' ' + d.toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' });
+    };
+
+    // Render User Payout / Withdrawal Requests
+    let totalPaidDisbursed = 0;
+    const reqList = disbSnap.docs.map(d => ({ id: d.id, ...d.data(), ms: _parseMsAny(d.data()?.created_at) })).sort((a, b) => b.ms - a.ms);
+    function _escHtml(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+function _safeHttpUrl(u) {
+  const s = String(u || '').trim();
+  return /^https?:\/\//i.test(s) ? s : '';
+}
+
+window._payoutRequestMap = {};
+    reqList.forEach(r => { window._payoutRequestMap[r.id] = r; });
+
+    if (reqTbody) {
+      if (reqList.length === 0) {
+        reqTbody.innerHTML = '<tr><td colspan="7"><div class="empty-state"><div class="empty-state-icon">🏦</div><div class="empty-state-text">No withdrawal requests submitted yet</div></div></td></tr>';
+      } else {
+        reqTbody.innerHTML = reqList.map(r => {
+          const targetUid = r.user_id || r.requester_uid || '';
+          const u = userMap[targetUid] || {};
+          const name = _escHtml(((u.first_name || '') + ' ' + (u.last_name || '')).trim() || r.user_name || r.requester_name || u.email || r.requester_email || targetUid.slice(0, 8));
+          const email = _escHtml(u.email || r.user_email || r.requester_email || '');
+          const amt = Number(r.amount || 0);
+          const status = (r.status || 'pending').toLowerCase();
+          if (status === 'paid') totalPaidDisbursed += amt;
+
+          const foundOk = u.foundation_completed === true || r.foundation_completed === true;
+          const eligBadge = r.type === 'node_treasury'
+            ? `<span class="badge badge-blue">🏛 ${_escHtml(r.chapter_name || 'Node Grant')}</span>`
+            : foundOk
+              ? '<span class="badge badge-green">✓ Foundation Verified</span>'
+              : '<span class="badge badge-orange">⚠ Foundation Incomplete</span>';
+
+          const pd = r.payout_details || {};
+          const isCrypto = pd.type === 'crypto' || r.method === 'crypto_usdt';
+          const bankN = pd.bankName || r.bank_name || 'Bank';
+          const accNum = pd.accountNumber || r.account_number || '—';
+          const accName = pd.accountName || r.account_name || '';
+          const destText = _escHtml(isCrypto
+            ? `USDT (${pd.network || 'BEP20'}): ${(pd.wallet || r.wallet_address || r.notes || '—').slice(0, 22)}`
+            : `${bankN} · ${accNum}${accName ? ' (' + accName + ')' : ''}`);
+
+          const safeProof = _safeHttpUrl(r.proof_url);
+          const proofLink = safeProof
+            ? `<div style="margin-top:.2rem;"><a href="${_escHtml(safeProof)}" target="_blank" rel="noopener noreferrer" style="font-size:.68rem;color:#6b8cff;text-decoration:underline;">View Proof ↗</a></div>`
+            : '';
+
+          const statusHtml = status === 'paid'
+            ? `<span class="badge badge-green">✓ Paid</span>${r.payment_reference ? `<div style="font-size:.64rem;color:var(--muted);margin-top:.15rem;">Ref: ${_escHtml(r.payment_reference)}</div>` : ''}${proofLink}`
+            : status === 'rejected'
+              ? '<span class="badge badge-gray">✕ Rejected</span>'
+              : '<span class="badge badge-orange">⏳ Pending Payout</span>';
+
+          const safeReqId = _escHtml(r.id);
+          const actionHtml = status === 'paid'
+            ? `<span style="font-size:.7rem;color:var(--green);font-weight:700;">Settled &amp; Paid</span>`
+            : `<button class="btn btn-primary btn-sm" onclick="openMarkPaidModal('${safeReqId}')">✓ Mark Paid + Proof</button>`;
+
+          return `<tr>
+            <td style="font-size:.74rem;color:var(--muted);">${fmtDateShort(r.ms)}</td>
+            <td><div style="font-weight:600;font-size:.82rem;">${name}</div><div style="font-size:.68rem;color:var(--muted);">${email || _escHtml(targetUid)}</div></td>
+            <td>${eligBadge}</td>
+            <td style="font-size:.74rem;color:var(--muted);">${destText}</td>
+            <td style="text-align:right;font-weight:800;color:var(--orange);">₦${amt.toLocaleString('en-NG')}</td>
+            <td>${statusHtml}</td>
+            <td style="text-align:right;">${actionHtml}</td>
+          </tr>`;
+        }).join('');
+      }
+    }
 
     const rows = [];
     const loggedWalletKeys = new Set();
@@ -5079,7 +5274,7 @@ async function loadFinancialRewardsTab() {
     let totalBountyNgn = 0;
     let totalCommNgn = 0;
 
-    // 1. wallet_transactions (authoritative backend financial rewards)
+    // 1. wallet_transactions (authoritative backend financial rewards & payout debits)
     wtSnap.docs.forEach(d => {
       const tx = d.data() || {};
       const uid = tx.user_id || '';
@@ -5087,7 +5282,7 @@ async function loadFinancialRewardsTab() {
       const name = ((u.first_name || '') + ' ' + (u.last_name || '')).trim() || u.email || uid.slice(0, 8) || 'Unknown';
       const amtNgn = Number(tx.amount_ngn || tx.amount || 0);
       const amtUsd = Number(tx.amount_usd || 0);
-      const cat = tx.category || (tx.type === 'debit' ? 'withdrawal' : 'reward');
+      const cat = tx.category || (tx.type === 'debit' ? 'payout' : 'reward');
       const ms = _parseMsAny(tx.created_at);
 
       if (cat === 'leaderboard_prize') totalLbNgn += amtNgn;
@@ -5102,11 +5297,12 @@ async function loadFinancialRewardsTab() {
         email: u.email || '',
         uid,
         category: cat,
-        title: tx.title || 'Wallet Credit',
-        details: tx.period_label || tx.period_id || tx.bounty_id || 'wallet_transactions',
+        title: tx.title || (tx.type === 'debit' ? 'Payout Disbursed' : 'Wallet Credit'),
+        details: tx.payment_reference ? `Ref: ${tx.payment_reference}` : (tx.period_label || tx.period_id || tx.bounty_id || 'wallet_transactions'),
         amtNgn,
         amtUsd,
-        status: tx.type === 'debit' ? 'Debited' : 'Verified Ledger'
+        proofUrl: tx.proof_url || '',
+        status: tx.type === 'debit' ? 'Paid Out' : 'Settled (Available)'
       });
     });
 
@@ -5132,7 +5328,8 @@ async function loadFinancialRewardsTab() {
         details: `From ${c.payer_email || c.payer_uid || 'referee'} · ${c.course_id || ''}`,
         amtNgn: amt,
         amtUsd: 0,
-        status: c.status === 'paid' ? 'Paid' : (c.status || 'Pending')
+        proofUrl: '',
+        status: c.status === 'paid' ? 'Paid Out' : 'Settled (Available)'
       });
     });
 
@@ -5142,12 +5339,10 @@ async function loadFinancialRewardsTab() {
       const uid = d.id;
       const name = ((u.first_name || '') + ' ' + (u.last_name || '')).trim() || u.email || uid;
       const history = Array.isArray(u.leaderboardHistory) ? u.leaderboardHistory : [];
-      let historySum = 0;
 
       history.forEach((h, idx) => {
         const amtNgn = Number(h.reward_ngn || 0);
         const periodId = h.month || h.period_id || '';
-        historySum += amtNgn;
         if (!loggedWalletKeys.has(`${uid}_${periodId}_${amtNgn}`)) {
           totalLbNgn += amtNgn;
           rows.push({
@@ -5161,13 +5356,14 @@ async function loadFinancialRewardsTab() {
             details: `Legacy settlement credit · ${h.xp || 0} XP`,
             amtNgn,
             amtUsd: Number(h.reward_usd || 0),
+            proofUrl: '',
             status: 'Legacy Credit (No Tx Doc)'
           });
         }
       });
 
       const bal = Number(u.wallet_balance || 0);
-      const txSumForUser = rows.filter(r => r.uid === uid && r.category !== 'commission').reduce((s, r) => s + r.amtNgn, 0);
+      const txSumForUser = rows.filter(r => r.uid === uid && r.category !== 'commission' && r.category !== 'payout').reduce((s, r) => s + r.amtNgn, 0);
       if (bal > txSumForUser) {
         const unexplained = bal - txSumForUser;
         rows.push({
@@ -5181,6 +5377,7 @@ async function loadFinancialRewardsTab() {
           details: `Current balance: ₦${bal.toLocaleString('en-NG')} · Leaderboard Wins: ${u.leaderboardWinsCount || u.leaderboard_wins_count || 0}`,
           amtNgn: unexplained,
           amtUsd: 0,
+          proofUrl: '',
           status: 'Unlogged Balance'
         });
       }
@@ -5189,12 +5386,13 @@ async function loadFinancialRewardsTab() {
     rows.sort((a, b) => b.ms - a.ms);
     _financialRewardRows = rows;
 
-    const totalWalletNgn = totalLbNgn + totalBountyNgn;
+    const totalWalletNgn = totalLbNgn + totalBountyNgn + totalCommNgn;
     const setEl = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
     setEl('rewStatTotal', '₦' + totalWalletNgn.toLocaleString('en-NG'));
     setEl('rewStatLeaderboard', '₦' + totalLbNgn.toLocaleString('en-NG'));
     setEl('rewStatBounty', '₦' + totalBountyNgn.toLocaleString('en-NG'));
     setEl('rewStatCommissions', '₦' + totalCommNgn.toLocaleString('en-NG'));
+    setEl('rewStatPaidDisbursed', '₦' + totalPaidDisbursed.toLocaleString('en-NG'));
 
     renderFinancialRewardsTable();
   } catch (err) {
@@ -5203,6 +5401,75 @@ async function loadFinancialRewardsTab() {
   }
 }
 window.loadFinancialRewardsTab = loadFinancialRewardsTab;
+
+window.openMarkPaidModal = function(reqId) {
+  const req = (window._payoutRequestMap || {})[reqId];
+  if (!req) { showToast('Withdrawal request not found', 'error'); return; }
+  document.getElementById('markPaidRequestId').value = reqId;
+  document.getElementById('payoutProofFile').value = '';
+  document.getElementById('payoutProofUrl').value = '';
+  document.getElementById('payoutPaymentRef').value = '';
+
+  const pd = req.payout_details || {};
+  const isCrypto = pd.type === 'crypto' || req.method === 'crypto_usdt';
+  const bankN = pd.bankName || req.bank_name || 'Bank';
+  const accNum = pd.accountNumber || req.account_number || '—';
+  const accName = pd.accountName || req.account_name || '';
+  const dest = isCrypto
+    ? `USDT (${pd.network || 'BEP20'}): ${pd.wallet || req.wallet_address || req.notes || '—'}`
+    : `${bankN} · ${accNum} · ${accName}`;
+
+  document.getElementById('markPaidSummaryBox').innerHTML = `
+    <div><strong>Recipient:</strong> ${_escHtml(req.user_name || req.requester_name || req.user_email || req.requester_email || req.user_id || req.requester_uid)}</div>
+    <div><strong>Amount:</strong> <span style="color:var(--orange);font-weight:800;">₦${Number(req.amount || 0).toLocaleString('en-NG')}</span></div>
+    <div><strong>Destination:</strong> ${_escHtml(dest)}</div>
+  `;
+  openModal('modal-mark-payout-paid');
+};
+
+window.submitMarkDisbursementPaid = async function() {
+  const reqId = document.getElementById('markPaidRequestId')?.value;
+  const req = (window._payoutRequestMap || {})[reqId];
+  if (!reqId || !req) return;
+
+  const fileInput = document.getElementById('payoutProofFile');
+  let proofUrl = (document.getElementById('payoutProofUrl')?.value || '').trim();
+  const paymentReference = (document.getElementById('payoutPaymentRef')?.value || '').trim();
+
+  if ((!fileInput || !fileInput.files || !fileInput.files[0]) && !proofUrl) {
+    showToast('Please upload a payment receipt screenshot/PDF or paste a proof URL.', 'error');
+    return;
+  }
+
+  const btn = document.getElementById('btnConfirmMarkPaid');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Uploading & settling payout…'; }
+
+  try {
+    if (fileInput && fileInput.files && fileInput.files[0]) {
+      const f = fileInput.files[0];
+      const safeName = f.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const storageRef = window.ref(window.storage, `payout_proofs/${req.user_id || 'user'}/${Date.now()}_${safeName}`);
+      await window.uploadBytes(storageRef, f);
+      proofUrl = await window.getDownloadURL(storageRef);
+    }
+
+    const markFn = window._httpsCallable(window._functions, 'markDisbursementPaid');
+    await markFn({
+      requestId: reqId,
+      proofUrl,
+      paymentReference
+    });
+
+    showToast('✓ Payout marked as PAID with proof and user notified!', 'success');
+    closeModal('modal-mark-payout-paid');
+    await loadFinancialRewardsTab();
+  } catch (err) {
+    console.error('[MARK-PAID]', err);
+    showToast('Failed to mark paid: ' + (err.message || 'Make sure Functions & Storage rules are deployed before invoking Cloud Functions.'), 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '✓ Confirm Paid & Notify User'; }
+  }
+};
 
 function filterRewardsLog(cat, btn) {
   _financialRewardsFilter = cat;
@@ -5246,29 +5513,38 @@ function renderFinancialRewardsTable() {
         ? '<span class="badge badge-blue">🎯 Bounty Prize</span>'
         : r.category === 'commission'
           ? '<span class="badge badge-green">🤝 Commission</span>'
-          : '<span class="badge badge-gray">💸 Wallet Tx</span>';
+          : r.category === 'payout' || r.category === 'withdrawal'
+            ? '<span class="badge badge-green">💸 Paid Out</span>'
+            : '<span class="badge badge-gray">💸 Wallet Tx</span>';
 
     const statusBadge = r.status.includes('Legacy') || r.status.includes('Unlogged')
       ? `<span class="badge badge-orange" title="Credited directly to user wallet before ledger logging">${r.status}</span>`
-      : r.status === 'Verified Ledger' || r.status === 'Paid'
+      : r.status === 'Paid Out' || r.status === 'Paid'
         ? `<span class="badge badge-green">✓ ${r.status}</span>`
-        : `<span class="badge badge-gray">${r.status}</span>`;
+        : r.status === 'Settled (Available)' || r.status === 'Verified Ledger'
+          ? `<span class="badge badge-blue">✓ ${r.status}</span>`
+          : `<span class="badge badge-gray">${r.status}</span>`;
+
+    const safeProof = _safeHttpUrl(r.proofUrl);
+    const proofBtn = safeProof
+      ? `<div style="margin-top:.2rem;"><a href="${_escHtml(safeProof)}" target="_blank" rel="noopener noreferrer" style="font-size:.68rem;color:#6b8cff;text-decoration:underline;">View Proof ↗</a></div>`
+      : '';
 
     return `<tr>
       <td style="font-size:.74rem;color:var(--muted);">${fmtDate(r.ms)}</td>
       <td>
-        <div style="font-weight:600;font-size:.82rem;">${r.name}</div>
-        <div style="font-size:.68rem;color:var(--muted);">${r.email || r.uid}</div>
+        <div style="font-weight:600;font-size:.82rem;">${_escHtml(r.name)}</div>
+        <div style="font-size:.68rem;color:var(--muted);">${_escHtml(r.email || r.uid)}</div>
       </td>
       <td>${catBadge}</td>
       <td>
-        <div style="font-size:.8rem;font-weight:600;">${r.title}</div>
-        <div style="font-size:.68rem;color:var(--muted);">${r.details}</div>
+        <div style="font-size:.8rem;font-weight:600;">${_escHtml(r.title)}</div>
+        <div style="font-size:.68rem;color:var(--muted);">${_escHtml(r.details)}</div>
       </td>
-      <td style="text-align:right;font-weight:800;color:var(--green);">
-        ₦${r.amtNgn.toLocaleString('en-NG')}${r.amtUsd > 0 ? `<div style="font-size:.66rem;color:var(--muted);font-weight:600;">($${r.amtUsd})</div>` : ''}
+      <td style="text-align:right;font-weight:800;color:${r.category === 'payout' ? '#60a5fa' : 'var(--green)'};">
+        ${r.category === 'payout' ? '-' : '+'}₦${r.amtNgn.toLocaleString('en-NG')}${r.amtUsd > 0 ? `<div style="font-size:.66rem;color:var(--muted);font-weight:600;">($${r.amtUsd})</div>` : ''}
       </td>
-      <td>${statusBadge}</td>
+      <td>${statusBadge}${proofBtn}</td>
     </tr>`;
   }).join('');
 }
@@ -9333,7 +9609,7 @@ window.grantQuickBoost = function(uid) {
 import { auth, db, onAuthStateChanged, signOut, doc, getDoc, getDocs,
          addDoc, updateDoc, setDoc, deleteDoc, collection, query, where, orderBy, limit,
          serverTimestamp, increment, runTransaction, writeBatch, onSnapshot,
-         storage, ref, getDownloadURL, functions, httpsCallable }
+         storage, ref, uploadBytes, getDownloadURL, functions, httpsCallable }
   from './firebase.js';
 
 window._db   = db;
@@ -9344,6 +9620,7 @@ window.auth = auth;
 window.onSnapshot = onSnapshot;
 window.storage = storage;
 window.ref = ref;
+window.uploadBytes = uploadBytes;
 window.getDownloadURL = getDownloadURL;
 window._functions = functions;
 window._httpsCallable = httpsCallable;

@@ -17,6 +17,7 @@ import {
   collection,
   query,
   where,
+  onSnapshot,
   serverTimestamp,
   ref,
   uploadBytes,
@@ -54,6 +55,9 @@ export default function PaymentFlowClient() {
   const searchParams = useSearchParams();
   const courseIdParam = searchParams.get('course') || searchParams.get('id');
   const tierParam = searchParams.get('tier'); // 'premium' for $100 VIP badge
+  const paymentIdParam = searchParams.get('payment_id');
+  const cryptoOrderParam = searchParams.get('crypto_order');
+  const cryptoStatusParam = searchParams.get('crypto_status');
   const isPremiumCheckout = tierParam === 'premium' || courseIdParam === 'premium';
 
   const [loading, setLoading] = useState(true);
@@ -63,7 +67,9 @@ export default function PaymentFlowClient() {
   const [settings, setSettings] = useState({});
 
   // Payment state
-  const [selectedMethod, setSelectedMethod] = useState('bank'); // 'paystack' (currently unavailable) | 'bank'
+  const [selectedMethod, setSelectedMethod] = useState('crypto'); // 'crypto' | 'bank' | 'paystack' (coming soon)
+  const [pendingCryptoOrder, setPendingCryptoOrder] = useState(null);
+  const [cryptoNotice, setCryptoNotice] = useState(null);
   const [discountCode, setDiscountCode] = useState('');
   const [appliedDiscount, setAppliedDiscount] = useState(null);
   const [discountMsg, setDiscountMsg] = useState(null);
@@ -111,6 +117,75 @@ export default function PaymentFlowClient() {
 
     return () => unsub();
   }, [courseIdParam, isPremiumCheckout, router]);
+
+  // Listen for live settlement when returning from Sofe Group Crypto Checkout
+  useEffect(() => {
+    if (!currentUser || (!cryptoOrderParam && !paymentIdParam)) return;
+    if (cryptoStatusParam === 'cancelled') {
+      setCryptoNotice({
+        type: 'warning',
+        text: `Crypto checkout (${cryptoOrderParam || paymentIdParam}) was cancelled. You can retry with Crypto or pay via Bank Transfer below.`
+      });
+      return;
+    }
+
+    const handlePaySnapshotData = (id, pData) => {
+      if (!pData) return;
+      if (pData.status === 'confirmed') {
+        setPendingCryptoOrder(null);
+        setSuccessData({
+          title: pData.payment_type === 'premium'
+            ? 'Sofe Node Premium Activated!'
+            : 'Payment Confirmed — Enrolment Activated!',
+          isPremium: pData.payment_type === 'premium',
+          message: pData.payment_type === 'premium'
+            ? 'Your crypto payment has been confirmed on-chain and your Premium Membership is now active! Connect with our VIP admin on WhatsApp to join the private mastermind group.'
+            : 'Your crypto payment has been verified and your course access is now active in your Student Dashboard.'
+        });
+      } else if (pData.status === 'failed') {
+        setPendingCryptoOrder(null);
+        setCryptoNotice({
+          type: 'error',
+          text: `Payment ${pData.reference || cryptoOrderParam} did not complete (${pData.gateway_status || 'failed'}). Please try again or use Bank Transfer.`
+        });
+      } else if (pData.status === 'pending_approval') {
+        setPendingCryptoOrder(null);
+        setSuccessData({
+          title: 'Payment Received — Under Manual Review',
+          isPremium: pData.payment_type === 'premium',
+          message: `We detected a transfer for ${pData.reference || cryptoOrderParam} (${pData.gateway_status || 'under verification'}). Our team will verify and activate your access shortly.`
+        });
+      } else {
+        setPendingCryptoOrder({ id, ...pData });
+      }
+    };
+
+    if (paymentIdParam) {
+      const unsubPay = onSnapshot(doc(db, 'payments', paymentIdParam), (docSnap) => {
+        if (docSnap.exists()) {
+          handlePaySnapshotData(docSnap.id, docSnap.data());
+        }
+      }, (err) => {
+        console.warn('Payment status listener note:', err.message);
+      });
+      return () => unsubPay();
+    }
+
+    const qPay = query(
+      collection(db, 'payments'),
+      where('user_id', '==', currentUser.uid)
+    );
+    const unsubPay = onSnapshot(qPay, (snap) => {
+      const matched = snap.docs.find((d) => d.data().reference === cryptoOrderParam);
+      if (matched) {
+        handlePaySnapshotData(matched.id, matched.data());
+      }
+    }, (err) => {
+      console.warn('Payment query listener note:', err.message);
+    });
+
+    return () => unsubPay();
+  }, [currentUser, paymentIdParam, cryptoOrderParam, cryptoStatusParam]);
 
   const loadProfileAndProduct = async (user) => {
     try {
@@ -226,7 +301,8 @@ export default function PaymentFlowClient() {
     setProofFile(file);
   };
 
-  // Calculate net amount paid
+  // Calculate net amount paid (NGN + USD equivalent from admin platform rate)
+  const usdRate = Number(settings?.usd_to_ngn_rate) > 0 ? Number(settings.usd_to_ngn_rate) : 1500;
   const originalPrice = course?.price || 0;
   let discountAmount = 0;
   if (appliedDiscount && originalPrice > 0) {
@@ -237,6 +313,20 @@ export default function PaymentFlowClient() {
     }
   }
   const netPaid = Math.max(0, originalPrice - discountAmount);
+  const baseUsd = isPremiumCheckout
+    ? 100
+    : Number(course?.price_usd) > 0
+      ? Number(course.price_usd)
+      : Number((originalPrice / usdRate).toFixed(2));
+  const netUsd = netPaid === 0
+    ? 0
+    : Math.max(
+        1,
+        Number(
+          (originalPrice > 0 ? baseUsd * (netPaid / originalPrice) : baseUsd).toFixed(2)
+        )
+      );
+  const discountUsd = Number(Math.max(0, baseUsd - netUsd).toFixed(2));
 
   // Handle Free Enrolment Directly (originalPrice is 0 or 100% discount applied)
   const handleFreeEnrol = async (codeOverride = null) => {
@@ -343,16 +433,40 @@ export default function PaymentFlowClient() {
     }
   };
 
-  // Submit Payment (Bank Transfer, Paystack, or 100% Free / Discount)
+  // Submit Payment (Crypto Checkout, Bank Transfer, Paystack, or 100% Free / Discount)
   const handleSubmitPayment = async (e) => {
     e.preventDefault();
     if (netPaid === 0) {
       return handleFreeEnrol();
     }
 
-    // Paystack is currently unavailable — bank transfer only
+    if (selectedMethod === 'crypto') {
+      setSubmitting(true);
+      setCryptoNotice(null);
+      try {
+        const initCryptoFn = httpsCallable(functions, 'initCryptoCheckout');
+        const res = await initCryptoFn({
+          courseId: course.id,
+          isPremium: isPremiumCheckout,
+          discountCode: appliedDiscount?.code || null,
+          returnOrigin: window.location.origin
+        });
+        const checkoutUrl = res?.data?.checkoutUrl;
+        if (!checkoutUrl) {
+          throw new Error('Could not initialize crypto checkout session.');
+        }
+        window.location.href = checkoutUrl;
+      } catch (err) {
+        console.error('Crypto checkout init failed:', err);
+        alert('Could not start crypto checkout: ' + (err.message || 'Please try again or use Bank Transfer.'));
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    // Paystack is currently unavailable
     if (selectedMethod !== 'bank') {
-      alert('Card payments via Paystack are currently unavailable. Please pay by bank transfer.');
+      alert('Card payments via Paystack are currently unavailable. Please pay with Crypto or Bank Transfer.');
       return;
     }
 
@@ -552,9 +666,50 @@ export default function PaymentFlowClient() {
             <h1 style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--white, #fff)', marginBottom: '0.35rem' }}>
               Complete your enrolment
             </h1>
-            <p style={{ color: 'var(--muted, #94a3b8)', fontSize: '0.9rem', marginBottom: '2.5rem' }}>
-              Pay securely via bank transfer (Card payments via Paystack are currently unavailable).
+            <p style={{ color: 'var(--muted, #94a3b8)', fontSize: '0.9rem', marginBottom: '2rem' }}>
+              Pay securely with Cryptocurrency (instant activation) or via Bank Transfer.
             </p>
+
+            {pendingCryptoOrder && (
+              <div className="payment-card" style={{
+                background: 'rgba(20,40,255,0.12)',
+                border: '1px solid rgba(59,130,246,0.4)',
+                borderRadius: 12,
+                padding: '1.25rem 1.5rem',
+                marginBottom: '1.75rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '1rem',
+                flexWrap: 'wrap'
+              }}>
+                <div>
+                  <div style={{ fontWeight: 700, color: '#fff', fontSize: '0.95rem', marginBottom: '0.2rem' }}>
+                    ⏳ Confirming Blockchain Settlement ({pendingCryptoOrder.reference})
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: 'rgba(200,215,240,0.8)' }}>
+                    Amount: <strong>${Number(pendingCryptoOrder.amount_usd || netUsd).toFixed(2)} USD</strong> (₦{Number(pendingCryptoOrder.amount || netPaid).toLocaleString('en-NG')}) · This page updates automatically once settled.
+                  </div>
+                </div>
+                <Link href="/dashboard" style={{ background: '#1428FF', color: '#fff', padding: '0.55rem 1rem', borderRadius: 6, fontSize: '0.78rem', fontWeight: 600, textDecoration: 'none' }}>
+                  Go to Dashboard →
+                </Link>
+              </div>
+            )}
+
+            {cryptoNotice && (
+              <div style={{
+                background: cryptoNotice.type === 'error' ? 'rgba(239,68,68,0.12)' : 'rgba(255,138,0,0.12)',
+                border: `1px solid ${cryptoNotice.type === 'error' ? 'rgba(239,68,68,0.4)' : 'rgba(255,138,0,0.4)'}`,
+                color: cryptoNotice.type === 'error' ? '#fca5a5' : '#fdba74',
+                borderRadius: 10,
+                padding: '0.9rem 1.15rem',
+                fontSize: '0.82rem',
+                marginBottom: '1.5rem'
+              }}>
+                {cryptoNotice.text}
+              </div>
+            )}
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '2.5rem', alignItems: 'start' }}>
               {/* LEFT: PAYMENT METHOD & FORM */}
@@ -565,51 +720,87 @@ export default function PaymentFlowClient() {
                       <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--white, #fff)', display: 'block', marginBottom: '0.6rem' }}>
                         Payment method
                       </label>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.85rem' }}>
                         <button
                           type="button"
-                          disabled
-                          aria-disabled="true"
-                          title="Card payments are currently unavailable"
-                          className="payment-method-card"
+                          onClick={() => setSelectedMethod('crypto')}
+                          className={`payment-method-card ${selectedMethod === 'crypto' ? 'active' : ''}`}
                           style={{
-                            background: '#080E1A',
-                            border: '1px solid rgba(200,215,240,0.15)',
+                            background: selectedMethod === 'crypto' ? 'rgba(20,40,255,0.16)' : '#080E1A',
+                            border: selectedMethod === 'crypto' ? '2px solid #FF8A00' : '1px solid rgba(200,215,240,0.15)',
                             borderRadius: 12,
-                            padding: '1.25rem 1rem',
+                            padding: '1.15rem 0.85rem',
                             textAlign: 'center',
-                            cursor: 'not-allowed',
-                            opacity: 0.5,
+                            cursor: 'pointer',
                             transition: 'all 0.2s'
                           }}
                         >
-                          <div style={{ fontSize: '1.6rem', marginBottom: '0.3rem' }}>💳</div>
-                          <div className="method-title" style={{ fontWeight: 700, fontSize: '0.88rem', color: '#fff' }}>Card / Bank App</div>
-                          <div className="method-sub" style={{ fontSize: '0.72rem', color: 'rgba(200,215,240,0.65)', marginTop: '0.2rem' }}>Paystack — Currently unavailable</div>
+                          <div style={{ fontSize: '1.5rem', marginBottom: '0.3rem' }}>🪙</div>
+                          <div className="method-title" style={{ fontWeight: 700, fontSize: '0.84rem', color: '#fff' }}>Pay Securely with Crypto</div>
+                          <div className="method-sub" style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.7)', marginTop: '0.2rem' }}>100+ coins · Instant access</div>
                         </button>
                         <button
                           type="button"
                           onClick={() => setSelectedMethod('bank')}
                           className={`payment-method-card ${selectedMethod === 'bank' ? 'active' : ''}`}
                           style={{
-                            background: selectedMethod === 'bank' ? 'rgba(20,40,255,0.15)' : '#080E1A',
+                            background: selectedMethod === 'bank' ? 'rgba(20,40,255,0.16)' : '#080E1A',
                             border: selectedMethod === 'bank' ? '2px solid #FF8A00' : '1px solid rgba(200,215,240,0.15)',
                             borderRadius: 12,
-                            padding: '1.25rem 1rem',
+                            padding: '1.15rem 0.85rem',
                             textAlign: 'center',
                             cursor: 'pointer',
                             transition: 'all 0.2s'
                           }}
                         >
-                          <div style={{ fontSize: '1.6rem', marginBottom: '0.3rem' }}>🏛️</div>
-                          <div className="method-title" style={{ fontWeight: 700, fontSize: '0.88rem', color: '#fff' }}>Bank Transfer</div>
-                          <div className="method-sub" style={{ fontSize: '0.72rem', color: 'rgba(200,215,240,0.65)', marginTop: '0.2rem' }}>Send to our account, upload proof</div>
+                          <div style={{ fontSize: '1.5rem', marginBottom: '0.3rem' }}>🏛️</div>
+                          <div className="method-title" style={{ fontWeight: 700, fontSize: '0.84rem', color: '#fff' }}>Bank Transfer</div>
+                          <div className="method-sub" style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.7)', marginTop: '0.2rem' }}>Send &amp; upload receipt</div>
+                        </button>
+                        <button
+                          type="button"
+                          disabled
+                          aria-disabled="true"
+                          title="Card payments via Paystack are coming soon"
+                          className="payment-method-card"
+                          style={{
+                            background: '#080E1A',
+                            border: '1px solid rgba(200,215,240,0.15)',
+                            borderRadius: 12,
+                            padding: '1.15rem 0.85rem',
+                            textAlign: 'center',
+                            cursor: 'not-allowed',
+                            opacity: 0.45,
+                            transition: 'all 0.2s'
+                          }}
+                        >
+                          <div style={{ fontSize: '1.5rem', marginBottom: '0.3rem' }}>💳</div>
+                          <div className="method-title" style={{ fontWeight: 700, fontSize: '0.84rem', color: '#fff' }}>Card / Bank App</div>
+                          <div className="method-sub" style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.65)', marginTop: '0.2rem' }}>Paystack — Coming soon</div>
                         </button>
                       </div>
                     </div>
                   )}
 
-                  {/* Bank Account Details or 100% Scholarship Banner */}
+                  {/* Crypto Checkout Info Panel */}
+                  {selectedMethod === 'crypto' && netPaid > 0 && (
+                    <div className="payment-card" style={{ background: '#080E1A', border: '1px solid rgba(20,40,255,0.28)', borderRadius: 10, padding: '1.2rem', fontSize: '0.82rem' }}>
+                      <div style={{ color: '#FF8A00', fontWeight: 700, marginBottom: '0.45rem', fontSize: '0.9rem' }}>Sofe Group Crypto Checkout</div>
+                      <p style={{ color: 'rgba(200,215,240,0.8)', fontSize: '0.78rem', lineHeight: 1.55, margin: '0 0 0.7rem' }}>
+                        Pay with USDT, BTC, ETH, SOL, TON, or 100+ supported digital assets through Sofe Group Payment Checkout. Your enrolment activates automatically upon confirmation.
+                      </p>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', paddingTop: '0.6rem', borderTop: '1px solid rgba(200,215,240,0.1)' }}>
+                        <span style={{ color: '#10b981', fontWeight: 700, fontSize: '0.92rem' }}>
+                          Amount Due: ${netUsd.toFixed(2)} USD <span style={{ color: 'rgba(200,215,240,0.65)', fontWeight: 500, fontSize: '0.78rem' }}>(₦{netPaid.toLocaleString('en-NG')})</span>
+                        </span>
+                        <span style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.55)' }}>
+                          Rate: ₦{usdRate.toLocaleString('en-NG')}/$1
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Bank Account Details */}
                   {selectedMethod === 'bank' && netPaid > 0 && (
                     <div className="payment-card" style={{ background: '#080E1A', border: '1px solid rgba(20,40,255,0.25)', borderRadius: 10, padding: '1.2rem', fontSize: '0.82rem' }}>
                       <div style={{ color: '#FF8A00', fontWeight: 700, marginBottom: '0.5rem', fontSize: '0.9rem' }}>Transfer Settlement Details</div>
@@ -617,7 +808,7 @@ export default function PaymentFlowClient() {
                       <div style={{ marginBottom: '0.3rem' }}>Account Number: <strong style={{ color: '#FF8A00', fontSize: '0.95rem' }}>{settings.bank_account_number || '0123456789'}</strong></div>
                       <div style={{ marginBottom: '0.5rem' }}>Account Name: <strong>{settings.bank_account_name || 'Sofe Group Limited'}</strong></div>
                       <div style={{ color: '#10b981', fontWeight: 700, fontSize: '0.9rem' }}>
-                        Pay Exactly: ₦{netPaid.toLocaleString('en-NG')}
+                        Pay Exactly: ₦{netPaid.toLocaleString('en-NG')} <span style={{ color: 'rgba(200,215,240,0.65)', fontWeight: 500, fontSize: '0.78rem' }}>(~${netUsd.toFixed(2)} USD)</span>
                       </div>
                     </div>
                   )}
@@ -711,12 +902,24 @@ export default function PaymentFlowClient() {
                       letterSpacing: '0.5px'
                     }}
                   >
-                    {submitting ? 'Processing Payment...' : netPaid === 0 ? 'Activate Free Enrolment →' : 'Complete payment →'}
+                    {submitting
+                      ? selectedMethod === 'crypto'
+                        ? 'Redirecting to Sofe Group Checkout...'
+                        : 'Processing Payment...'
+                      : netPaid === 0
+                        ? 'Activate Free Enrolment →'
+                        : selectedMethod === 'crypto'
+                          ? `Pay $${netUsd.toFixed(2)} Securely with Crypto →`
+                          : 'Complete Bank Transfer →'}
                   </button>
 
                   <div style={{ textAlign: 'center', fontSize: '0.72rem', color: 'rgba(200,215,240,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}>
                     <span>🔒</span>
-                    <span>Secure payment. Card data is handled by Paystack</span>
+                    <span>
+                      {selectedMethod === 'crypto'
+                        ? 'Secured by Sofe Group Payment Checkout'
+                        : 'Secure payment verification by Sofe Node'}
+                    </span>
                   </div>
                 </form>
               </div>
@@ -742,21 +945,28 @@ export default function PaymentFlowClient() {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', color: 'rgba(200,215,240,0.85)', marginBottom: '0.8rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', color: 'rgba(200,215,240,0.85)', marginBottom: '0.8rem', gap: '1rem' }}>
                   <span>{course?.title}</span>
-                  <strong>₦{originalPrice.toLocaleString('en-NG')}</strong>
+                  <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <strong>₦{originalPrice.toLocaleString('en-NG')}</strong>
+                    <div style={{ fontSize: '0.72rem', color: 'rgba(200,215,240,0.6)' }}>${baseUsd.toFixed(2)} USD</div>
+                  </div>
                 </div>
 
                 {discountAmount > 0 && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', color: '#10b981', marginBottom: '0.8rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', color: '#10b981', marginBottom: '0.8rem', gap: '1rem' }}>
                     <span>Discount:</span>
-                    <strong>-₦{discountAmount.toLocaleString('en-NG')}</strong>
+                    <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <strong>-₦{discountAmount.toLocaleString('en-NG')}</strong>
+                      <div style={{ fontSize: '0.72rem' }}>-${discountUsd.toFixed(2)} USD</div>
+                    </div>
                   </div>
                 )}
 
                 <div style={{
                   display: 'flex',
                   justifyContent: 'space-between',
+                  alignItems: 'baseline',
                   borderTop: '1px solid rgba(200,215,240,0.15)',
                   paddingTop: '1rem',
                   marginTop: '1rem',
@@ -765,7 +975,12 @@ export default function PaymentFlowClient() {
                   color: '#FF8A00'
                 }}>
                   <span>Total</span>
-                  <span>₦{netPaid.toLocaleString('en-NG')}</span>
+                  <div style={{ textAlign: 'right' }}>
+                    <div>₦{netPaid.toLocaleString('en-NG')}</div>
+                    <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#10b981' }}>
+                      ${netUsd.toFixed(2)} USD
+                    </div>
+                  </div>
                 </div>
 
                 <div style={{ marginTop: '1.5rem', fontSize: '0.75rem', color: 'rgba(200,215,240,0.6)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>

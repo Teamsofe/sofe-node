@@ -28,6 +28,7 @@ import {
   orderBy,
   limit,
   increment,
+  onSnapshot,
   callFunction
 } from '@/lib/firebase';
 import WinnerMultiplierBadge from '@/components/WinnerMultiplierBadge';
@@ -233,9 +234,14 @@ export default function DashboardClient() {
   // Business & Referrals
   const [referrals, setReferrals] = useState([]);
   const [totalEarned, setTotalEarned] = useState(0);
+  const [totalPaid, setTotalPaid] = useState(0);
+  const [pendingPayoutAmt, setPendingPayoutAmt] = useState(0);
   const [unpaidCommissions, setUnpaidCommissions] = useState(0);
   const [bountyEarned, setBountyEarned] = useState(0);
   const [transactions, setTransactions] = useState([]);
+  const [minWithdrawal, setMinWithdrawal] = useState(10000);
+  const [payoutWindowText, setPayoutWindowText] = useState('28th–30th of every month (24–72 business hours after approval)');
+  const [showFoundationGateModal, setShowFoundationGateModal] = useState(false);
 
   // Notifications
   const [notifications, setNotifications] = useState([]);
@@ -435,7 +441,7 @@ export default function DashboardClient() {
       // Parallelize secondary datasets so user is not blocked
       Promise.allSettled([
         loadEnrolments(user.uid, u),
-        loadReferralsAndCommissions(user.uid, u.referral_code),
+        loadReferralsAndCommissions(user.uid, u.referral_code, u),
         loadNotifications(user.uid),
         loadCertificates(user.uid),
         loadAllChapters(u)
@@ -576,13 +582,12 @@ export default function DashboardClient() {
     }
   };
 
-  const loadReferralsAndCommissions = async (uid, refCode) => {
+  const loadReferralsAndCommissions = async (uid, refCode, uObj = null) => {
     try {
       if (refCode) {
         const refsSnap = await getDocs(query(collection(db, 'referrals'), where('referrer_code', '==', refCode), limit(100)));
         const rawRefs = refsSnap.docs.map((d) => d.data());
 
-        // Fast mapping using data already synchronized on referral docs (no N+1 per-user query bottleneck)
         const enriched = rawRefs.map((r) => ({
           ...r,
           foundation_complete: r.foundation_complete === true || r.status === 'qualified' || r.status === 'completed',
@@ -592,16 +597,159 @@ export default function DashboardClient() {
         setReferrals(enriched);
       }
 
-      let earned = 0;
+      // Fetch platform payout configuration
+      try {
+        const setSnap = await getDoc(doc(db, 'settings', 'platform'));
+        if (setSnap.exists()) {
+          const sd = setSnap.data();
+          if (sd.min_withdrawal) setMinWithdrawal(Number(sd.min_withdrawal) || 10000);
+          const pStart = sd.payout_start_day || 28;
+          const pEnd = sd.payout_end_day || 30;
+          setPayoutWindowText(`${pStart}th–${pEnd}th of every month (24–72 business hours after approval)`);
+        }
+      } catch (e) {}
+
+      const toMs = (ts) => {
+        if (!ts) return 0;
+        if (ts.toMillis) return ts.toMillis();
+        if (ts._seconds) return ts._seconds * 1000;
+        const m = new Date(ts).getTime();
+        return isNaN(m) ? 0 : m;
+      };
+
+      const [commSnap, wtSnap, disbSnap] = await Promise.all([
+        getDocs(query(collection(db, 'commissions'), where('user_id', '==', uid), limit(100))).catch(() => ({ docs: [] })),
+        getDocs(query(collection(db, 'wallet_transactions'), where('user_id', '==', uid), limit(100))).catch(() => ({ docs: [] })),
+        getDocs(query(collection(db, 'disbursement_requests'), where('user_id', '==', uid), limit(100))).catch(() => ({ docs: [] }))
+      ]);
+
+      let commEarned = 0;
       let unpaid = 0;
-      const commSnap = await getDocs(query(collection(db, 'commissions'), where('user_id', '==', uid), orderBy('created_at', 'desc'), limit(50)));
+      let paidTotal = 0;
+      let pendingWithdrawals = 0;
+      let walletCredits = 0;
       const txList = [];
+      const loggedPeriods = new Set();
+
+      // 1. Commissions
       commSnap.docs.forEach((d) => {
         const c = d.data();
-        earned += c.amount || 0;
-        if (c.status !== 'paid') unpaid += c.amount || 0;
-        txList.push({ id: d.id, ...c });
+        const amt = Number(c.amount || 0);
+        if (amt <= 0) return;
+        commEarned += amt;
+        if (c.status === 'paid') paidTotal += amt;
+        else unpaid += amt;
+        txList.push({
+          id: `comm_${d.id}`,
+          kind: 'commission',
+          direction: 'credit',
+          description: c.description || 'Referral Commission',
+          categoryLabel: 'Commission',
+          amount: amt,
+          status: c.status === 'paid' ? 'paid' : 'settled',
+          statusLabel: c.status === 'paid' ? '✓ Paid' : 'Settled',
+          proof_url: c.proof_url || '',
+          created_at: c.created_at,
+          ms: toMs(c.created_at)
+        });
       });
+
+      // 2. Wallet Transactions (Leaderboard Prizes, Bounty Prizes, Paid Payouts)
+      wtSnap.docs.forEach((d) => {
+        const w = d.data();
+        const amt = Number(w.amount_ngn ?? w.amount ?? 0);
+        const isDebit = w.type === 'debit' || w.category === 'payout';
+        if (w.period_id) loggedPeriods.add(`${w.period_id}_${amt}`);
+
+        if (isDebit) {
+          if (!w.request_id) paidTotal += amt;
+          txList.push({
+            id: `wt_${d.id}`,
+            kind: 'payout',
+            direction: 'debit',
+            description: w.title || 'Reward Payout Disbursed',
+            categoryLabel: 'Payout Paid',
+            amount: amt,
+            status: 'paid',
+            statusLabel: '✓ Paid to Account',
+            proof_url: w.proof_url || '',
+            payment_reference: w.payment_reference || '',
+            created_at: w.created_at,
+            ms: toMs(w.created_at)
+          });
+        } else {
+          walletCredits += amt;
+          txList.push({
+            id: `wt_${d.id}`,
+            kind: w.category || 'reward',
+            direction: 'credit',
+            description: w.title || 'Wallet Reward Credit',
+            categoryLabel: w.category === 'leaderboard_prize' ? 'Leaderboard Prize' : w.category === 'bounty_prize' ? 'Bounty Prize' : 'Reward Credit',
+            amount: amt,
+            amount_usd: Number(w.amount_usd || 0),
+            status: 'settled',
+            statusLabel: 'Settled • Available',
+            created_at: w.created_at,
+            ms: toMs(w.created_at)
+          });
+        }
+      });
+
+      // 3. Fallback: Legacy leaderboardHistory if no wallet_transactions doc yet
+      const activeUserObj = uObj || userData;
+      const lbHist = Array.isArray(activeUserObj?.leaderboardHistory) ? activeUserObj.leaderboardHistory : [];
+      lbHist.forEach((h, idx) => {
+        const amt = Number(h.reward_ngn || 0);
+        const pId = h.month || h.period_id || '';
+        if (amt > 0 && !loggedPeriods.has(`${pId}_${amt}`)) {
+          walletCredits += amt;
+          txList.push({
+            id: `lbhist_${idx}_${pId}`,
+            kind: 'leaderboard_prize',
+            direction: 'credit',
+            description: `Rank #${h.rank || 1} Leaderboard Season Prize (${h.month_label || pId})`,
+            categoryLabel: 'Leaderboard Prize',
+            amount: amt,
+            amount_usd: Number(h.reward_usd || 0),
+            status: 'settled',
+            statusLabel: 'Settled • Available',
+            created_at: h.rewardedAt || null,
+            ms: toMs(h.rewardedAt)
+          });
+        }
+      });
+
+      // 4. Withdrawal Requests (disbursement_requests)
+      const payoutTxByReqId = new Set(wtSnap.docs.map(d => d.data()?.request_id).filter(Boolean));
+      disbSnap.docs.forEach((d) => {
+        const r = d.data();
+        const amt = Number(r.amount || 0);
+        const st = r.status || 'pending';
+        if (st === 'paid') {
+          paidTotal += amt;
+        } else if (st === 'pending' || st === 'approved') {
+          pendingWithdrawals += amt;
+        }
+
+        if (st === 'paid' && payoutTxByReqId.has(d.id)) return;
+
+        txList.push({
+          id: `disb_${d.id}`,
+          kind: 'withdrawal',
+          direction: 'debit',
+          description: `Payout Request (${r.method === 'crypto_usdt' ? 'USDT' : (r.bank_name || 'Bank Transfer')})`,
+          categoryLabel: 'Withdrawal',
+          amount: amt,
+          status: st,
+          statusLabel: st === 'paid' ? '✓ Paid' : st === 'rejected' ? 'Rejected' : '⏳ Pending Payout',
+          proof_url: r.proof_url || '',
+          payment_reference: r.payment_reference || '',
+          created_at: r.paid_at || r.created_at,
+          ms: toMs(r.paid_at || r.created_at)
+        });
+      });
+
+      txList.sort((a, b) => (b.ms || 0) - (a.ms || 0));
       setTransactions(txList);
 
       let bEarned = 0;
@@ -612,11 +760,18 @@ export default function DashboardClient() {
         });
       } catch (e) {}
 
-      setTotalEarned(earned + bEarned);
+      const userPaidField = Number(activeUserObj?.total_paid || 0);
+      const effectivePaid = Math.max(paidTotal, userPaidField);
+      const currentBal = Number(activeUserObj?.wallet_balance ?? walletBalance ?? 0);
+      const computedEarned = Math.max(commEarned + walletCredits + bEarned, currentBal + effectivePaid);
+
+      setTotalEarned(computedEarned);
+      setTotalPaid(effectivePaid);
+      setPendingPayoutAmt(pendingWithdrawals);
       setUnpaidCommissions(unpaid);
       setBountyEarned(bEarned);
     } catch (e) {
-      console.error('Error loading referrals:', e);
+      console.error('Error loading referrals & wallet ledger:', e);
     }
   };
 
@@ -680,13 +835,15 @@ export default function DashboardClient() {
       const earned = Number(data.xpEarned) || 2;
       const newStreak = Number(data.newStreak) || 1;
       const bonusXp = Number(data.bonus) || 0;
-      const bonusLabel = bonusXp >= 50
-        ? '100-Day Streak Bonus!'
-        : bonusXp >= 25
-          ? '30-Day Streak Bonus!'
-          : bonusXp >= 10
-            ? '7-Day Streak Bonus!'
-            : 'Daily Login';
+      const bonusLabel = data.bonusLabel || (
+        bonusXp >= 50 && newStreak === 100
+          ? '100-Day Streak Bonus!'
+          : bonusXp >= 25 && newStreak === 30
+            ? '30-Day Streak Bonus!'
+            : bonusXp >= 10 && newStreak === 7
+              ? '7-Day Streak Bonus!'
+              : 'Daily Login'
+      );
 
       // Award milestone badge if hit
       const milestones = { 7: 'consistent_node', 30: 'month_long_node', 100: 'century_node' };
@@ -929,10 +1086,15 @@ export default function DashboardClient() {
   };
 
   useEffect(() => {
-    if (currentUser && activeTab === 'leaderboard') {
-      loadLeaderboardData(lbTab);
+    if (!currentUser || activeTab !== 'leaderboard') return;
+    loadLeaderboardData(lbTab);
+    loadUserXpLogs();
+
+    const xpQ = query(collection(db, 'xp'), where('user_id', '==', currentUser.uid));
+    const unsub = onSnapshot(xpQ, () => {
       loadUserXpLogs();
-    }
+    }, () => {});
+    return () => unsub();
   }, [currentUser, lbTab, activeTab]);
 
   // Save Settings
@@ -1068,20 +1230,50 @@ export default function DashboardClient() {
     }
   };
 
+  // Handle Withdrawal Request Trigger (checks Foundational Course Qualification first)
+  const isWithdrawQualified = Boolean(
+    foundationDone ||
+    userData?.foundation_completed === true ||
+    userData?.foundation_complete === true ||
+    userData?.bypass_foundation === true
+  );
+  const availableToClaim = Math.max(0, walletBalance - pendingPayoutAmt);
+
+  const handleOpenPayoutRequest = () => {
+    if (!isWithdrawQualified) {
+      setShowFoundationGateModal(true);
+      return;
+    }
+    if (availableToClaim < minWithdrawal) {
+      alert(`Minimum withdrawal threshold is ₦${minWithdrawal.toLocaleString('en-NG')}. Your available balance to claim is ₦${availableToClaim.toLocaleString('en-NG')}.`);
+      return;
+    }
+    setShowPayoutModal(true);
+  };
+
   // Handle Withdrawal Request Submission
   const handlePayoutSubmit = async (e) => {
     e.preventDefault();
+    if (!isWithdrawQualified) {
+      setShowPayoutModal(false);
+      setShowFoundationGateModal(true);
+      return;
+    }
     const amountNum = Number(payoutAmount);
-    if (!amountNum || amountNum < 10000) {
-      alert('Minimum withdrawal amount is ₦10,000.');
+    if (!amountNum || amountNum < minWithdrawal) {
+      alert(`Minimum withdrawal amount is ₦${minWithdrawal.toLocaleString('en-NG')}.`);
       return;
     }
-    if (amountNum > walletBalance) {
-      alert('Insufficient wallet balance.');
+    if (amountNum > availableToClaim) {
+      alert(`Insufficient available balance. Available to claim: ₦${availableToClaim.toLocaleString('en-NG')}.`);
       return;
     }
-    if (!settingsForm.accNumber || !settingsForm.bankName) {
+    if (payoutMethod === 'bank' && (!settingsForm.accNumber || !settingsForm.bankName)) {
       alert('Please fill and save your bank details in Settings before requesting a payout.');
+      return;
+    }
+    if (payoutMethod === 'crypto_usdt' && !payoutNotes.trim()) {
+      alert('Please enter your USDT wallet address and network in the notes field.');
       return;
     }
 
@@ -1104,26 +1296,10 @@ export default function DashboardClient() {
       setShowPayoutModal(false);
       setPayoutAmount('');
       setPayoutNotes('');
-      setPayoutToast('✓ Withdrawal request submitted! Processing takes 24-48 business hours.');
-      setTimeout(() => setPayoutToast(null), 5000);
+      setPayoutToast(`✓ Payout request submitted! Status: Pending — payouts are processed during ${payoutWindowText}.`);
+      setTimeout(() => setPayoutToast(null), 6000);
 
-      const sName = `${userData?.first_name || ''} ${userData?.last_name || ''}`.trim() || currentUser?.displayName || 'Sofian Builder';
-      const refC = userData?.referral_code || 'SOFE';
-      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://node.sofegroup.com';
-      const multCount = (userData?.leaderboard_wins_count || 1);
-
-      setEarningsModalData({
-        studentName: sName,
-        type: 'payout',
-        title: 'Affiliate Commission Payout',
-        subtitle: 'Official Paystack Verified Settlement',
-        amount: amountNum,
-        multiplierText: `${multCount}X Top Leaderboard Winner`,
-        refCode: refC,
-        inviteUrl: `${origin}/challenge?ref=${refC}&score=95&student=${encodeURIComponent(sName)}`,
-        xpEarned: 25
-      });
-      setEarningsModalOpen(true);
+      await loadReferralsAndCommissions(currentUser.uid, userData?.referral_code, userData);
     } catch (err) {
       alert('Could not submit withdrawal: ' + err.message);
     } finally {
@@ -2733,27 +2909,68 @@ export default function DashboardClient() {
           {/* TAB 3: WALLET */}
           {activeTab === 'wallet' && (
             <section>
+              {/* 3-Stat Financial Summary (Total Earned, Total Paid, Available to Claim) */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
+                <div style={{ background: '#0D1526', border: '1px solid rgba(20,40,255,0.25)', borderRadius: 12, padding: '1.25rem' }}>
+                  <div style={{ fontSize: '0.7rem', color: 'rgba(200,215,240,0.65)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
+                    Total Earned (Settled)
+                  </div>
+                  <div style={{ fontSize: '1.7rem', fontWeight: 800, color: '#fff', marginTop: '0.3rem' }}>
+                    ₦{totalEarned.toLocaleString('en-NG')}
+                  </div>
+                  <div style={{ fontSize: '0.7rem', color: 'rgba(200,215,240,0.55)', marginTop: '0.25rem' }}>
+                    All leaderboard, bounty &amp; referral rewards
+                  </div>
+                </div>
+
+                <div style={{ background: '#0D1526', border: '1px solid rgba(16,185,129,0.28)', borderRadius: 12, padding: '1.25rem' }}>
+                  <div style={{ fontSize: '0.7rem', color: 'rgba(200,215,240,0.65)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
+                    Total Paid
+                  </div>
+                  <div style={{ fontSize: '1.7rem', fontWeight: 800, color: '#10b981', marginTop: '0.3rem' }}>
+                    ₦{totalPaid.toLocaleString('en-NG')}
+                  </div>
+                  <div style={{ fontSize: '0.7rem', color: 'rgba(200,215,240,0.55)', marginTop: '0.25rem' }}>
+                    Disbursed to your bank / wallet
+                  </div>
+                </div>
+
+                <div style={{ background: 'linear-gradient(135deg, rgba(20,40,255,0.2), #0D1526)', border: '1px solid rgba(255,138,0,0.4)', borderRadius: 12, padding: '1.25rem' }}>
+                  <div style={{ fontSize: '0.7rem', color: '#FFB800', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
+                    Available to Claim
+                  </div>
+                  <div style={{ fontSize: '1.7rem', fontWeight: 800, color: '#fff', marginTop: '0.3rem' }}>
+                    ₦{availableToClaim.toLocaleString('en-NG')}
+                  </div>
+                  <div style={{ fontSize: '0.7rem', color: pendingPayoutAmt > 0 ? '#FFB800' : 'rgba(200,215,240,0.6)', marginTop: '0.25rem' }}>
+                    {pendingPayoutAmt > 0 ? `⏳ ₦${pendingPayoutAmt.toLocaleString('en-NG')} pending payout` : `Min withdrawal: ₦${minWithdrawal.toLocaleString('en-NG')}`}
+                  </div>
+                </div>
+              </div>
+
+              {/* Action Bar & Payout Schedule Banner */}
               <div style={{
-                background: 'linear-gradient(135deg, rgba(20,40,255,0.2), #0D1526)',
-                border: '1px solid rgba(20,40,255,0.3)',
+                background: '#0D1526',
+                border: '1px solid rgba(20,40,255,0.22)',
                 borderRadius: 12,
-                padding: '1.75rem',
-                marginBottom: '2rem',
+                padding: '1.25rem 1.5rem',
+                marginBottom: '1.5rem',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 flexWrap: 'wrap',
-                gap: '1.2rem'
+                gap: '1rem'
               }}>
-                <div>
-                  <div style={{ fontSize: '0.72rem', color: 'rgba(200,215,240,0.6)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    Available Withdrawable Balance
+                <div style={{ fontSize: '0.78rem', color: 'rgba(200,215,240,0.8)', lineHeight: 1.6 }}>
+                  <div style={{ fontWeight: 700, color: '#fff', marginBottom: '0.2rem' }}>
+                    🗓️ Scheduled Payout Window: <span style={{ color: '#FF8A00' }}>{payoutWindowText}</span>
                   </div>
-                  <div style={{ fontSize: '2.2rem', fontWeight: 800, color: '#fff', marginTop: '0.2rem' }}>
-                    ₦{walletBalance.toLocaleString('en-NG')}
-                  </div>
-                  <div style={{ fontSize: '0.74rem', color: 'rgba(200,215,240,0.65)', marginTop: '0.3rem' }}>
-                    Minimum withdrawal threshold: <strong>₦10,000</strong>
+                  <div>
+                    {isWithdrawQualified ? (
+                      <span style={{ color: '#10b981', fontWeight: 600 }}>✓ Foundation Course Completed — Eligible to request withdrawals</span>
+                    ) : (
+                      <span style={{ color: '#FFB800', fontWeight: 600 }}>🔒 Complete the Foundational Course to unlock reward withdrawals</span>
+                    )}
                   </div>
                 </div>
 
@@ -2763,17 +2980,17 @@ export default function DashboardClient() {
                       const sName = `${userData?.first_name || ''} ${userData?.last_name || ''}`.trim() || currentUser?.displayName || 'Sofian Builder';
                       const refC = userData?.referral_code || 'SOFE';
                       const origin = typeof window !== 'undefined' ? window.location.origin : 'https://node.sofegroup.com';
-                      const multCount = (userData?.leaderboard_wins_count || 1);
+                      const multCount = (userData?.leaderboard_wins_count || userData?.leaderboardWinsCount || 1);
                       setEarningsModalData({
                         studentName: sName,
                         type: 'payout',
-                        title: 'Affiliate Commission Payout',
-                        subtitle: 'Official Paystack Verified Settlement',
-                        amount: walletBalance || 25000,
+                        title: 'Verified Ecosystem Rewards',
+                        subtitle: 'Sofe Node Rewards Summary',
+                        amount: totalEarned || walletBalance,
                         multiplierText: `${multCount}X Top Leaderboard Winner`,
                         refCode: refC,
                         inviteUrl: `${origin}/challenge?ref=${refC}&score=95&student=${encodeURIComponent(sName)}`,
-                        xpEarned: 25
+                        xpEarned: xpTotal || 25
                       });
                       setEarningsModalOpen(true);
                     }}
@@ -2781,9 +2998,9 @@ export default function DashboardClient() {
                       background: 'rgba(255,138,0,0.15)',
                       border: '1.5px solid #FF8A00',
                       color: '#FFB03A',
-                      padding: '0.75rem 1.25rem',
+                      padding: '0.7rem 1.15rem',
                       borderRadius: 8,
-                      fontSize: '0.82rem',
+                      fontSize: '0.8rem',
                       fontWeight: 700,
                       cursor: 'pointer',
                       display: 'inline-flex',
@@ -2795,17 +3012,16 @@ export default function DashboardClient() {
                   </button>
 
                   <button
-                    onClick={() => setShowPayoutModal(true)}
-                    disabled={walletBalance < 10000}
+                    onClick={handleOpenPayoutRequest}
                     style={{
-                      background: walletBalance >= 10000 ? '#10b981' : 'rgba(200,215,240,0.1)',
-                      border: 'none',
-                      color: walletBalance >= 10000 ? '#fff' : 'rgba(200,215,240,0.4)',
-                      padding: '0.75rem 1.6rem',
+                      background: (isWithdrawQualified && availableToClaim >= minWithdrawal) ? '#10b981' : 'rgba(255,138,0,0.18)',
+                      border: (isWithdrawQualified && availableToClaim >= minWithdrawal) ? 'none' : '1px solid rgba(255,138,0,0.45)',
+                      color: (isWithdrawQualified && availableToClaim >= minWithdrawal) ? '#fff' : '#FFB800',
+                      padding: '0.7rem 1.4rem',
                       borderRadius: 8,
                       fontSize: '0.82rem',
                       fontWeight: 700,
-                      cursor: walletBalance >= 10000 ? 'pointer' : 'not-allowed'
+                      cursor: 'pointer'
                     }}
                   >
                     Request Payout →
@@ -2813,39 +3029,91 @@ export default function DashboardClient() {
                 </div>
               </div>
 
-              {/* Transactions History */}
+              {/* Transactions & Rewards History */}
               <div style={{ background: '#0D1526', border: '1px solid rgba(20,40,255,0.18)', borderRadius: 10, padding: '1.5rem' }}>
-                <h3 style={{ fontSize: '0.95rem', fontWeight: 700, marginBottom: '1rem' }}>Transaction History</h3>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  <h3 style={{ fontSize: '0.95rem', fontWeight: 700, margin: 0 }}>Reward Settlements &amp; Payout History</h3>
+                  <span style={{ fontSize: '0.7rem', color: 'rgba(200,215,240,0.55)' }}>{transactions.length} entries</span>
+                </div>
                 {transactions.length === 0 ? (
                   <p style={{ color: 'rgba(200,215,240,0.6)', fontSize: '0.78rem', textAlign: 'center', padding: '1.5rem 0' }}>
-                    No transactions yet. Complete course tasks or refer peers to earn.
+                    No transactions yet. Complete course tasks, climb the leaderboard, or refer peers to earn.
                   </p>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                    {transactions.map((tx) => (
-                      <div
-                        key={tx.id}
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          padding: '0.7rem 0.9rem',
-                          background: 'rgba(8,14,26,0.6)',
-                          borderRadius: 6,
-                          fontSize: '0.78rem'
-                        }}
-                      >
-                        <div>
-                          <strong>{tx.description || 'Commission credit'}</strong>
-                          <div style={{ fontSize: '0.66rem', color: 'rgba(200,215,240,0.5)' }}>
-                            {tx.created_at?.toDate ? tx.created_at.toDate().toLocaleDateString('en-NG') : 'Recently'}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                    {transactions.map((tx) => {
+                      const isDebit = tx.direction === 'debit';
+                      const isPaid = tx.status === 'paid';
+                      const isPending = tx.status === 'pending' || tx.status === 'approved';
+                      const dtStr = tx.created_at?.toDate
+                        ? tx.created_at.toDate().toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+                        : tx.created_at
+                          ? new Date(tx.created_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })
+                          : 'Recently';
+                      return (
+                        <div
+                          key={tx.id}
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            flexWrap: 'wrap',
+                            gap: '0.75rem',
+                            padding: '0.85rem 1rem',
+                            background: 'rgba(8,14,26,0.7)',
+                            border: '1px solid rgba(200,215,240,0.08)',
+                            borderRadius: 8,
+                            fontSize: '0.78rem'
+                          }}
+                        >
+                          <div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                              <strong style={{ color: '#fff' }}>{tx.description || 'Reward Credit'}</strong>
+                              <span style={{
+                                fontSize: '0.64rem',
+                                fontWeight: 700,
+                                padding: '0.15rem 0.5rem',
+                                borderRadius: 999,
+                                background: isPaid ? 'rgba(16,185,129,0.16)' : isPending ? 'rgba(255,138,0,0.16)' : 'rgba(59,130,246,0.16)',
+                                color: isPaid ? '#10b981' : isPending ? '#FFB800' : '#60a5fa',
+                                border: `1px solid ${isPaid ? 'rgba(16,185,129,0.35)' : isPending ? 'rgba(255,138,0,0.35)' : 'rgba(59,130,246,0.35)'}`
+                              }}>
+                                {tx.statusLabel || tx.status || 'Settled'}
+                              </span>
+                            </div>
+                            <div style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.55)', marginTop: '0.25rem' }}>
+                              {dtStr}
+                              {isPending && ` · Paid during ${payoutWindowText}`}
+                              {tx.payment_reference && ` · Ref: ${tx.payment_reference}`}
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                            {tx.proof_url && /^https?:\/\//i.test(String(tx.proof_url)) && (
+                              <a
+                                href={tx.proof_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={{
+                                  fontSize: '0.7rem',
+                                  fontWeight: 700,
+                                  color: '#60a5fa',
+                                  background: 'rgba(59,130,246,0.12)',
+                                  border: '1px solid rgba(59,130,246,0.3)',
+                                  padding: '0.25rem 0.6rem',
+                                  borderRadius: 6,
+                                  textDecoration: 'none'
+                                }}
+                              >
+                                📄 View Proof
+                              </a>
+                            )}
+                            <div style={{ fontWeight: 800, fontSize: '0.88rem', color: isDebit ? (isPaid ? '#10b981' : '#FFB800') : '#10b981' }}>
+                              {isDebit ? '-' : '+'}₦{Number(tx.amount || 0).toLocaleString('en-NG')}
+                            </div>
                           </div>
                         </div>
-                        <div style={{ fontWeight: 700, color: '#10b981' }}>
-                          +₦{Number(tx.amount || 0).toLocaleString('en-NG')}
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -3313,7 +3581,9 @@ export default function DashboardClient() {
                     </div>
                   </div>
                   <div style={{ background: 'rgba(255,138,0,0.08)', border: '1px solid rgba(255,138,0,0.25)', borderRadius: 8, padding: '0.65rem 0.85rem' }}>
-                    <div style={{ fontSize: '0.65rem', textTransform: 'uppercase', color: 'rgba(200,215,240,0.6)', fontWeight: 700 }}>This Month (Nov)</div>
+                    <div style={{ fontSize: '0.65rem', textTransform: 'uppercase', color: 'rgba(200,215,240,0.6)', fontWeight: 700 }}>
+                      This Month ({new Date().toLocaleDateString('en-US', { month: 'short' })})
+                    </div>
                     <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#FF8A00', marginTop: '0.15rem' }}>
                       {xpLogsStats?.computedFromLogs_thisMonthXp !== undefined ? xpLogsStats.computedFromLogs_thisMonthXp.toLocaleString() : (Number(userData?.xp_this_period ?? userData?.monthly_xp ?? 0)).toLocaleString()} XP
                     </div>
@@ -3351,60 +3621,90 @@ export default function DashboardClient() {
                       </tr>
                     </thead>
                     <tbody>
-                      {xpLogs.map((log, idx) => {
-                        const dateStr = log.claimed_at ? new Date(log.claimed_at).toLocaleDateString('en-NG', {
-                          day: 'numeric',
-                          month: 'short',
-                          year: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit'
-                        }) : '—';
+                      {(() => {
+                        const groups = [];
+                        const map = {};
+                        xpLogs.forEach((log) => {
+                          const dt = log.claimed_at ? new Date(log.claimed_at) : null;
+                          const monthKey = dt && !isNaN(dt.getTime())
+                            ? dt.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+                            : 'Earlier';
+                          if (!map[monthKey]) {
+                            map[monthKey] = { monthKey, totalXp: 0, items: [] };
+                            groups.push(map[monthKey]);
+                          }
+                          map[monthKey].totalXp += Number(log.xp_earned || 0);
+                          map[monthKey].items.push(log);
+                        });
+                        return groups.map((grp) => (
+                          <React.Fragment key={grp.monthKey}>
+                            <tr style={{ background: 'rgba(20,40,255,0.09)', borderTop: '1px solid rgba(20,40,255,0.25)', borderBottom: '1px solid rgba(20,40,255,0.2)' }}>
+                              <td colSpan={3} style={{ padding: '0.55rem 0.65rem', fontWeight: 800, fontSize: '0.75rem', color: '#93c5fd', letterSpacing: '0.03em' }}>
+                                📅 {grp.monthKey} <span style={{ fontWeight: 500, color: 'rgba(200,215,240,0.6)', marginLeft: '0.4rem' }}>({grp.items.length} entries)</span>
+                              </td>
+                              <td style={{ padding: '0.55rem 0.65rem', textAlign: 'right', fontWeight: 800, fontSize: '0.76rem', color: '#FF8A00' }}>
+                                {grp.totalXp >= 0 ? '+' : ''}{grp.totalXp} XP
+                              </td>
+                            </tr>
+                            {grp.items.map((log, idx) => {
+                              const dateStr = log.claimed_at ? new Date(log.claimed_at).toLocaleDateString('en-NG', {
+                                day: 'numeric',
+                                month: 'short',
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                              }) : '—';
 
-                        const isMilestone = log.bonus_xp > 0 || (log.bonus_label && log.bonus_label.includes('Bonus'));
+                              const xpAmt = Number(log.xp_earned || 0);
+                              const isDeduction = xpAmt < 0;
+                              const isMilestone = !isDeduction && (log.bonus_xp > 0 || (log.bonus_label && log.bonus_label.includes('Bonus')));
 
-                        return (
-                          <tr key={log.id || idx} style={{ borderBottom: '1px solid rgba(200,215,240,0.06)' }}>
-                            <td style={{ padding: '0.65rem 0.6rem', color: 'rgba(200,215,240,0.75)', whiteSpace: 'nowrap' }}>
-                              {dateStr}
-                            </td>
-                            <td style={{ padding: '0.65rem 0.6rem', fontWeight: 600, color: '#fff' }}>
-                              <span style={{ marginRight: '0.4rem' }}>{isMilestone ? '🎉' : '⚡'}</span>
-                              {log.bonus_label || 'Daily Claim'}
-                              {log.streak_day ? (
-                                <span style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.55)', marginLeft: '0.4rem', fontWeight: 400 }}>
-                                  (Day {log.streak_day})
-                                </span>
-                              ) : null}
-                            </td>
-                            <td style={{ padding: '0.65rem 0.6rem' }}>
-                              <span style={{
-                                background: log.source === 'streak_auto' ? 'rgba(20,40,255,0.15)' : 'rgba(168,85,247,0.15)',
-                                border: `1px solid ${log.source === 'streak_auto' ? 'rgba(20,40,255,0.3)' : 'rgba(168,85,247,0.3)'}`,
-                                color: log.source === 'streak_auto' ? '#8ca5ff' : '#d8b4fe',
-                                borderRadius: 4,
-                                padding: '0.2rem 0.45rem',
-                                fontSize: '0.68rem',
-                                fontWeight: 600
-                              }}>
-                                {log.source === 'streak_auto' ? 'Daily Streak' : log.source || 'Standard'}
-                              </span>
-                            </td>
-                            <td style={{ padding: '0.65rem 0.6rem', textAlign: 'right' }}>
-                              <span style={{
-                                background: isMilestone ? 'rgba(255,138,0,0.2)' : 'rgba(200,215,240,0.08)',
-                                color: isMilestone ? '#FF8A00' : '#fff',
-                                border: isMilestone ? '1px solid rgba(255,138,0,0.4)' : '1px solid rgba(200,215,240,0.15)',
-                                padding: '0.25rem 0.55rem',
-                                borderRadius: 6,
-                                fontWeight: 800,
-                                fontSize: '0.78rem'
-                              }}>
-                                +{log.xp_earned} XP
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })}
+                              return (
+                                <tr key={log.id || `${grp.monthKey}_${idx}`} style={{ borderBottom: '1px solid rgba(200,215,240,0.06)' }}>
+                                  <td style={{ padding: '0.65rem 0.6rem', color: 'rgba(200,215,240,0.75)', whiteSpace: 'nowrap' }}>
+                                    {dateStr}
+                                  </td>
+                                  <td style={{ padding: '0.65rem 0.6rem', fontWeight: 600, color: '#fff' }}>
+                                    <span style={{ marginRight: '0.4rem' }}>{isDeduction ? '↩️' : isMilestone ? '🎉' : '⚡'}</span>
+                                    {log.bonus_label || 'Daily Claim'}
+                                    {log.streak_day ? (
+                                      <span style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.55)', marginLeft: '0.4rem', fontWeight: 400 }}>
+                                        (Day {log.streak_day})
+                                      </span>
+                                    ) : null}
+                                  </td>
+                                  <td style={{ padding: '0.65rem 0.6rem' }}>
+                                    <span style={{
+                                      background: log.source === 'streak_auto' ? 'rgba(20,40,255,0.15)' : isDeduction ? 'rgba(239,68,68,0.15)' : 'rgba(168,85,247,0.15)',
+                                      border: `1px solid ${log.source === 'streak_auto' ? 'rgba(20,40,255,0.3)' : isDeduction ? 'rgba(239,68,68,0.35)' : 'rgba(168,85,247,0.3)'}`,
+                                      color: log.source === 'streak_auto' ? '#8ca5ff' : isDeduction ? '#fca5a5' : '#d8b4fe',
+                                      borderRadius: 4,
+                                      padding: '0.2rem 0.45rem',
+                                      fontSize: '0.68rem',
+                                      fontWeight: 600
+                                    }}>
+                                      {log.source === 'streak_auto' ? 'Daily Streak' : isDeduction ? 'Adjustment' : log.source || 'Standard'}
+                                    </span>
+                                  </td>
+                                  <td style={{ padding: '0.65rem 0.6rem', textAlign: 'right' }}>
+                                    <span style={{
+                                      background: isDeduction ? 'rgba(239,68,68,0.16)' : isMilestone ? 'rgba(255,138,0,0.2)' : 'rgba(200,215,240,0.08)',
+                                      color: isDeduction ? '#f87171' : isMilestone ? '#FF8A00' : '#fff',
+                                      border: isDeduction ? '1px solid rgba(239,68,68,0.35)' : isMilestone ? '1px solid rgba(255,138,0,0.4)' : '1px solid rgba(200,215,240,0.15)',
+                                      padding: '0.25rem 0.55rem',
+                                      borderRadius: 6,
+                                      fontWeight: 800,
+                                      fontSize: '0.78rem'
+                                    }}>
+                                      {xpAmt > 0 ? `+${xpAmt}` : xpAmt} XP
+                                    </span>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </React.Fragment>
+                        ));
+                      })()}
                     </tbody>
                   </table>
                 )}
@@ -5120,6 +5420,72 @@ export default function DashboardClient() {
         </main>
       </div>
 
+      {/* FOUNDATIONAL COURSE QUALIFICATION GATE MODAL */}
+      {showFoundationGateModal && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(0,0,0,0.75)',
+          backdropFilter: 'blur(8px)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 1000,
+          padding: '1rem'
+        }}>
+          <div style={{
+            background: '#0D1526',
+            border: '1px solid rgba(255,138,0,0.4)',
+            borderRadius: 14,
+            padding: '1.85rem',
+            width: '100%',
+            maxWidth: 460,
+            textAlign: 'center'
+          }}>
+            <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🎓</div>
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#fff', marginBottom: '0.5rem' }}>
+              Complete Foundational Course to Withdraw
+            </h3>
+            <p style={{ fontSize: '0.8rem', color: 'rgba(200,215,240,0.8)', lineHeight: 1.6, marginBottom: '1.25rem' }}>
+              Your settled rewards (<strong style={{ color: '#10b981' }}>₦{walletBalance.toLocaleString('en-NG')}</strong>) are safely stored in your wallet. To qualify for cash withdrawals, please complete the <strong>Blockchain &amp; Cryptocurrency Foundation Course</strong> first.
+            </p>
+            <div style={{ display: 'flex', gap: '0.75rem' }}>
+              <button
+                type="button"
+                onClick={() => setShowFoundationGateModal(false)}
+                style={{
+                  flex: 1,
+                  background: 'transparent',
+                  border: '1px solid rgba(200,215,240,0.2)',
+                  color: 'rgba(200,215,240,0.75)',
+                  borderRadius: 8,
+                  padding: '0.7rem',
+                  fontSize: '0.8rem',
+                  cursor: 'pointer'
+                }}
+              >
+                Close
+              </button>
+              <Link
+                href="/course-view?course=foundation"
+                style={{
+                  flex: 1,
+                  background: 'linear-gradient(135deg, #FF8A00, #E07800)',
+                  color: '#fff',
+                  borderRadius: 8,
+                  padding: '0.7rem',
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  textDecoration: 'none'
+                }}
+              >
+                Go to Foundation →
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* WITHDRAWAL REQUEST MODAL */}
       {showPayoutModal && (
         <div style={{
@@ -5142,19 +5508,30 @@ export default function DashboardClient() {
             maxWidth: 460
           }}>
             <h3 style={{ fontSize: '1.1rem', fontWeight: 800, marginBottom: '0.4rem' }}>Request Wallet Withdrawal</h3>
-            <p style={{ fontSize: '0.76rem', color: 'rgba(200,215,240,0.7)', marginBottom: '1.25rem' }}>
+            <p style={{ fontSize: '0.76rem', color: 'rgba(200,215,240,0.75)', marginBottom: '0.65rem', lineHeight: 1.5 }}>
               Funds will be disbursed to your saved settlement account: <strong>{settingsForm.bankName || 'Not Set'} ({settingsForm.accNumber || 'No Account'})</strong>
             </p>
+            <div style={{
+              background: 'rgba(255,138,0,0.1)',
+              border: '1px solid rgba(255,138,0,0.3)',
+              borderRadius: 8,
+              padding: '0.6rem 0.8rem',
+              fontSize: '0.72rem',
+              color: '#FFB800',
+              marginBottom: '1rem'
+            }}>
+              🗓️ Payout Schedule: Requests go into <strong>Pending</strong> and are usually paid during <strong>{payoutWindowText}</strong>.
+            </div>
 
             <form onSubmit={handlePayoutSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div>
                 <label style={{ fontSize: '0.72rem', color: 'rgba(200,215,240,0.7)' }}>Amount (NGN)</label>
                 <input
                   type="number"
-                  min="10000"
-                  max={walletBalance}
+                  min={minWithdrawal}
+                  max={availableToClaim}
                   required
-                  placeholder={`Min ₦10,000 (Max ₦${walletBalance.toLocaleString('en-NG')})`}
+                  placeholder={`Min ₦${minWithdrawal.toLocaleString('en-NG')} (Available ₦${availableToClaim.toLocaleString('en-NG')})`}
                   value={payoutAmount}
                   onChange={(e) => setPayoutAmount(e.target.value)}
                   style={{ width: '100%', background: '#080E1A', border: '1px solid rgba(20,40,255,0.25)', borderRadius: 6, padding: '0.6rem', color: '#fff', fontSize: '0.85rem', marginTop: 4 }}

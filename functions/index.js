@@ -72,27 +72,83 @@ async function getCourseAccess(db, uid, courseId) {
 
 // ═══════════════════════════════════════════════════════════════════════════
 // NEW USER REFERRAL ENGINE
-// Fires when a user profile is created. If they used a referral code, this
-// resolves the code to the referrer's UID and creates the 'referrals' doc.
+// Fires when a user profile is created:
+// 1. Auto-assigns next sequential sofian_id (SN-XXXXXX) if missing.
+// 2. Auto-assigns unique referral_code (SOFE-XXXXXX) if missing.
+// 3. If they used a referral code, creates the 'referrals' tracking doc.
 // ═══════════════════════════════════════════════════════════════════════════
 exports.syncNewUserReferral = onDocumentCreated('users/{uid}', async (event) => {
   const newUser = event.data.data();
   const newUid = event.params.uid;
+  if (!newUser) return null;
 
-  // Only proceed if the user signed up with a referral code
-  if (!newUser || !newUser.referred_by) return null;
+  const db = admin.firestore();
+
+  // 1 & 2. Auto-issue sequential sofian_id and unique referral_code atomically
+  try {
+    const userRef = db.collection('users').doc(newUid);
+    const counterRef = db.collection('counters').doc('sofian_id');
+
+    // Find current highest SN-XXXXXX outside transaction in case counter is behind
+    let highestAssigned = 0;
+    if (!newUser.sofian_id) {
+      try {
+        const latestIdSnap = await db.collection('users')
+          .where('sofian_id', '>=', 'SN-')
+          .where('sofian_id', '<=', 'SN-\uf8ff')
+          .orderBy('sofian_id', 'desc')
+          .limit(1)
+          .get();
+        if (!latestIdSnap.empty) {
+          const m = String(latestIdSnap.docs[0].data().sofian_id || '').match(/SN-(\d+)/i);
+          if (m) highestAssigned = parseInt(m[1], 10);
+        }
+      } catch (idScanErr) {
+        console.warn('[syncNewUserReferral:idScan]', idScanErr.message);
+      }
+    }
+
+    await db.runTransaction(async (tx) => {
+      const freshSnap = await tx.get(userRef);
+      if (!freshSnap.exists) return;
+      const fresh = freshSnap.data() || {};
+      const updates = {};
+
+      if (!fresh.sofian_id) {
+        const counterSnap = await tx.get(counterRef);
+        const counterVal = counterSnap.exists ? (Number(counterSnap.data().value) || 0) : 0;
+        const nextVal = Math.max(counterVal, highestAssigned) + 1;
+        updates.sofian_id = 'SN-' + String(nextVal).padStart(6, '0');
+        tx.set(counterRef, { value: nextVal, updated_at: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      }
+
+      if (!fresh.referral_code) {
+        const prefix = ((fresh.first_name || 'SOF').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 3) || 'SOF');
+        const rand = Math.random().toString(36).substring(2, 7).toUpperCase();
+        updates.referral_code = `SOFE-${prefix}${rand}`;
+      }
+
+      if (Object.keys(updates).length > 0) {
+        updates.updated_at = admin.firestore.FieldValue.serverTimestamp();
+        tx.update(userRef, updates);
+      }
+    });
+  } catch (autoErr) {
+    console.error('[syncNewUserReferral:autoId]', autoErr);
+  }
+
+  // 3. Referral tracking (supports both referred_by and referred_by_code)
+  const refCodeUsed = (newUser.referred_by || newUser.referred_by_code || '').trim().toUpperCase();
+  if (!refCodeUsed) return null;
 
   try {
-    const db = admin.firestore();
-    
-    // 1. Look up the referrer by their code
     const referrerSnap = await db.collection('users')
-      .where('referral_code', '==', newUser.referred_by)
+      .where('referral_code', '==', refCodeUsed)
       .limit(1)
       .get();
 
     if (referrerSnap.empty) {
-      console.warn(`[syncNewUserReferral] Invalid referral code used: ${newUser.referred_by}`);
+      console.warn(`[syncNewUserReferral] Invalid referral code used: ${refCodeUsed}`);
       return null;
     }
 
@@ -102,12 +158,14 @@ exports.syncNewUserReferral = onDocumentCreated('users/{uid}', async (event) => 
     // Prevent self-referral exploits
     if (referrerUid === newUid) return null;
 
-    // 2. Create the unique referral tracking document
+    // Create the unique referral tracking document if not already created
     const referralId = `${newUid}_${referrerUid}`;
-    
+    const existingRefSnap = await db.collection('referrals').doc(referralId).get();
+    if (existingRefSnap.exists) return null;
+
     await db.collection('referrals').doc(referralId).set({
       referrer_id: referrerUid,
-      referrer_code: newUser.referred_by,
+      referrer_code: refCodeUsed,
       referred_user_id: newUid,
       referred_email: newUser.email || '',
       referred_name: ((newUser.first_name || '') + ' ' + (newUser.last_name || '')).trim(),
@@ -169,17 +227,17 @@ exports.claimDailyXp = onCall(async (request) => {
 
       const newStreak = isYesterday ? (userData.daily_streak || 0) + 1 : 1;
       
-      // STRICT WATERFALL LOGIC FOR MILESTONES
+      // One-time streak milestone bonuses (Day 7, Day 30, Day 100 only)
       let bonus = 0;
       let bonusLabel = 'Daily Login';
 
-      if (newStreak % 100 === 0) {
+      if (newStreak === 100) {
           bonus = 50;
           bonusLabel = '100-Day Streak Bonus!';
-      } else if (newStreak % 30 === 0) {
+      } else if (newStreak === 30) {
           bonus = 25;
           bonusLabel = '30-Day Streak Bonus!';
-      } else if (newStreak % 7 === 0) {
+      } else if (newStreak === 7) {
           bonus = 10;
           bonusLabel = '7-Day Streak Bonus!';
       }
@@ -205,7 +263,7 @@ exports.claimDailyXp = onCall(async (request) => {
           bonus_xp: bonus
       });
 
-      return { success: true, xpEarned, newStreak, bonus };
+      return { success: true, xpEarned, newStreak, bonus, bonusLabel };
   });
 });
 
@@ -1877,6 +1935,104 @@ exports.settleMonthlyLeaderboard = onCall(async (request) => {
   return await executeLeaderboardSettlement(db, {
     ...(request.data || {}),
     settledBy: callerData.email || request.auth.token?.email || callerUid
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CALLABLE: MARK USER PAYOUT REQUEST AS PAID WITH PROOF
+// ═══════════════════════════════════════════════════════════════════════════
+exports.markDisbursementPaid = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError('unauthenticated', 'You must be signed in.');
+  }
+  const callerUid = request.auth.uid;
+  const db = admin.firestore();
+  const callerSnap = await db.collection('users').doc(callerUid).get();
+  const callerData = callerSnap.exists ? callerSnap.data() : {};
+  const isSuperAdminEmail = ['admin@sofenode.com', 'admin@sofegroup.com', 'superadmin@sofenode.com'].includes(callerData.email?.toLowerCase());
+  const isAuthorized = callerData.role === 'admin' ||
+    ['super_admin', 'finance_admin'].includes(callerData.admin_role) ||
+    isSuperAdminEmail;
+
+  if (!isAuthorized) {
+    throw new HttpsError('permission-denied', 'Only Super Admins or Finance Admins can mark payouts as paid.');
+  }
+
+  const { requestId, proofUrl = '', paymentReference = '', notes = '' } = request.data || {};
+  if (!requestId) throw new HttpsError('invalid-argument', 'Missing requestId.');
+  const safeProofUrl = String(proofUrl || '').trim();
+  if (safeProofUrl && !/^https?:\/\//i.test(safeProofUrl)) {
+    throw new HttpsError('invalid-argument', 'Proof URL must start with http:// or https://.');
+  }
+
+  const reqRef = db.collection('disbursement_requests').doc(requestId);
+
+  return await db.runTransaction(async (tx) => {
+    const reqSnap = await tx.get(reqRef);
+    if (!reqSnap.exists) throw new HttpsError('not-found', 'Payout request not found.');
+    const reqData = reqSnap.data() || {};
+
+    if (reqData.status === 'paid') {
+      throw new HttpsError('failed-precondition', 'This payout request has already been marked as paid.');
+    }
+
+    const targetUid = reqData.user_id || reqData.requester_uid;
+    const amount = Number(reqData.amount) || 0;
+    const adminEmail = callerData.email || request.auth.token?.email || callerUid;
+
+    if (targetUid && amount > 0) {
+      const userRef = db.collection('users').doc(targetUid);
+      const userSnap = await tx.get(userRef);
+      if (userSnap.exists) {
+        const currBal = Number(userSnap.data().wallet_balance) || 0;
+        if (reqData.type !== 'node_treasury' && amount > currBal) {
+          throw new HttpsError('failed-precondition', `Requested payout (₦${amount.toLocaleString('en-NG')}) exceeds user's available wallet balance (₦${currBal.toLocaleString('en-NG')}).`);
+        }
+        const currPaid = Number(userSnap.data().total_paid) || 0;
+        tx.update(userRef, {
+          wallet_balance: Math.max(0, currBal - amount),
+          total_paid: currPaid + amount,
+          updated_at: admin.firestore.FieldValue.serverTimestamp()
+        });
+      }
+
+      const wtRef = db.collection('wallet_transactions').doc();
+      tx.set(wtRef, {
+        user_id: targetUid,
+        type: 'debit',
+        category: 'payout',
+        title: `Reward Payout Disbursed (${reqData.method === 'crypto_usdt' ? 'USDT' : (reqData.bank_name || 'Bank Transfer')})`,
+        amount_ngn: amount,
+        proof_url: safeProofUrl,
+        payment_reference: paymentReference,
+        request_id: requestId,
+        paid_by: adminEmail,
+        created_at: admin.firestore.FieldValue.serverTimestamp()
+      });
+
+      const notifRef = db.collection('notifications').doc();
+      tx.set(notifRef, {
+        user_id: targetUid,
+        type: 'reward',
+        title: '💸 Reward Payout Sent!',
+        message: `Your payout of ₦${amount.toLocaleString('en-NG')} has been disbursed${paymentReference ? ` (Ref: ${paymentReference})` : ''}. View your payment proof inside your Wallet tab.`,
+        read: false,
+        created_at: admin.firestore.FieldValue.serverTimestamp()
+      });
+    }
+
+    tx.update(reqRef, {
+      status: 'paid',
+      proof_url: safeProofUrl,
+      payment_reference: paymentReference,
+      notes: notes || reqData.notes || '',
+      paid_at: admin.firestore.FieldValue.serverTimestamp(),
+      paid_by: adminEmail,
+      resolved_at: admin.firestore.FieldValue.serverTimestamp(),
+      resolved_by: adminEmail
+    });
+
+    return { success: true, requestId, amount };
   });
 });
 
@@ -4077,4 +4233,373 @@ exports.repairLeaderboard = onRequest({ timeoutSeconds: 300, memory: '512MiB', c
     console.error('Repair error:', err);
     res.status(500).json({ success: false, error: err.message });
   }
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SOFE GROUP SHARED CRYPTO CHECKOUT — INIT & VERIFIED WEBHOOK
+// Routes authenticated Sofe Node orders to Sofe Group Payment Checkout
+// (e.g. https://tech.sofegroup.com/checkout) and confirms enrolment/VIP on callback.
+// ═══════════════════════════════════════════════════════════════════════════
+const ALLOWED_RETURN_ORIGINS = new Set([
+  'https://node.sofegroup.com',
+  'https://sofe-node.web.app',
+  'https://sofe-node.firebaseapp.com',
+  'http://localhost:3000'
+]);
+
+const CHECKOUT_FALLBACK_COURSES = {
+  'smart-contract-developer': { id: 'smart-contract-developer', title: 'Smart Contract Development', tier: 'track', price: 200000, includes_foundation: true },
+  'smart-contract-development': { id: 'smart-contract-developer', title: 'Smart Contract Development', tier: 'track', price: 200000, includes_foundation: true },
+  'foundation': { id: 'foundation', title: 'Blockchain & Cryptocurrency Foundation', tier: 'foundation', price: 50000, includes_foundation: false }
+};
+
+exports.initCryptoCheckout = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError('unauthenticated', 'You must be signed in to start crypto checkout.');
+  }
+
+  const secret = (process.env.SOFE_CHECKOUT_SHARED_SECRET || '').trim();
+  if (!secret) {
+    throw new HttpsError('failed-precondition', 'Crypto checkout secret (SOFE_CHECKOUT_SHARED_SECRET) is not configured on the backend.');
+  }
+
+  const uid = request.auth.uid;
+  const { courseId, isPremium = false, discountCode = null, returnOrigin = '' } = request.data || {};
+  const db = admin.firestore();
+  const crypto = require('crypto');
+
+  const [userSnap, settingsSnap] = await Promise.all([
+    db.collection('users').doc(uid).get(),
+    db.collection('settings').doc('platform').get()
+  ]);
+
+  const userData = userSnap.exists ? userSnap.data() : {};
+  const settings = settingsSnap.exists ? settingsSnap.data() : {};
+  const usdRate = Number(settings.usd_to_ngn_rate) > 0 ? Number(settings.usd_to_ngn_rate) : 1500;
+
+  let resolvedCourseId = courseId || 'foundation';
+  let resolvedTitle = 'Sofe Node Course Enrolment';
+  let resolvedTier = 'track';
+  let includesFoundation = true;
+  let originalPriceNgn = 0;
+  let baseUsdOverride = null;
+  let paymentType = 'enrolment';
+
+  if (isPremium || resolvedCourseId === 'premium_membership') {
+    resolvedCourseId = 'premium_membership';
+    resolvedTitle = 'Sofe Node Premium Membership ($100 VIP)';
+    resolvedTier = 'executive';
+    includesFoundation = false;
+    originalPriceNgn = Math.round(100 * usdRate);
+    baseUsdOverride = 100;
+    paymentType = 'premium';
+  } else {
+    let courseDoc = null;
+    const directSnap = await db.collection('courses').doc(resolvedCourseId).get();
+    if (directSnap.exists) {
+      courseDoc = { id: directSnap.id, ...directSnap.data() };
+    } else {
+      const slugSnap = await db.collection('courses').where('slug', '==', resolvedCourseId).limit(1).get();
+      if (!slugSnap.empty) {
+        courseDoc = { id: slugSnap.docs[0].id, ...slugSnap.docs[0].data() };
+      }
+    }
+
+    if (!courseDoc && CHECKOUT_FALLBACK_COURSES[resolvedCourseId]) {
+      courseDoc = CHECKOUT_FALLBACK_COURSES[resolvedCourseId];
+    }
+
+    if (!courseDoc) {
+      throw new HttpsError('not-found', 'Selected course was not found.');
+    }
+
+    resolvedCourseId = courseDoc.id;
+    resolvedTitle = courseDoc.title || resolvedCourseId;
+    resolvedTier = courseDoc.tier || 'track';
+    includesFoundation = resolvedTier === 'track' && courseDoc.includes_foundation !== false;
+    originalPriceNgn = Number(courseDoc.price) || 0;
+    if (Number(courseDoc.price_usd) > 0) {
+      baseUsdOverride = Number(courseDoc.price_usd);
+    }
+  }
+
+  if (originalPriceNgn <= 0) {
+    throw new HttpsError('failed-precondition', 'This product is free. Use direct enrolment instead.');
+  }
+
+  // Validate discount code server-side
+  let discountAmountNgn = 0;
+  let appliedCode = null;
+  let discountDocId = null;
+
+  if (discountCode && typeof discountCode === 'string' && discountCode.trim()) {
+    const cleanCode = discountCode.trim().toUpperCase();
+    if (cleanCode === 'CHALLENGE20') {
+      discountAmountNgn = Math.round(originalPriceNgn * 0.2);
+      appliedCode = 'CHALLENGE20';
+    } else {
+      const dSnap = await db.collection('discount_codes')
+        .where('code', '==', cleanCode)
+        .where('status', '==', 'active')
+        .limit(1)
+        .get();
+      if (!dSnap.empty) {
+        const dDoc = dSnap.docs[0];
+        const dData = dDoc.data();
+        const maxUses = dData.max_uses != null ? Number(dData.max_uses) : null;
+        const usesCount = Number(dData.uses_count || 0);
+        const expiresAtMs = dData.expires_at?.toMillis ? dData.expires_at.toMillis() : (dData.expires_at ? new Date(dData.expires_at).getTime() : 0);
+        const isNotExhausted = maxUses === null || usesCount < maxUses;
+        const isNotExpired = !expiresAtMs || expiresAtMs > Date.now();
+        if (isNotExhausted && isNotExpired) {
+          discountDocId = dDoc.id;
+          appliedCode = cleanCode;
+          if (dData.type === 'percentage') {
+            discountAmountNgn = Math.round((originalPriceNgn * (Number(dData.value) || 0)) / 100);
+          } else {
+            discountAmountNgn = Math.min(Number(dData.value) || 0, originalPriceNgn);
+          }
+        }
+      }
+    }
+  }
+
+  const netPaidNgn = Math.max(0, originalPriceNgn - discountAmountNgn);
+  if (netPaidNgn <= 0) {
+    throw new HttpsError('failed-precondition', 'Discount covers 100% of the fee. Use Activate Free Enrolment instead.');
+  }
+
+  const ratio = originalPriceNgn > 0 ? netPaidNgn / originalPriceNgn : 1;
+  const rawUsd = baseUsdOverride ? baseUsdOverride * ratio : netPaidNgn / usdRate;
+  const netPaidUsd = Math.max(1, Number(rawUsd.toFixed(2)));
+
+  const reference = `SOFE_CRYPTO_${Date.now()}_${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  const paymentRef = db.collection('payments').doc();
+
+  await paymentRef.set({
+    user_id: uid,
+    user_email: userData.email || request.auth.token?.email || '',
+    student_name: `${userData.first_name || ''} ${userData.last_name || ''}`.trim() || userData.email || '',
+    course_id: resolvedCourseId,
+    course: resolvedTitle,
+    course_title: resolvedTitle,
+    is_premium: paymentType === 'premium',
+    original_amount: originalPriceNgn,
+    discount_amount: discountAmountNgn,
+    discount_code: appliedCode,
+    discount_id: discountDocId,
+    amount: netPaidNgn,
+    amount_usd: netPaidUsd,
+    usd_rate: usdRate,
+    method: 'crypto',
+    gateway: 'Sofe Group Crypto Checkout',
+    reference,
+    payment_type: paymentType,
+    status: 'pending_confirmation',
+    created_at: admin.firestore.FieldValue.serverTimestamp(),
+    updated_at: admin.firestore.FieldValue.serverTimestamp()
+  });
+
+  if (paymentType === 'enrolment') {
+    const enrolRef = db.collection('enrolments').doc(`${uid}_${resolvedCourseId}`);
+    const existingEnrol = await enrolRef.get();
+    if (!existingEnrol.exists || existingEnrol.data()?.status !== 'active') {
+      await enrolRef.set({
+        user_id: uid,
+        user_email: userData.email || request.auth.token?.email || '',
+        course_id: resolvedCourseId,
+        course_title: resolvedTitle,
+        tier: resolvedTier,
+        includes_foundation: includesFoundation,
+        status: 'pending',
+        progress_pct: 0,
+        enrolled_at: admin.firestore.FieldValue.serverTimestamp(),
+        updated_at: admin.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+    }
+  }
+
+  const safeOrigin = ALLOWED_RETURN_ORIGINS.has(returnOrigin) ? returnOrigin : 'https://node.sofegroup.com';
+  const productQuery = paymentType === 'premium' ? 'tier=premium' : `course=${encodeURIComponent(resolvedCourseId)}`;
+  const checkoutBaseUrl = (process.env.SOFE_CHECKOUT_URL || 'https://tech.sofegroup.com/checkout').trim();
+  const callbackUrl = (process.env.SOFE_NODE_WEBHOOK_URL || 'https://europe-west1-sofe-node.cloudfunctions.net/sofeCheckoutWebhook').trim();
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const payload = {
+    app: 'sofe-node',
+    app_name: 'Sofe Node',
+    order_id: reference,
+    payment_id: paymentRef.id,
+    amount_usd: netPaidUsd.toFixed(2),
+    currency: 'USD',
+    display_amount_ngn: netPaidNgn,
+    title: resolvedTitle,
+    customer_email: userData.email || request.auth.token?.email || '',
+    customer_name: `${userData.first_name || ''} ${userData.last_name || ''}`.trim() || 'Sofian Learner',
+    callback_url: callbackUrl,
+    return_url: `${safeOrigin}/payment-flow?${productQuery}&payment_id=${encodeURIComponent(paymentRef.id)}&crypto_order=${encodeURIComponent(reference)}&crypto_status=success`,
+    cancel_url: `${safeOrigin}/payment-flow?${productQuery}&payment_id=${encodeURIComponent(paymentRef.id)}&crypto_order=${encodeURIComponent(reference)}&crypto_status=cancelled`,
+    iat: nowSec,
+    exp: nowSec + 3600
+  };
+
+  const payloadB64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const signature = crypto.createHmac('sha256', secret).update(payloadB64).digest('hex');
+  const checkoutUrl = `${checkoutBaseUrl}?token=${encodeURIComponent(`${payloadB64}.${signature}`)}`;
+
+  return {
+    success: true,
+    paymentId: paymentRef.id,
+    reference,
+    amountNgn: netPaidNgn,
+    amountUsd: netPaidUsd,
+    checkoutUrl
+  };
+});
+
+exports.sofeCheckoutWebhook = onRequest({ region: 'europe-west1' }, async (req, res) => {
+  if (req.method !== 'POST') {
+    res.status(405).json({ ok: false, error: 'Method not allowed' });
+    return;
+  }
+
+  const secret = (process.env.SOFE_CHECKOUT_SHARED_SECRET || '').trim();
+  if (!secret) {
+    console.error('[sofeCheckoutWebhook] SOFE_CHECKOUT_SHARED_SECRET is not set.');
+    res.status(500).json({ ok: false, error: 'Server webhook secret missing' });
+    return;
+  }
+
+  const crypto = require('crypto');
+  const incomingSig = String(req.headers['x-sofe-signature'] || '').trim().toLowerCase();
+  const rawBody = req.rawBody ? req.rawBody.toString('utf8') : JSON.stringify(req.body || {});
+  const expectedSig = crypto.createHmac('sha256', secret).update(rawBody).digest('hex').toLowerCase();
+
+  if (!incomingSig || incomingSig.length !== expectedSig.length ||
+      !crypto.timingSafeEqual(Buffer.from(incomingSig, 'utf8'), Buffer.from(expectedSig, 'utf8'))) {
+    console.warn('[sofeCheckoutWebhook] Invalid signature rejected.');
+    res.status(403).json({ ok: false, error: 'Invalid signature' });
+    return;
+  }
+
+  const data = typeof req.body === 'object' && req.body ? req.body : {};
+  const {
+    app,
+    payment_id: paymentId,
+    order_id: orderId,
+    status,
+    amount_usd: paidUsd,
+    gateway_uuid: gatewayUuid = '',
+    txid = '',
+    payer_currency: cryptoCurrency = '',
+    network = '',
+    payment_amount: cryptoAmountPaid = ''
+  } = data;
+
+  if (app && app !== 'sofe-node') {
+    res.status(400).json({ ok: false, error: 'Mismatched app target' });
+    return;
+  }
+
+  const db = admin.firestore();
+  let targetPayRef = null;
+  if (paymentId) {
+    const direct = await db.collection('payments').doc(String(paymentId)).get();
+    if (direct.exists) targetPayRef = direct.ref;
+  }
+  if (!targetPayRef && orderId) {
+    const q = await db.collection('payments').where('reference', '==', String(orderId)).limit(1).get();
+    if (!q.empty) targetPayRef = q.docs[0].ref;
+  }
+
+  if (!targetPayRef) {
+    res.status(404).json({ ok: false, error: 'Payment record not found' });
+    return;
+  }
+
+  const cleanStatus = String(status || '').toLowerCase();
+
+  const outcome = await db.runTransaction(async (tx) => {
+    const paySnap = await tx.get(targetPayRef);
+    if (!paySnap.exists) return { httpStatus: 404, body: { ok: false, error: 'Payment record not found' } };
+
+    const payData = paySnap.data() || {};
+    if (orderId && payData.reference && String(payData.reference) !== String(orderId)) {
+      return { httpStatus: 400, body: { ok: false, error: 'Order reference mismatch' } };
+    }
+    if (payData.status === 'confirmed') {
+      return { httpStatus: 200, body: { ok: true, alreadyConfirmed: true } };
+    }
+
+    if (cleanStatus === 'paid' || cleanStatus === 'paid_over') {
+      const expectedUsd = Number(payData.amount_usd || 0);
+      const parsedPaidUsd = paidUsd !== undefined && paidUsd !== null && paidUsd !== '' ? Number(paidUsd) : NaN;
+      if (expectedUsd > 0 && (!Number.isFinite(parsedPaidUsd) || parsedPaidUsd < expectedUsd * 0.98)) {
+        tx.update(paySnap.ref, {
+          status: 'pending_approval',
+          gateway_status: `underpaid_${cleanStatus}`,
+          crypto_amount_paid: cryptoAmountPaid || paidUsd || '',
+          gateway_uuid: gatewayUuid,
+          gateway_txid: txid,
+          updated_at: admin.firestore.FieldValue.serverTimestamp()
+        });
+        return { httpStatus: 200, body: { ok: true, flagged: 'underpaid' } };
+      }
+
+      tx.update(paySnap.ref, {
+        status: 'confirmed',
+        gateway_provider: 'cryptomus',
+        gateway_status: cleanStatus,
+        gateway_uuid: gatewayUuid,
+        gateway_txid: txid,
+        crypto_currency: cryptoCurrency,
+        crypto_network: network,
+        crypto_amount_paid: cryptoAmountPaid || '',
+        paid_at: admin.firestore.FieldValue.serverTimestamp(),
+        updated_at: admin.firestore.FieldValue.serverTimestamp()
+      });
+
+      if (payData.discount_id) {
+        tx.update(db.collection('discount_codes').doc(payData.discount_id), {
+          uses_count: admin.firestore.FieldValue.increment(1),
+          updated_at: admin.firestore.FieldValue.serverTimestamp()
+        });
+      }
+
+      return { httpStatus: 200, body: { ok: true, confirmed: true } };
+    }
+
+    if (cleanStatus === 'wrong_amount' || cleanStatus === 'wrong_amount_waiting') {
+      tx.update(paySnap.ref, {
+        status: 'pending_approval',
+        gateway_status: cleanStatus,
+        gateway_uuid: gatewayUuid,
+        gateway_txid: txid,
+        crypto_currency: cryptoCurrency,
+        crypto_network: network,
+        crypto_amount_paid: cryptoAmountPaid || '',
+        updated_at: admin.firestore.FieldValue.serverTimestamp()
+      });
+      return { httpStatus: 200, body: { ok: true, flagged: cleanStatus } };
+    }
+
+    if (['cancel', 'fail', 'system_fail', 'expired'].includes(cleanStatus)) {
+      tx.update(paySnap.ref, {
+        status: 'failed',
+        gateway_status: cleanStatus,
+        gateway_uuid: gatewayUuid,
+        updated_at: admin.firestore.FieldValue.serverTimestamp()
+      });
+      return { httpStatus: 200, body: { ok: true, updated: 'failed' } };
+    }
+
+    tx.update(paySnap.ref, {
+      gateway_status: cleanStatus || 'processing',
+      gateway_uuid: gatewayUuid,
+      updated_at: admin.firestore.FieldValue.serverTimestamp()
+    });
+    return { httpStatus: 200, body: { ok: true, acknowledged: cleanStatus || 'processing' } };
+  });
+
+  res.status(outcome.httpStatus).json(outcome.body);
 });

@@ -30,6 +30,16 @@ service firebase.storage {
     }
 
     // ═════════════════════════════════════════════════════════════════════════
+    // PAYOUT PROOFS — admin receipts for settled/paid user rewards
+    // ═════════════════════════════════════════════════════════════════════════
+    match /payout_proofs/{uid}/{fileId} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow write: if isAdmin()
+        && (isImage() || isPdf())
+        && sizeUnder(10); // 10MB max
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
     // PROFILE AVATARS
     // ═════════════════════════════════════════════════════════════════════════
     match /avatars/{uid}/{fileId} {

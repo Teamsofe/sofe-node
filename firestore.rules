@@ -499,10 +499,16 @@ service cloud.firestore {
         || hasAdminRole(['super_admin', 'finance_admin', 'admin']);
 
       // Requester submits pending disbursement under 10M NGN limit:
-      // Either user withdrawal (user_id == auth.uid) OR node lead chapter request (isNodeLead())
+      // Either user withdrawal (user_id == auth.uid + foundation completed + balance >= amount)
+      // OR node lead chapter request (isNodeLead())
       allow create: if isSignedIn()
         && (
-          (request.resource.data.user_id == request.auth.uid) ||
+          (
+            request.resource.data.user_id == request.auth.uid
+            && (!('type' in request.resource.data) || request.resource.data.type != 'node_treasury')
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.foundation_completed == true
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.wallet_balance >= request.resource.data.amount
+          ) ||
           (isNodeLead() && ('requester_uid' in request.resource.data && request.resource.data.requester_uid == request.auth.uid))
         )
         && request.resource.data.status == 'pending'
@@ -513,9 +519,9 @@ service cloud.firestore {
         && !('resolved_by' in request.resource.data)
         && !('rejection_reason' in request.resource.data);
 
-      // Finance admins, super admins, and admins resolve, reject or update notes/status
+      // Finance admins, super admins, and admins resolve, reject or mark paid with proof
       allow update: if hasAdminRole(['super_admin', 'finance_admin', 'admin'])
-        && onlyChanges(['status', 'resolved_at', 'resolved_by', 'notes', 'rejection_reason']);
+        && onlyChanges(['status', 'resolved_at', 'resolved_by', 'notes', 'rejection_reason', 'proof_url', 'paid_at', 'paid_by', 'payment_reference']);
 
       allow delete: if isSuperAdmin();
     }
