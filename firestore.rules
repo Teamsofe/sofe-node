@@ -523,7 +523,7 @@ service cloud.firestore {
       allow update: if hasAdminRole(['super_admin', 'finance_admin', 'admin'])
         && onlyChanges(['status', 'resolved_at', 'resolved_by', 'notes', 'rejection_reason', 'proof_url', 'paid_at', 'paid_by', 'payment_reference']);
 
-      allow delete: if isSuperAdmin();
+      allow delete: if hasAdminRole(['super_admin', 'finance_admin', 'admin']);
     }
 
     // ═════════════════════════════════════════════════════════════════════════

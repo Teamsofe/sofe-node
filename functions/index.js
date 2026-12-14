@@ -765,7 +765,7 @@ exports.processPaymentCommission = onDocumentUpdated('payments/{paymentId}', asy
       }
     }
 
-    const directPayout = Math.round(after.amount * directRate);
+    const directPayout = Math.round((Number(after.total_amount || after.amount || 0)) * directRate);
 
     const directCommRef = db.collection('commissions').doc();
     const isLocked = directTier === 1 && referrerData.foundation_completed !== true;
@@ -862,12 +862,20 @@ exports.grantCourseAccessOnPaymentApproval = onDocumentUpdated('payments/{paymen
 
   try {
     const db = admin.firestore();
+    if (Number(after.wallet_applied || 0) > 0 && !after.wallet_deducted_done) {
+      const walletRes = await deductReservedWalletOnApproval(db, event.params.paymentId, after);
+      if (!walletRes.ok) return null;
+    }
+
     const courseSnap = await db.collection('courses').doc(after.course_id).get();
-    if (!courseSnap.exists) {
+    const courseData = courseSnap.exists
+      ? courseSnap.data()
+      : (CHECKOUT_FALLBACK_COURSES[after.course_id] || null);
+    if (!courseData) {
       console.error(`[grantCourseAccess] Course not found: ${after.course_id}`);
       return null;
     }
-    await grantCourseEnrolment(db, after, courseSnap.data());
+    await grantCourseEnrolment(db, after, courseData);
     return null;
   } catch (err) {
     console.error('[grantCourseAccess]', err);
@@ -1022,41 +1030,49 @@ exports.grantPremiumOnPaymentApproval = onDocumentUpdated('payments/{paymentId}'
 
   try {
     const db = admin.firestore();
-    const userRef = db.collection('users').doc(after.user_id);
-    const userSnap = await userRef.get();
-    if (!userSnap.exists) return null;
-    const user = userSnap.data();
-
-    const batch = db.batch();
-    const userUpdate = { is_premium: true, updated_at: admin.firestore.FieldValue.serverTimestamp() };
-    if (user.affiliate_tier !== 'ambassador') userUpdate.affiliate_tier = 'affiliate';
-    batch.update(userRef, userUpdate);
-
-    const foundationRef = db.collection('enrolments').doc(`${after.user_id}_foundation`);
-    const fSnap = await foundationRef.get();
-    if (!fSnap.exists) {
-      batch.set(foundationRef, {
-        user_id: after.user_id,
-        course_id: 'foundation',
-        course_title: 'Blockchain & Cryptocurrency Foundation',
-        tier: 'foundation',
-        status: 'active',
-        progress_pct: 0,
-        enrolled_at: admin.firestore.FieldValue.serverTimestamp(),
-        updated_at: admin.firestore.FieldValue.serverTimestamp(),
-        granted_via: 'premium'
-      });
-    } else if (!['active', 'completed'].includes(fSnap.data().status)) {
-      batch.update(foundationRef, { status: 'active', updated_at: admin.firestore.FieldValue.serverTimestamp() });
+    if (Number(after.wallet_applied || 0) > 0 && !after.wallet_deducted_done) {
+      const walletRes = await deductReservedWalletOnApproval(db, event.params.paymentId, after);
+      if (!walletRes.ok) return null;
     }
-
-    await batch.commit();
+    await activatePremiumMembership(db, after.user_id);
     return null;
   } catch (err) {
     console.error('[grantPremium]', err);
     return null;
   }
 });
+
+async function activatePremiumMembership(db, uid) {
+  const userRef = db.collection('users').doc(uid);
+  const userSnap = await userRef.get();
+  if (!userSnap.exists) return;
+  const user = userSnap.data();
+
+  const batch = db.batch();
+  const userUpdate = { is_premium: true, updated_at: admin.firestore.FieldValue.serverTimestamp() };
+  if (user.affiliate_tier !== 'ambassador') userUpdate.affiliate_tier = 'affiliate';
+  batch.update(userRef, userUpdate);
+
+  const foundationRef = db.collection('enrolments').doc(`${uid}_foundation`);
+  const fSnap = await foundationRef.get();
+  if (!fSnap.exists) {
+    batch.set(foundationRef, {
+      user_id: uid,
+      course_id: 'foundation',
+      course_title: 'Blockchain & Cryptocurrency Foundation',
+      tier: 'foundation',
+      status: 'active',
+      progress_pct: 0,
+      enrolled_at: admin.firestore.FieldValue.serverTimestamp(),
+      updated_at: admin.firestore.FieldValue.serverTimestamp(),
+      granted_via: 'premium'
+    });
+  } else if (!['active', 'completed'].includes(fSnap.data().status)) {
+    batch.update(foundationRef, { status: 'active', updated_at: admin.firestore.FieldValue.serverTimestamp() });
+  }
+
+  await batch.commit();
+}
 
 // ═══════════════════════════════════════════════════════════════════════════
 // FREE COURSE ENROLMENT — for courses priced at 0 or with 100% discount codes
@@ -1975,6 +1991,9 @@ exports.markDisbursementPaid = onCall(async (request) => {
     if (reqData.status === 'paid') {
       throw new HttpsError('failed-precondition', 'This payout request has already been marked as paid.');
     }
+    if (reqData.status === 'rejected') {
+      throw new HttpsError('failed-precondition', 'Cannot mark a rejected payout request as paid.');
+    }
 
     const targetUid = reqData.user_id || reqData.requester_uid;
     const amount = Number(reqData.amount) || 0;
@@ -2013,7 +2032,7 @@ exports.markDisbursementPaid = onCall(async (request) => {
       const notifRef = db.collection('notifications').doc();
       tx.set(notifRef, {
         user_id: targetUid,
-        type: 'reward',
+        type: 'personal',
         title: '💸 Reward Payout Sent!',
         message: `Your payout of ₦${amount.toLocaleString('en-NG')} has been disbursed${paymentReference ? ` (Ref: ${paymentReference})` : ''}. View your payment proof inside your Wallet tab.`,
         read: false,
@@ -4253,24 +4272,73 @@ const CHECKOUT_FALLBACK_COURSES = {
   'foundation': { id: 'foundation', title: 'Blockchain & Cryptocurrency Foundation', tier: 'foundation', price: 50000, includes_foundation: false }
 };
 
-exports.initCryptoCheckout = onCall(async (request) => {
-  if (!request.auth) {
-    throw new HttpsError('unauthenticated', 'You must be signed in to start crypto checkout.');
-  }
+async function getPendingUserWithdrawalTotal(db, uid) {
+  const disbSnap = await db.collection('disbursement_requests')
+    .where('user_id', '==', uid)
+    .get();
+  let sum = 0;
+  disbSnap.docs.forEach((d) => {
+    const r = d.data() || {};
+    if (r.type !== 'node_treasury' && ['pending', 'approved'].includes((r.status || '').toLowerCase())) {
+      sum += Number(r.amount || 0);
+    }
+  });
+  return sum;
+}
 
-  const secret = (process.env.SOFE_CHECKOUT_SHARED_SECRET || '').trim();
-  if (!secret) {
-    throw new HttpsError('failed-precondition', 'Crypto checkout secret (SOFE_CHECKOUT_SHARED_SECRET) is not configured on the backend.');
-  }
+async function deductReservedWalletOnApproval(db, paymentId, payData) {
+  const walletNeed = Number(payData.wallet_applied || 0);
+  if (walletNeed <= 0 || payData.wallet_deducted_done) return { ok: true };
+  const uid = payData.user_id;
+  const pendingWithdrawals = await getPendingUserWithdrawalTotal(db, uid);
+  const payRef = db.collection('payments').doc(paymentId);
+  const userRef = db.collection('users').doc(uid);
 
-  const uid = request.auth.uid;
-  const { courseId, isPremium = false, discountCode = null, returnOrigin = '' } = request.data || {};
-  const db = admin.firestore();
-  const crypto = require('crypto');
+  return await db.runTransaction(async (tx) => {
+    const [pSnap, uSnap] = await Promise.all([tx.get(payRef), tx.get(userRef)]);
+    if (!pSnap.exists || !uSnap.exists) return { ok: false };
+    const p = pSnap.data() || {};
+    if (p.wallet_deducted_done) return { ok: true };
 
-  const [userSnap, settingsSnap] = await Promise.all([
+    const rawBal = Number(uSnap.data().wallet_balance || 0);
+    const availableBal = Math.max(0, rawBal - pendingWithdrawals);
+    if (availableBal < walletNeed) {
+      tx.update(payRef, {
+        status: 'pending_approval',
+        gateway_status: 'wallet_insufficient_on_approval',
+        updated_at: admin.firestore.FieldValue.serverTimestamp()
+      });
+      return { ok: false };
+    }
+
+    tx.update(userRef, {
+      wallet_balance: rawBal - walletNeed,
+      total_wallet_spent: admin.firestore.FieldValue.increment(walletNeed),
+      updated_at: admin.firestore.FieldValue.serverTimestamp()
+    });
+    tx.set(db.collection('wallet_transactions').doc(), {
+      user_id: uid,
+      type: 'debit',
+      category: 'course_purchase',
+      title: `Wallet Payment: ${payData.course_title || payData.course || payData.course_id || 'Course'}`,
+      amount_ngn: walletNeed,
+      payment_id: paymentId,
+      course_id: payData.course_id || '',
+      created_at: admin.firestore.FieldValue.serverTimestamp()
+    });
+    tx.update(payRef, {
+      wallet_deducted_done: true,
+      updated_at: admin.firestore.FieldValue.serverTimestamp()
+    });
+    return { ok: true };
+  });
+}
+
+async function resolveCheckoutPricingAndWallet(db, uid, { courseId, isPremium = false, discountCode = null, useWallet = false }) {
+  const [userSnap, settingsSnap, pendingWithdrawals] = await Promise.all([
     db.collection('users').doc(uid).get(),
-    db.collection('settings').doc('platform').get()
+    db.collection('settings').doc('platform').get(),
+    useWallet ? getPendingUserWithdrawalTotal(db, uid) : Promise.resolve(0)
   ]);
 
   const userData = userSnap.exists ? userSnap.data() : {};
@@ -4284,6 +4352,7 @@ exports.initCryptoCheckout = onCall(async (request) => {
   let originalPriceNgn = 0;
   let baseUsdOverride = null;
   let paymentType = 'enrolment';
+  let courseDoc = null;
 
   if (isPremium || resolvedCourseId === 'premium_membership') {
     resolvedCourseId = 'premium_membership';
@@ -4294,7 +4363,6 @@ exports.initCryptoCheckout = onCall(async (request) => {
     baseUsdOverride = 100;
     paymentType = 'premium';
   } else {
-    let courseDoc = null;
     const directSnap = await db.collection('courses').doc(resolvedCourseId).get();
     if (directSnap.exists) {
       courseDoc = { id: directSnap.id, ...directSnap.data() };
@@ -4327,7 +4395,6 @@ exports.initCryptoCheckout = onCall(async (request) => {
     throw new HttpsError('failed-precondition', 'This product is free. Use direct enrolment instead.');
   }
 
-  // Validate discount code server-side
   let discountAmountNgn = 0;
   let appliedCode = null;
   let discountDocId = null;
@@ -4369,48 +4436,294 @@ exports.initCryptoCheckout = onCall(async (request) => {
     throw new HttpsError('failed-precondition', 'Discount covers 100% of the fee. Use Activate Free Enrolment instead.');
   }
 
-  const ratio = originalPriceNgn > 0 ? netPaidNgn / originalPriceNgn : 1;
-  const rawUsd = baseUsdOverride ? baseUsdOverride * ratio : netPaidNgn / usdRate;
-  const netPaidUsd = Math.max(1, Number(rawUsd.toFixed(2)));
+  const rawWalletBalance = Number(userData.wallet_balance || 0);
+  const availableWallet = Math.max(0, rawWalletBalance - pendingWithdrawals);
+  const walletApplied = useWallet ? Math.min(availableWallet, netPaidNgn) : 0;
+  const remainingNgn = Math.max(0, netPaidNgn - walletApplied);
+
+  const fullRatio = originalPriceNgn > 0 ? netPaidNgn / originalPriceNgn : 1;
+  const netFullUsd = Math.max(1, Number((baseUsdOverride ? baseUsdOverride * fullRatio : netPaidNgn / usdRate).toFixed(2)));
+  const remRatio = originalPriceNgn > 0 ? remainingNgn / originalPriceNgn : 1;
+  const remainingUsd = remainingNgn === 0 ? 0 : Math.max(1, Number((baseUsdOverride ? baseUsdOverride * remRatio : remainingNgn / usdRate).toFixed(2)));
+
+  return {
+    userData,
+    usdRate,
+    pendingWithdrawals,
+    availableWallet,
+    courseDoc: courseDoc || { id: resolvedCourseId, title: resolvedTitle, tier: resolvedTier, includes_foundation: includesFoundation },
+    resolvedCourseId,
+    resolvedTitle,
+    resolvedTier,
+    includesFoundation,
+    paymentType,
+    originalPriceNgn,
+    discountAmountNgn,
+    appliedCode,
+    discountDocId,
+    netPaidNgn,
+    netFullUsd,
+    walletApplied,
+    remainingNgn,
+    remainingUsd
+  };
+}
+
+exports.completeWalletCheckout = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError('unauthenticated', 'You must be signed in.');
+  }
+  const uid = request.auth.uid;
+  const { mode = 'wallet_full', courseId, isPremium = false, discountCode = null, proofUrl = '' } = request.data || {};
+  const db = admin.firestore();
+  const crypto = require('crypto');
+
+  const pricing = await resolveCheckoutPricingAndWallet(db, uid, {
+    courseId,
+    isPremium,
+    discountCode,
+    useWallet: true
+  });
+
+  if (pricing.walletApplied <= 0) {
+    throw new HttpsError('failed-precondition', 'No available wallet balance to apply.');
+  }
+
+  const reference = `SOFE_WALLET_${Date.now()}_${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+
+  if (mode === 'wallet_full') {
+    if (pricing.remainingNgn > 0) {
+      throw new HttpsError('failed-precondition', `Wallet balance covers ₦${pricing.walletApplied.toLocaleString('en-NG')}. Please pay the remaining ₦${pricing.remainingNgn.toLocaleString('en-NG')} using Crypto or Bank Transfer.`);
+    }
+
+    const paymentRef = db.collection('payments').doc();
+    const userRef = db.collection('users').doc(uid);
+
+    await db.runTransaction(async (tx) => {
+      const uSnap = await tx.get(userRef);
+      if (!uSnap.exists) throw new HttpsError('not-found', 'User not found.');
+      const rawBal = Number(uSnap.data().wallet_balance || 0);
+      const avail = Math.max(0, rawBal - pricing.pendingWithdrawals);
+      if (avail < pricing.netPaidNgn) {
+        throw new HttpsError('failed-precondition', 'Insufficient available wallet balance.');
+      }
+
+      tx.update(userRef, {
+        wallet_balance: rawBal - pricing.netPaidNgn,
+        total_wallet_spent: admin.firestore.FieldValue.increment(pricing.netPaidNgn),
+        updated_at: admin.firestore.FieldValue.serverTimestamp()
+      });
+
+      tx.set(db.collection('wallet_transactions').doc(), {
+        user_id: uid,
+        type: 'debit',
+        category: 'course_purchase',
+        title: `Wallet Payment: ${pricing.resolvedTitle}`,
+        amount_ngn: pricing.netPaidNgn,
+        payment_id: paymentRef.id,
+        course_id: pricing.resolvedCourseId,
+        created_at: admin.firestore.FieldValue.serverTimestamp()
+      });
+
+      tx.set(paymentRef, {
+        user_id: uid,
+        user_email: pricing.userData.email || request.auth.token?.email || '',
+        student_name: `${pricing.userData.first_name || ''} ${pricing.userData.last_name || ''}`.trim() || pricing.userData.email || '',
+        course_id: pricing.resolvedCourseId,
+        course: pricing.resolvedTitle,
+        course_title: pricing.resolvedTitle,
+        is_premium: pricing.paymentType === 'premium',
+        original_amount: pricing.originalPriceNgn,
+        discount_amount: pricing.discountAmountNgn,
+        discount_code: pricing.appliedCode,
+        discount_id: pricing.discountDocId,
+        total_amount: pricing.netPaidNgn,
+        wallet_applied: pricing.netPaidNgn,
+        wallet_deducted_done: true,
+        amount: 0,
+        amount_usd: 0,
+        total_amount_usd: pricing.netFullUsd,
+        usd_rate: pricing.usdRate,
+        method: 'wallet',
+        gateway: 'Sofe Wallet',
+        reference,
+        payment_type: pricing.paymentType,
+        status: 'pending_confirmation',
+        created_at: admin.firestore.FieldValue.serverTimestamp(),
+        updated_at: admin.firestore.FieldValue.serverTimestamp()
+      });
+
+      if (pricing.discountDocId) {
+        tx.update(db.collection('discount_codes').doc(pricing.discountDocId), {
+          uses_count: admin.firestore.FieldValue.increment(1),
+          updated_at: admin.firestore.FieldValue.serverTimestamp()
+        });
+      }
+
+      tx.set(db.collection('notifications').doc(), {
+        user_id: uid,
+        type: 'enrolment',
+        title: '✓ Paid with Wallet Balance',
+        message: `₦${pricing.netPaidNgn.toLocaleString('en-NG')} was deducted from your wallet for ${pricing.resolvedTitle}.`,
+        read: false,
+        created_at: admin.firestore.FieldValue.serverTimestamp()
+      });
+    });
+
+    // Transition pending_confirmation -> confirmed so existing enrolment/VIP/commission triggers fire uniformly
+    await paymentRef.update({
+      status: 'confirmed',
+      paid_at: admin.firestore.FieldValue.serverTimestamp(),
+      updated_at: admin.firestore.FieldValue.serverTimestamp()
+    });
+
+    return {
+      success: true,
+      mode: 'wallet_full',
+      paymentId: paymentRef.id,
+      reference,
+      walletApplied: pricing.netPaidNgn,
+      remainingNgn: 0
+    };
+  }
+
+  if (mode === 'bank_wallet') {
+    if (pricing.remainingNgn <= 0) {
+      throw new HttpsError('failed-precondition', 'Wallet covers 100% — use full wallet checkout.');
+    }
+    const cleanProof = String(proofUrl || '').trim();
+    if (!cleanProof) {
+      throw new HttpsError('invalid-argument', 'Payment proof receipt is required for bank transfer.');
+    }
+
+    const paymentRef = db.collection('payments').doc();
+    await paymentRef.set({
+      user_id: uid,
+      user_email: pricing.userData.email || request.auth.token?.email || '',
+      student_name: `${pricing.userData.first_name || ''} ${pricing.userData.last_name || ''}`.trim() || pricing.userData.email || '',
+      course_id: pricing.resolvedCourseId,
+      course: pricing.resolvedTitle,
+      course_title: pricing.resolvedTitle,
+      is_premium: pricing.paymentType === 'premium',
+      original_amount: pricing.originalPriceNgn,
+      discount_amount: pricing.discountAmountNgn,
+      discount_code: pricing.appliedCode,
+      discount_id: pricing.discountDocId,
+      total_amount: pricing.netPaidNgn,
+      wallet_applied: pricing.walletApplied,
+      wallet_deducted_done: false,
+      amount: pricing.remainingNgn,
+      amount_usd: pricing.remainingUsd,
+      usd_rate: pricing.usdRate,
+      method: 'bank_wallet',
+      gateway: 'Bank Transfer + Wallet',
+      reference,
+      proof_url: cleanProof,
+      payment_type: pricing.paymentType,
+      status: 'pending_approval',
+      created_at: admin.firestore.FieldValue.serverTimestamp(),
+      updated_at: admin.firestore.FieldValue.serverTimestamp()
+    });
+
+    if (pricing.paymentType === 'enrolment') {
+      const enrolRef = db.collection('enrolments').doc(`${uid}_${pricing.resolvedCourseId}`);
+      const existingEnrol = await enrolRef.get();
+      if (!existingEnrol.exists || existingEnrol.data()?.status !== 'active') {
+        await enrolRef.set({
+          user_id: uid,
+          user_email: pricing.userData.email || request.auth.token?.email || '',
+          course_id: pricing.resolvedCourseId,
+          course_title: pricing.resolvedTitle,
+          tier: pricing.resolvedTier,
+          includes_foundation: pricing.includesFoundation,
+          status: 'pending',
+          progress_pct: 0,
+          enrolled_at: admin.firestore.FieldValue.serverTimestamp(),
+          updated_at: admin.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+      }
+    }
+
+    return {
+      success: true,
+      mode: 'bank_wallet',
+      paymentId: paymentRef.id,
+      reference,
+      walletApplied: pricing.walletApplied,
+      remainingNgn: pricing.remainingNgn
+    };
+  }
+
+  throw new HttpsError('invalid-argument', 'Unsupported wallet checkout mode.');
+});
+
+exports.initCryptoCheckout = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError('unauthenticated', 'You must be signed in to start crypto checkout.');
+  }
+
+  const secret = (process.env.SOFE_CHECKOUT_SHARED_SECRET || '').trim();
+  if (!secret) {
+    throw new HttpsError('failed-precondition', 'Crypto checkout secret (SOFE_CHECKOUT_SHARED_SECRET) is not configured on the backend.');
+  }
+
+  const uid = request.auth.uid;
+  const { courseId, isPremium = false, discountCode = null, returnOrigin = '', useWallet = false } = request.data || {};
+  const db = admin.firestore();
+  const crypto = require('crypto');
+
+  const pricing = await resolveCheckoutPricingAndWallet(db, uid, {
+    courseId,
+    isPremium,
+    discountCode,
+    useWallet: Boolean(useWallet)
+  });
+
+  if (pricing.remainingNgn <= 0) {
+    throw new HttpsError('failed-precondition', 'Your wallet balance covers 100% of this purchase. Use Pay with Wallet instead.');
+  }
 
   const reference = `SOFE_CRYPTO_${Date.now()}_${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
   const paymentRef = db.collection('payments').doc();
 
   await paymentRef.set({
     user_id: uid,
-    user_email: userData.email || request.auth.token?.email || '',
-    student_name: `${userData.first_name || ''} ${userData.last_name || ''}`.trim() || userData.email || '',
-    course_id: resolvedCourseId,
-    course: resolvedTitle,
-    course_title: resolvedTitle,
-    is_premium: paymentType === 'premium',
-    original_amount: originalPriceNgn,
-    discount_amount: discountAmountNgn,
-    discount_code: appliedCode,
-    discount_id: discountDocId,
-    amount: netPaidNgn,
-    amount_usd: netPaidUsd,
-    usd_rate: usdRate,
-    method: 'crypto',
-    gateway: 'Sofe Group Crypto Checkout',
+    user_email: pricing.userData.email || request.auth.token?.email || '',
+    student_name: `${pricing.userData.first_name || ''} ${pricing.userData.last_name || ''}`.trim() || pricing.userData.email || '',
+    course_id: pricing.resolvedCourseId,
+    course: pricing.resolvedTitle,
+    course_title: pricing.resolvedTitle,
+    is_premium: pricing.paymentType === 'premium',
+    original_amount: pricing.originalPriceNgn,
+    discount_amount: pricing.discountAmountNgn,
+    discount_code: pricing.appliedCode,
+    discount_id: pricing.discountDocId,
+    total_amount: pricing.netPaidNgn,
+    wallet_applied: pricing.walletApplied,
+    wallet_deducted_done: false,
+    amount: pricing.remainingNgn,
+    amount_usd: pricing.remainingUsd,
+    usd_rate: pricing.usdRate,
+    method: pricing.walletApplied > 0 ? 'crypto_wallet' : 'crypto',
+    gateway: pricing.walletApplied > 0 ? 'Sofe Group Crypto + Wallet' : 'Sofe Group Crypto Checkout',
     reference,
-    payment_type: paymentType,
+    payment_type: pricing.paymentType,
     status: 'pending_confirmation',
     created_at: admin.firestore.FieldValue.serverTimestamp(),
     updated_at: admin.firestore.FieldValue.serverTimestamp()
   });
 
-  if (paymentType === 'enrolment') {
-    const enrolRef = db.collection('enrolments').doc(`${uid}_${resolvedCourseId}`);
+  if (pricing.paymentType === 'enrolment') {
+    const enrolRef = db.collection('enrolments').doc(`${uid}_${pricing.resolvedCourseId}`);
     const existingEnrol = await enrolRef.get();
     if (!existingEnrol.exists || existingEnrol.data()?.status !== 'active') {
       await enrolRef.set({
         user_id: uid,
-        user_email: userData.email || request.auth.token?.email || '',
-        course_id: resolvedCourseId,
-        course_title: resolvedTitle,
-        tier: resolvedTier,
-        includes_foundation: includesFoundation,
+        user_email: pricing.userData.email || request.auth.token?.email || '',
+        course_id: pricing.resolvedCourseId,
+        course_title: pricing.resolvedTitle,
+        tier: pricing.resolvedTier,
+        includes_foundation: pricing.includesFoundation,
         status: 'pending',
         progress_pct: 0,
         enrolled_at: admin.firestore.FieldValue.serverTimestamp(),
@@ -4420,7 +4733,7 @@ exports.initCryptoCheckout = onCall(async (request) => {
   }
 
   const safeOrigin = ALLOWED_RETURN_ORIGINS.has(returnOrigin) ? returnOrigin : 'https://node.sofegroup.com';
-  const productQuery = paymentType === 'premium' ? 'tier=premium' : `course=${encodeURIComponent(resolvedCourseId)}`;
+  const productQuery = pricing.paymentType === 'premium' ? 'tier=premium' : `course=${encodeURIComponent(pricing.resolvedCourseId)}`;
   const checkoutBaseUrl = (process.env.SOFE_CHECKOUT_URL || 'https://tech.sofegroup.com/checkout').trim();
   const callbackUrl = (process.env.SOFE_NODE_WEBHOOK_URL || 'https://europe-west1-sofe-node.cloudfunctions.net/sofeCheckoutWebhook').trim();
 
@@ -4430,12 +4743,14 @@ exports.initCryptoCheckout = onCall(async (request) => {
     app_name: 'Sofe Node',
     order_id: reference,
     payment_id: paymentRef.id,
-    amount_usd: netPaidUsd.toFixed(2),
+    amount_usd: pricing.remainingUsd.toFixed(2),
     currency: 'USD',
-    display_amount_ngn: netPaidNgn,
-    title: resolvedTitle,
-    customer_email: userData.email || request.auth.token?.email || '',
-    customer_name: `${userData.first_name || ''} ${userData.last_name || ''}`.trim() || 'Sofian Learner',
+    display_amount_ngn: pricing.remainingNgn,
+    title: pricing.walletApplied > 0
+      ? `${pricing.resolvedTitle} (Remaining after ₦${pricing.walletApplied.toLocaleString('en-NG')} Wallet)`
+      : pricing.resolvedTitle,
+    customer_email: pricing.userData.email || request.auth.token?.email || '',
+    customer_name: `${pricing.userData.first_name || ''} ${pricing.userData.last_name || ''}`.trim() || 'Sofian Learner',
     callback_url: callbackUrl,
     return_url: `${safeOrigin}/payment-flow?${productQuery}&payment_id=${encodeURIComponent(paymentRef.id)}&crypto_order=${encodeURIComponent(reference)}&crypto_status=success`,
     cancel_url: `${safeOrigin}/payment-flow?${productQuery}&payment_id=${encodeURIComponent(paymentRef.id)}&crypto_order=${encodeURIComponent(reference)}&crypto_status=cancelled`,
@@ -4451,8 +4766,9 @@ exports.initCryptoCheckout = onCall(async (request) => {
     success: true,
     paymentId: paymentRef.id,
     reference,
-    amountNgn: netPaidNgn,
-    amountUsd: netPaidUsd,
+    walletApplied: pricing.walletApplied,
+    amountNgn: pricing.remainingNgn,
+    amountUsd: pricing.remainingUsd,
     checkoutUrl
   };
 });
@@ -4546,8 +4862,48 @@ exports.sofeCheckoutWebhook = onRequest({ region: 'europe-west1' }, async (req, 
         return { httpStatus: 200, body: { ok: true, flagged: 'underpaid' } };
       }
 
+      const walletNeed = Number(payData.wallet_applied || 0);
+      let walletDeductedNow = Boolean(payData.wallet_deducted_done);
+      if (walletNeed > 0 && !walletDeductedNow) {
+        const pendingWd = await getPendingUserWithdrawalTotal(db, payData.user_id);
+        const userRef = db.collection('users').doc(payData.user_id);
+        const uSnap = await tx.get(userRef);
+        const rawBal = uSnap.exists ? Number(uSnap.data().wallet_balance || 0) : 0;
+        const availBal = Math.max(0, rawBal - pendingWd);
+        if (availBal < walletNeed) {
+          tx.update(paySnap.ref, {
+            status: 'pending_approval',
+            gateway_status: 'wallet_insufficient_on_settle',
+            gateway_uuid: gatewayUuid,
+            gateway_txid: txid,
+            crypto_currency: cryptoCurrency,
+            crypto_network: network,
+            crypto_amount_paid: cryptoAmountPaid || '',
+            updated_at: admin.firestore.FieldValue.serverTimestamp()
+          });
+          return { httpStatus: 200, body: { ok: true, flagged: 'wallet_insufficient_on_settle' } };
+        }
+        tx.update(userRef, {
+          wallet_balance: rawBal - walletNeed,
+          total_wallet_spent: admin.firestore.FieldValue.increment(walletNeed),
+          updated_at: admin.firestore.FieldValue.serverTimestamp()
+        });
+        tx.set(db.collection('wallet_transactions').doc(), {
+          user_id: payData.user_id,
+          type: 'debit',
+          category: 'course_purchase',
+          title: `Wallet Payment: ${payData.course_title || payData.course || payData.course_id || 'Course'}`,
+          amount_ngn: walletNeed,
+          payment_id: paySnap.id,
+          course_id: payData.course_id || '',
+          created_at: admin.firestore.FieldValue.serverTimestamp()
+        });
+        walletDeductedNow = true;
+      }
+
       tx.update(paySnap.ref, {
         status: 'confirmed',
+        wallet_deducted_done: walletDeductedNow,
         gateway_provider: 'cryptomus',
         gateway_status: cleanStatus,
         gateway_uuid: gatewayUuid,

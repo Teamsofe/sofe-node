@@ -1496,9 +1496,18 @@
 
       <!-- Payout / Withdrawal Requests Queue -->
       <div class="table-wrap" style="margin-bottom:1.25rem;border-color:rgba(255,138,0,.22);">
-        <div class="table-head">
-          <span class="table-title">🏦 User Payout &amp; Withdrawal Requests</span>
-          <span style="font-size:.7rem;color:var(--muted);">Review pending withdrawal claims (28th–30th schedule) &amp; mark paid with proof</span>
+        <div class="table-head" style="flex-wrap:wrap;gap:.5rem;">
+          <div>
+            <span class="table-title">🏦 User Payout &amp; Withdrawal Requests</span>
+            <div style="font-size:.7rem;color:var(--muted);">Approve, mark paid with proof, reject, or remove duplicate withdrawal claims (28th–30th schedule)</div>
+          </div>
+          <div class="filter-row" id="payoutReqFilterRow" style="margin:0;">
+            <button class="filter-btn active" onclick="filterPayoutRequests('all',this)">All</button>
+            <button class="filter-btn" onclick="filterPayoutRequests('pending',this)">Pending</button>
+            <button class="filter-btn" onclick="filterPayoutRequests('approved',this)">Approved</button>
+            <button class="filter-btn" onclick="filterPayoutRequests('paid',this)">Paid</button>
+            <button class="filter-btn" onclick="filterPayoutRequests('rejected',this)">Rejected</button>
+          </div>
         </div>
         <table>
           <thead>
@@ -4794,7 +4803,9 @@ async function loadPayments() {
             ? '<span class="badge badge-red">' + (p.status === 'rejected' ? 'Rejected' : 'Failed') + '</span>'
             : '<span class="badge badge-red">' + (p.status || 'Unknown') + '</span>';
 
-      const amtStr = '₦' + (p.amount || 0).toLocaleString('en-NG') + (p.amount_usd ? '<div style="font-size:.66rem;color:var(--muted);font-weight:500;">$' + Number(p.amount_usd).toFixed(2) + ' USD</div>' : '');
+      const amtStr = '₦' + (p.amount || 0).toLocaleString('en-NG') +
+        (p.amount_usd ? '<div style="font-size:.66rem;color:var(--muted);font-weight:500;">$' + Number(p.amount_usd).toFixed(2) + ' USD</div>' : '') +
+        (p.wallet_applied > 0 ? '<div style="font-size:.66rem;color:#8DA6FF;font-weight:600;">+ ₦' + Number(p.wallet_applied).toLocaleString('en-NG') + ' Wallet</div>' : '');
 
       // Action: Review button for ALL unconfirmed payments
       let actionHtml = '—';
@@ -4815,7 +4826,7 @@ async function loadPayments() {
              '<div style="font-size:.65rem;color:var(--muted);">' + studentEmail + '</div></td>' +
         '<td style="font-size:.78rem;">' + (p.course || p.course_id || '—') + '</td>' +
         '<td style="font-weight:600;">' + amtStr + '</td>' +
-        '<td style="font-size:.75rem;">' + (p.gateway || p.payment_method || 'Bank Transfer') + '</td>' +
+        '<td style="font-size:.75rem;">' + (p.gateway || p.method || p.payment_method || 'Bank Transfer') + '</td>' +
         '<td style="font-size:.65rem;color:var(--muted);">' + (p.reference || p.id?.substring(0,12) || '—') + '</td>' +
         '<td>' + statusBadge + '</td>' +
         '<td>' + actionHtml + '</td>' +
@@ -4823,7 +4834,7 @@ async function loadPayments() {
     }).join('');
 
     // Render bank transfers tab (filter to bank only)
-    const bankPayments = payments.filter(p => (p.gateway || 'Bank Transfer').toLowerCase().includes('bank'));
+    const bankPayments = payments.filter(p => (p.gateway || p.method || 'Bank Transfer').toLowerCase().includes('bank'));
     if (bankList) {
       if (bankPayments.length === 0) {
         bankList.innerHTML = '<div class="empty-state"><div class="empty-state-text">No bank transfers yet</div></div>';
@@ -4854,7 +4865,9 @@ async function loadPayments() {
               '<td style="font-size:.75rem;">' + dateStr + '</td>' +
               '<td style="font-size:.8rem;font-weight:600;">' + studentName + '</td>' +
               '<td style="font-size:.78rem;">' + (p.course || p.course_id || 'CBIE') + '</td>' +
-              '<td style="font-weight:600;">₦' + (p.amount || 0).toLocaleString('en-NG') + (p.amount_usd ? '<div style="font-size:.66rem;color:var(--muted);font-weight:500;">$' + Number(p.amount_usd).toFixed(2) + ' USD</div>' : '') + '</td>' +
+              '<td style="font-weight:600;">₦' + (p.amount || 0).toLocaleString('en-NG') +
+      (p.amount_usd ? '<div style="font-size:.66rem;color:var(--muted);font-weight:500;">$' + Number(p.amount_usd).toFixed(2) + ' USD</div>' : '') +
+      (p.wallet_applied > 0 ? '<div style="font-size:.66rem;color:#8DA6FF;font-weight:600;">+ ₦' + Number(p.wallet_applied).toLocaleString('en-NG') + ' Wallet</div>' : '') + '</td>' +
               '<td style="font-size:.65rem;color:var(--muted);">' + (p.reference || p.id?.substring(0,12) || '—') + '</td>' +
               '<td>' + statusBadge + '</td>' +
               '<td>' + actionHtml + '</td>' +
@@ -4924,7 +4937,9 @@ function _renderPaymentRow(p) {
     '<td style="font-size:.75rem;">' + dateStr + '</td>' +
     '<td><div style="font-weight:600;font-size:.8rem;">' + studentName + '</div><div style="font-size:.65rem;color:var(--muted);">' + studentEmail + '</div></td>' +
     '<td style="font-size:.78rem;">' + (p.course || p.course_id || '—') + '</td>' +
-    '<td style="font-weight:600;">₦' + (p.amount || 0).toLocaleString('en-NG') + (p.amount_usd ? '<div style="font-size:.66rem;color:var(--muted);font-weight:500;">$' + Number(p.amount_usd).toFixed(2) + ' USD</div>' : '') + '</td>' +
+    '<td style="font-weight:600;">₦' + (p.amount || 0).toLocaleString('en-NG') +
+      (p.amount_usd ? '<div style="font-size:.66rem;color:var(--muted);font-weight:500;">$' + Number(p.amount_usd).toFixed(2) + ' USD</div>' : '') +
+      (p.wallet_applied > 0 ? '<div style="font-size:.66rem;color:#8DA6FF;font-weight:600;">+ ₦' + Number(p.wallet_applied).toLocaleString('en-NG') + ' Wallet</div>' : '') + '</td>' +
     '<td style="font-size:.75rem;">' + (p.gateway || p.method || p.payment_method || 'Bank Transfer') + '</td>' +
     '<td style="font-size:.65rem;color:var(--muted);">' + (p.reference || p.id?.substring(0,12) || '—') + '</td>' +
     '<td>' + statusBadge + '</td>' +
@@ -4954,7 +4969,9 @@ function loadPaystackTab() {
       return '<tr><td style="font-size:.75rem;">' + dateStr + '</td>' +
         '<td style="font-weight:600;font-size:.8rem;">' + (p.student_name || p.user_name || '—') + '</td>' +
         '<td style="font-size:.78rem;">' + (p.course || p.course_id || '—') + '</td>' +
-        '<td style="font-weight:600;">₦' + (p.amount || 0).toLocaleString('en-NG') + (p.amount_usd ? '<div style="font-size:.66rem;color:var(--muted);font-weight:500;">$' + Number(p.amount_usd).toFixed(2) + ' USD</div>' : '') + '</td>' +
+        '<td style="font-weight:600;">₦' + (p.amount || 0).toLocaleString('en-NG') +
+      (p.amount_usd ? '<div style="font-size:.66rem;color:var(--muted);font-weight:500;">$' + Number(p.amount_usd).toFixed(2) + ' USD</div>' : '') +
+      (p.wallet_applied > 0 ? '<div style="font-size:.66rem;color:#8DA6FF;font-weight:600;">+ ₦' + Number(p.wallet_applied).toLocaleString('en-NG') + ' Wallet</div>' : '') + '</td>' +
         '<td style="font-size:.65rem;color:var(--muted);">' + (p.reference || p.paystack_reference || '—') + '</td>' +
         '<td>' + badge + '</td></tr>';
     }).join('') +
@@ -5207,65 +5224,97 @@ function _safeHttpUrl(u) {
 }
 
 window._payoutRequestMap = {};
+window._payoutRequestList = reqList;
+window._payoutUserMap = userMap;
+window._payoutReqFilter = window._payoutReqFilter || 'all';
     reqList.forEach(r => { window._payoutRequestMap[r.id] = r; });
 
-    if (reqTbody) {
-      if (reqList.length === 0) {
-        reqTbody.innerHTML = '<tr><td colspan="7"><div class="empty-state"><div class="empty-state-icon">🏦</div><div class="empty-state-text">No withdrawal requests submitted yet</div></div></td></tr>';
-      } else {
-        reqTbody.innerHTML = reqList.map(r => {
-          const targetUid = r.user_id || r.requester_uid || '';
-          const u = userMap[targetUid] || {};
-          const name = _escHtml(((u.first_name || '') + ' ' + (u.last_name || '')).trim() || r.user_name || r.requester_name || u.email || r.requester_email || targetUid.slice(0, 8));
-          const email = _escHtml(u.email || r.user_email || r.requester_email || '');
-          const amt = Number(r.amount || 0);
-          const status = (r.status || 'pending').toLowerCase();
-          if (status === 'paid') totalPaidDisbursed += amt;
+    let totalPaidDisbursedCount = 0;
+    reqList.forEach(r => {
+      if ((r.status || 'pending').toLowerCase() === 'paid') totalPaidDisbursed += Number(r.amount || 0);
+    });
 
-          const foundOk = u.foundation_completed === true || r.foundation_completed === true;
-          const eligBadge = r.type === 'node_treasury'
-            ? `<span class="badge badge-blue">🏛 ${_escHtml(r.chapter_name || 'Node Grant')}</span>`
-            : foundOk
-              ? '<span class="badge badge-green">✓ Foundation Verified</span>'
-              : '<span class="badge badge-orange">⚠ Foundation Incomplete</span>';
-
-          const pd = r.payout_details || {};
-          const isCrypto = pd.type === 'crypto' || r.method === 'crypto_usdt';
-          const bankN = pd.bankName || r.bank_name || 'Bank';
-          const accNum = pd.accountNumber || r.account_number || '—';
-          const accName = pd.accountName || r.account_name || '';
-          const destText = _escHtml(isCrypto
-            ? `USDT (${pd.network || 'BEP20'}): ${(pd.wallet || r.wallet_address || r.notes || '—').slice(0, 22)}`
-            : `${bankN} · ${accNum}${accName ? ' (' + accName + ')' : ''}`);
-
-          const safeProof = _safeHttpUrl(r.proof_url);
-          const proofLink = safeProof
-            ? `<div style="margin-top:.2rem;"><a href="${_escHtml(safeProof)}" target="_blank" rel="noopener noreferrer" style="font-size:.68rem;color:#6b8cff;text-decoration:underline;">View Proof ↗</a></div>`
-            : '';
-
-          const statusHtml = status === 'paid'
-            ? `<span class="badge badge-green">✓ Paid</span>${r.payment_reference ? `<div style="font-size:.64rem;color:var(--muted);margin-top:.15rem;">Ref: ${_escHtml(r.payment_reference)}</div>` : ''}${proofLink}`
-            : status === 'rejected'
-              ? '<span class="badge badge-gray">✕ Rejected</span>'
-              : '<span class="badge badge-orange">⏳ Pending Payout</span>';
-
-          const safeReqId = _escHtml(r.id);
-          const actionHtml = status === 'paid'
-            ? `<span style="font-size:.7rem;color:var(--green);font-weight:700;">Settled &amp; Paid</span>`
-            : `<button class="btn btn-primary btn-sm" onclick="openMarkPaidModal('${safeReqId}')">✓ Mark Paid + Proof</button>`;
-
-          return `<tr>
-            <td style="font-size:.74rem;color:var(--muted);">${fmtDateShort(r.ms)}</td>
-            <td><div style="font-weight:600;font-size:.82rem;">${name}</div><div style="font-size:.68rem;color:var(--muted);">${email || _escHtml(targetUid)}</div></td>
-            <td>${eligBadge}</td>
-            <td style="font-size:.74rem;color:var(--muted);">${destText}</td>
-            <td style="text-align:right;font-weight:800;color:var(--orange);">₦${amt.toLocaleString('en-NG')}</td>
-            <td>${statusHtml}</td>
-            <td style="text-align:right;">${actionHtml}</td>
-          </tr>`;
-        }).join('');
+    window.renderPayoutRequestsTable = function() {
+      const tbodyEl = document.getElementById('payoutRequestsTable');
+      if (!tbodyEl) return;
+      const filt = window._payoutReqFilter || 'all';
+      const uMap = window._payoutUserMap || {};
+      const items = (window._payoutRequestList || []).filter(r => filt === 'all' || (r.status || 'pending').toLowerCase() === filt);
+      if (items.length === 0) {
+        tbodyEl.innerHTML = '<tr><td colspan="7"><div class="empty-state"><div class="empty-state-icon">🏦</div><div class="empty-state-text">No withdrawal requests match this filter</div></div></td></tr>';
+        return;
       }
-    }
+      tbodyEl.innerHTML = items.map(r => {
+        const targetUid = r.user_id || r.requester_uid || '';
+        const u = uMap[targetUid] || {};
+        const name = _escHtml(((u.first_name || '') + ' ' + (u.last_name || '')).trim() || r.user_name || r.requester_name || u.email || r.requester_email || targetUid.slice(0, 8));
+        const email = _escHtml(u.email || r.user_email || r.requester_email || '');
+        const amt = Number(r.amount || 0);
+        const status = (r.status || 'pending').toLowerCase();
+
+        const foundOk = u.foundation_completed === true || r.foundation_completed === true;
+        const eligBadge = r.type === 'node_treasury'
+          ? `<span class="badge badge-blue">🏛 ${_escHtml(r.chapter_name || 'Node Grant')}</span>`
+          : foundOk
+            ? '<span class="badge badge-green">✓ Foundation Verified</span>'
+            : '<span class="badge badge-orange">⚠ Foundation Incomplete</span>';
+
+        const pd = r.payout_details || {};
+        const isCrypto = pd.type === 'crypto' || r.method === 'crypto_usdt';
+        const bankN = pd.bankName || r.bank_name || 'Bank';
+        const accNum = pd.accountNumber || r.account_number || '—';
+        const accName = pd.accountName || r.account_name || '';
+        const destText = _escHtml(isCrypto
+          ? `USDT (${pd.network || 'BEP20'}): ${(pd.wallet || r.wallet_address || r.notes || '—').slice(0, 22)}`
+          : `${bankN} · ${accNum}${accName ? ' (' + accName + ')' : ''}`);
+
+        const safeProof = _safeHttpUrl(r.proof_url);
+        const proofLink = safeProof
+          ? `<div style="margin-top:.2rem;"><a href="${_escHtml(safeProof)}" target="_blank" rel="noopener noreferrer" style="font-size:.68rem;color:#6b8cff;text-decoration:underline;">View Proof ↗</a></div>`
+          : '';
+
+        const statusHtml = status === 'paid'
+          ? `<span class="badge badge-green">✓ Paid</span>${r.payment_reference ? `<div style="font-size:.64rem;color:var(--muted);margin-top:.15rem;">Ref: ${_escHtml(r.payment_reference)}</div>` : ''}${proofLink}`
+          : status === 'approved'
+            ? '<span class="badge badge-blue">✓ Approved (Queued)</span>'
+            : status === 'rejected'
+              ? `<span class="badge badge-gray">✕ Rejected</span>${r.rejection_reason ? `<div style="font-size:.64rem;color:var(--muted);margin-top:.15rem;max-width:170px;">${_escHtml(r.rejection_reason)}</div>` : ''}`
+              : '<span class="badge badge-orange">⏳ Pending Review</span>';
+
+        const safeReqId = _escHtml(r.id);
+        let actionHtml = '';
+        if (status === 'paid') {
+          actionHtml = `<span style="font-size:.7rem;color:var(--green);font-weight:700;">Settled &amp; Paid</span>`;
+        } else if (status === 'approved') {
+          actionHtml = `<div style="display:flex;gap:.35rem;justify-content:flex-end;flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" onclick="openMarkPaidModal('${safeReqId}')">💸 Mark Paid</button>
+            <button class="btn btn-sm btn-danger" style="padding:.25rem .55rem;font-size:.7rem;" onclick="rejectPayoutRequest('${safeReqId}')">✕ Reject</button>
+            <button class="btn btn-ghost btn-sm" style="padding:.25rem .45rem;font-size:.7rem;border:1px solid var(--border);" title="Delete duplicate or invalid request" onclick="deletePayoutRequest('${safeReqId}')">🗑</button>
+          </div>`;
+        } else if (status === 'rejected') {
+          actionHtml = `<button class="btn btn-ghost btn-sm" style="padding:.25rem .55rem;font-size:.7rem;border:1px solid var(--border);" onclick="deletePayoutRequest('${safeReqId}')">🗑 Remove</button>`;
+        } else {
+          actionHtml = `<div style="display:flex;gap:.35rem;justify-content:flex-end;flex-wrap:wrap;">
+            <button class="btn btn-sm" style="background:rgba(16,185,129,.18);border:1px solid rgba(16,185,129,.45);color:#10b981;font-weight:700;padding:.25rem .55rem;font-size:.7rem;" onclick="approvePayoutRequest('${safeReqId}')">✓ Approve</button>
+            <button class="btn btn-primary btn-sm" style="padding:.25rem .55rem;font-size:.7rem;" onclick="openMarkPaidModal('${safeReqId}')">💸 Mark Paid</button>
+            <button class="btn btn-sm btn-danger" style="padding:.25rem .55rem;font-size:.7rem;" onclick="rejectPayoutRequest('${safeReqId}')">✕ Reject</button>
+            <button class="btn btn-ghost btn-sm" style="padding:.25rem .45rem;font-size:.7rem;border:1px solid var(--border);" title="Delete duplicate or invalid request" onclick="deletePayoutRequest('${safeReqId}')">🗑</button>
+          </div>`;
+        }
+
+        return `<tr>
+          <td style="font-size:.74rem;color:var(--muted);">${fmtDateShort(r.ms)}</td>
+          <td><div style="font-weight:600;font-size:.82rem;">${name}</div><div style="font-size:.68rem;color:var(--muted);">${email || _escHtml(targetUid)}</div></td>
+          <td>${eligBadge}</td>
+          <td style="font-size:.74rem;color:var(--muted);">${destText}</td>
+          <td style="text-align:right;font-weight:800;color:var(--orange);">₦${amt.toLocaleString('en-NG')}</td>
+          <td>${statusHtml}</td>
+          <td style="text-align:right;">${actionHtml}</td>
+        </tr>`;
+      }).join('');
+    };
+
+    window.renderPayoutRequestsTable();
 
     const rows = [];
     const loggedWalletKeys = new Set();
@@ -5468,6 +5517,94 @@ window.submitMarkDisbursementPaid = async function() {
     showToast('Failed to mark paid: ' + (err.message || 'Make sure Functions & Storage rules are deployed before invoking Cloud Functions.'), 'error');
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '✓ Confirm Paid & Notify User'; }
+  }
+};
+
+window.filterPayoutRequests = function(status, btn) {
+  window._payoutReqFilter = status || 'all';
+  if (btn && btn.parentElement) {
+    btn.parentElement.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  if (typeof window.renderPayoutRequestsTable === 'function') {
+    window.renderPayoutRequestsTable();
+  }
+};
+
+window.approvePayoutRequest = async function(reqId) {
+  const req = (window._payoutRequestMap || {})[reqId];
+  if (!req) { showToast('Withdrawal request not found', 'error'); return; }
+  const amt = Number(req.amount || 0);
+  if (!confirm(`Approve ₦${amt.toLocaleString('en-NG')} withdrawal request and queue it for the 28th–30th payout window?`)) return;
+  try {
+    await updateDoc(doc(db, 'disbursement_requests', reqId), {
+      status: 'approved',
+      resolved_at: serverTimestamp(),
+      resolved_by: auth.currentUser?.email || 'admin'
+    });
+    const targetUid = req.user_id || req.requester_uid;
+    if (targetUid) {
+      await addDoc(collection(db, 'notifications'), {
+        user_id: targetUid,
+        type: 'personal',
+        title: '✅ Withdrawal Request Approved',
+        message: `Your withdrawal request of ₦${amt.toLocaleString('en-NG')} has been approved and queued for disbursement during the scheduled payout window.`,
+        read: false,
+        created_at: serverTimestamp()
+      }).catch(() => {});
+    }
+    showToast('✓ Withdrawal request approved!', 'success');
+    await loadFinancialRewardsTab();
+  } catch (err) {
+    console.error('[APPROVE-PAYOUT]', err);
+    showToast('Failed to approve request: ' + err.message, 'error');
+  }
+};
+
+window.rejectPayoutRequest = async function(reqId) {
+  const req = (window._payoutRequestMap || {})[reqId];
+  if (!req) { showToast('Withdrawal request not found', 'error'); return; }
+  const reason = window.prompt('Enter rejection reason to share with the user:', 'Duplicate request or eligibility/balance mismatch');
+  if (reason === null) return;
+  const cleanReason = (reason || 'Did not meet withdrawal requirements').trim();
+  const amt = Number(req.amount || 0);
+  try {
+    await updateDoc(doc(db, 'disbursement_requests', reqId), {
+      status: 'rejected',
+      rejection_reason: cleanReason,
+      resolved_at: serverTimestamp(),
+      resolved_by: auth.currentUser?.email || 'admin'
+    });
+    const targetUid = req.user_id || req.requester_uid;
+    if (targetUid) {
+      await addDoc(collection(db, 'notifications'), {
+        user_id: targetUid,
+        type: 'personal',
+        title: '✕ Withdrawal Request Rejected',
+        message: `Your withdrawal request of ₦${amt.toLocaleString('en-NG')} was rejected. Reason: ${cleanReason}`,
+        read: false,
+        created_at: serverTimestamp()
+      }).catch(() => {});
+    }
+    showToast('Withdrawal request rejected and user notified.', 'success');
+    await loadFinancialRewardsTab();
+  } catch (err) {
+    console.error('[REJECT-PAYOUT]', err);
+    showToast('Failed to reject request: ' + err.message, 'error');
+  }
+};
+
+window.deletePayoutRequest = async function(reqId) {
+  const req = (window._payoutRequestMap || {})[reqId];
+  const amt = Number(req?.amount || 0);
+  if (!confirm(`Permanently delete this withdrawal request record (₦${amt.toLocaleString('en-NG')})? Useful for cleaning up duplicate claims.`)) return;
+  try {
+    await deleteDoc(doc(db, 'disbursement_requests', reqId));
+    showToast('Withdrawal request deleted.', 'success');
+    await loadFinancialRewardsTab();
+  } catch (err) {
+    console.error('[DELETE-PAYOUT]', err);
+    showToast('Failed to delete request: ' + err.message, 'error');
   }
 };
 
@@ -7459,7 +7596,7 @@ async function openPaymentReview(source, paymentId, applicationId) {
   document.getElementById('paymentReviewModal').classList.add('open');
 
   try {
-    let studentName = '—', studentEmail = '—', amount = 0,
+    let studentName = '—', studentEmail = '—', amount = 0, walletApplied = 0,
         course = '—', dateStr = '—', reference = '—',
         gateway = 'Bank Transfer', proofBase64 = null;
 
@@ -7471,12 +7608,13 @@ async function openPaymentReview(source, paymentId, applicationId) {
         studentName  = p.student_name  || p.user_name  || '—';
         studentEmail = p.student_email || p.user_email || '—';
         amount       = p.amount || 0;
-        course       = p.course || p.course_id || 'CBIE Program';
-        gateway      = p.gateway || p.payment_method || 'Bank Transfer';
+        walletApplied = Number(p.wallet_applied || 0);
+        course       = p.course || p.course_title || p.course_id || 'CBIE Program';
+        gateway      = p.gateway || p.method || p.payment_method || 'Bank Transfer';
         reference    = p.reference || paymentId.substring(0,12);
         const d = p.created_at?.toDate ? p.created_at.toDate() : null;
         dateStr = d ? d.toLocaleDateString('en-NG', {day:'numeric',month:'short',year:'numeric'}) : '—';
-        proofBase64  = p.proof_base64 || p.payment_proof_base64 || p.bank_proof_url || null;
+        proofBase64  = p.proof_base64 || p.payment_proof_base64 || p.bank_proof_url || p.proof_url || null;
 
         // If linked to an application and no proof yet, try application
         if (!proofBase64 && applicationId) {
@@ -7512,7 +7650,9 @@ async function openPaymentReview(source, paymentId, applicationId) {
     // Populate info fields
     document.getElementById('prStudentName').textContent  = studentName;
     document.getElementById('prStudentEmail').textContent = studentEmail;
-    document.getElementById('prAmount').textContent       = '₦' + amount.toLocaleString('en-NG');
+    document.getElementById('prAmount').textContent       = walletApplied > 0
+      ? '₦' + amount.toLocaleString('en-NG') + ' Transfer + ₦' + walletApplied.toLocaleString('en-NG') + ' Wallet (₦' + (amount + walletApplied).toLocaleString('en-NG') + ' Total)'
+      : '₦' + amount.toLocaleString('en-NG');
     document.getElementById('prCourse').textContent       = course;
     document.getElementById('prDate').textContent         = dateStr;
     document.getElementById('prReference').textContent    = reference;

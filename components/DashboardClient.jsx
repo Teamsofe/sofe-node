@@ -301,6 +301,7 @@ export default function DashboardClient() {
   const [payoutNotes, setPayoutNotes] = useState('');
   const [payoutSubmitting, setPayoutSubmitting] = useState(false);
   const [payoutToast, setPayoutToast] = useState(null);
+  const [withdrawalRequests, setWithdrawalRequests] = useState([]);
 
   // Verified Earnings / Proof of Work Flex Modal
   const [earningsModalOpen, setEarningsModalOpen] = useState(false);
@@ -654,24 +655,30 @@ export default function DashboardClient() {
         });
       });
 
-      // 2. Wallet Transactions (Leaderboard Prizes, Bounty Prizes, Paid Payouts)
+      // 2. Wallet Transactions (Leaderboard Prizes, Bounty Prizes, Course Payments, Paid Payouts)
+      let walletSpent = 0;
       wtSnap.docs.forEach((d) => {
         const w = d.data();
         const amt = Number(w.amount_ngn ?? w.amount ?? 0);
-        const isDebit = w.type === 'debit' || w.category === 'payout';
+        const isCoursePurchase = w.category === 'course_purchase';
+        const isDebit = w.type === 'debit' || w.category === 'payout' || isCoursePurchase;
         if (w.period_id) loggedPeriods.add(`${w.period_id}_${amt}`);
 
         if (isDebit) {
-          if (!w.request_id) paidTotal += amt;
+          if (isCoursePurchase) {
+            walletSpent += amt;
+          } else if (!w.request_id) {
+            paidTotal += amt;
+          }
           txList.push({
             id: `wt_${d.id}`,
-            kind: 'payout',
+            kind: isCoursePurchase ? 'wallet_spend' : 'payout',
             direction: 'debit',
-            description: w.title || 'Reward Payout Disbursed',
-            categoryLabel: 'Payout Paid',
+            description: w.title || (isCoursePurchase ? 'Course Enrolment via Wallet' : 'Reward Payout Disbursed'),
+            categoryLabel: isCoursePurchase ? 'Course Payment' : 'Payout Paid',
             amount: amt,
             status: 'paid',
-            statusLabel: '✓ Paid to Account',
+            statusLabel: isCoursePurchase ? '✓ Paid via Wallet' : '✓ Paid to Account',
             proof_url: w.proof_url || '',
             payment_reference: w.payment_reference || '',
             created_at: w.created_at,
@@ -721,10 +728,14 @@ export default function DashboardClient() {
 
       // 4. Withdrawal Requests (disbursement_requests)
       const payoutTxByReqId = new Set(wtSnap.docs.map(d => d.data()?.request_id).filter(Boolean));
+      const userReqs = [];
       disbSnap.docs.forEach((d) => {
         const r = d.data();
         const amt = Number(r.amount || 0);
-        const st = r.status || 'pending';
+        const st = String(r.status || 'pending').toLowerCase();
+        const ms = toMs(r.created_at || r.paid_at);
+        userReqs.push({ id: d.id, ...r, status: st, ms });
+
         if (st === 'paid') {
           paidTotal += amt;
         } else if (st === 'pending' || st === 'approved') {
@@ -737,17 +748,21 @@ export default function DashboardClient() {
           id: `disb_${d.id}`,
           kind: 'withdrawal',
           direction: 'debit',
-          description: `Payout Request (${r.method === 'crypto_usdt' ? 'USDT' : (r.bank_name || 'Bank Transfer')})`,
+          description: `Payout Request (${r.method === 'crypto_usdt' ? 'USDT' : (r.bank_name || 'Bank Transfer')})${st === 'rejected' && r.rejection_reason ? ` — ${r.rejection_reason}` : ''}`,
           categoryLabel: 'Withdrawal',
           amount: amt,
           status: st,
-          statusLabel: st === 'paid' ? '✓ Paid' : st === 'rejected' ? 'Rejected' : '⏳ Pending Payout',
+          statusLabel: st === 'paid' ? '✓ Paid' : st === 'approved' ? '✓ Approved • Processing' : st === 'rejected' ? '✕ Rejected' : '⏳ Pending Payout',
           proof_url: r.proof_url || '',
           payment_reference: r.payment_reference || '',
+          rejection_reason: r.rejection_reason || '',
           created_at: r.paid_at || r.created_at,
           ms: toMs(r.paid_at || r.created_at)
         });
       });
+
+      userReqs.sort((a, b) => (b.ms || 0) - (a.ms || 0));
+      setWithdrawalRequests(userReqs);
 
       txList.sort((a, b) => (b.ms || 0) - (a.ms || 0));
       setTransactions(txList);
@@ -762,8 +777,10 @@ export default function DashboardClient() {
 
       const userPaidField = Number(activeUserObj?.total_paid || 0);
       const effectivePaid = Math.max(paidTotal, userPaidField);
+      const userWalletSpentField = Number(activeUserObj?.total_wallet_spent || 0);
+      const effectiveWalletSpent = Math.max(walletSpent, userWalletSpentField);
       const currentBal = Number(activeUserObj?.wallet_balance ?? walletBalance ?? 0);
-      const computedEarned = Math.max(commEarned + walletCredits + bEarned, currentBal + effectivePaid);
+      const computedEarned = Math.max(commEarned + walletCredits + bEarned, currentBal + effectivePaid + effectiveWalletSpent);
 
       setTotalEarned(computedEarned);
       setTotalPaid(effectivePaid);
@@ -1238,8 +1255,16 @@ export default function DashboardClient() {
     userData?.bypass_foundation === true
   );
   const availableToClaim = Math.max(0, walletBalance - pendingPayoutAmt);
+  const activeWithdrawalReq = withdrawalRequests.find((r) => ['pending', 'approved'].includes(String(r.status || '').toLowerCase())) || null;
+  const latestRejectedReq = !activeWithdrawalReq
+    ? (withdrawalRequests.find((r) => String(r.status || '').toLowerCase() === 'rejected') || null)
+    : null;
 
   const handleOpenPayoutRequest = () => {
+    if (activeWithdrawalReq) {
+      alert(`You already have a ${activeWithdrawalReq.status === 'approved' ? 'approved' : 'pending'} withdrawal request of ₦${Number(activeWithdrawalReq.amount || 0).toLocaleString('en-NG')}. You can submit a new request once it is processed.`);
+      return;
+    }
     if (!isWithdrawQualified) {
       setShowFoundationGateModal(true);
       return;
@@ -1254,6 +1279,12 @@ export default function DashboardClient() {
   // Handle Withdrawal Request Submission
   const handlePayoutSubmit = async (e) => {
     e.preventDefault();
+    if (payoutSubmitting) return;
+    if (activeWithdrawalReq) {
+      setShowPayoutModal(false);
+      alert('You already have a pending withdrawal request awaiting processing.');
+      return;
+    }
     if (!isWithdrawQualified) {
       setShowPayoutModal(false);
       setShowFoundationGateModal(true);
@@ -1279,6 +1310,16 @@ export default function DashboardClient() {
 
     setPayoutSubmitting(true);
     try {
+      // Live duplicate check across Firestore before creating a new withdrawal request
+      const existingSnap = await getDocs(query(collection(db, 'disbursement_requests'), where('user_id', '==', currentUser.uid), limit(50)));
+      const hasOpenReq = existingSnap.docs.some((d) => ['pending', 'approved'].includes(String(d.data()?.status || '').toLowerCase()));
+      if (hasOpenReq) {
+        setShowPayoutModal(false);
+        await loadReferralsAndCommissions(currentUser.uid, userData?.referral_code, userData);
+        alert('A withdrawal request is already pending for your account.');
+        return;
+      }
+
       await addDoc(collection(db, 'disbursement_requests'), {
         user_id: currentUser.uid,
         requester_email: currentUser.email,
@@ -1726,7 +1767,7 @@ export default function DashboardClient() {
               <button
                 onClick={() => setSidebarOpen(!sidebarOpen)}
                 title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-                style={{ background: 'rgba(20,40,255,0.1)', border: '1px solid rgba(20,40,255,0.25)', color: '#fff', borderRadius: '50%', width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                style={{ background: 'rgba(20,40,255,0.1)', border: '1px solid rgba(20,40,255,0.25)', color: 'var(--white, #fff)', borderRadius: '50%', width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
               >
                 <span>☰</span>
               </button>
@@ -1760,7 +1801,7 @@ export default function DashboardClient() {
                       }}
                     >
                       {availableWorkspaces.map((w) => (
-                        <option key={w.id} value={w.id} style={{ background: '#080E1A', color: '#fff' }}>
+                        <option key={w.id} value={w.id} style={{ background: 'var(--deep, #080E1A)', color: 'var(--white, #fff)' }}>
                           {w.icon} {w.label}
                         </option>
                       ))}
@@ -2403,7 +2444,7 @@ export default function DashboardClient() {
 
           {activeTab === 'admin-iframe' && (
             <div style={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 85px)' }}>
-              <div style={{
+              <div className="dash-admin-console-bar" style={{
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
@@ -2415,8 +2456,8 @@ export default function DashboardClient() {
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
                   <span style={{ fontSize: '1.1rem' }}>⚙️</span>
-                  <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#fff' }}>Admin Console Mode</span>
-                  <span style={{ fontSize: '0.7rem', color: 'rgba(200,215,240,0.6)' }}>• All Administrative Roles</span>
+                  <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--white, #fff)' }}>Admin Console Mode</span>
+                  <span style={{ fontSize: '0.7rem', color: 'var(--muted, rgba(200,215,240,0.6))' }}>• All Administrative Roles</span>
                 </div>
                 <button
                   onClick={() => handleSwitchWorkspace('learner')}
@@ -2911,65 +2952,65 @@ export default function DashboardClient() {
             <section>
               {/* 3-Stat Financial Summary (Total Earned, Total Paid, Available to Claim) */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
-                <div style={{ background: '#0D1526', border: '1px solid rgba(20,40,255,0.25)', borderRadius: 12, padding: '1.25rem' }}>
-                  <div style={{ fontSize: '0.7rem', color: 'rgba(200,215,240,0.65)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
+                <div className="dash-card" style={{ background: 'var(--panel, #0D1526)', border: '1px solid rgba(20,40,255,0.25)', borderRadius: 12, padding: '1.25rem' }}>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--muted, rgba(200,215,240,0.65))', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
                     Total Earned (Settled)
                   </div>
-                  <div style={{ fontSize: '1.7rem', fontWeight: 800, color: '#fff', marginTop: '0.3rem' }}>
+                  <div style={{ fontSize: '1.7rem', fontWeight: 800, color: 'var(--white, #fff)', marginTop: '0.3rem' }}>
                     ₦{totalEarned.toLocaleString('en-NG')}
                   </div>
-                  <div style={{ fontSize: '0.7rem', color: 'rgba(200,215,240,0.55)', marginTop: '0.25rem' }}>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--muted, rgba(200,215,240,0.55))', marginTop: '0.25rem' }}>
                     All leaderboard, bounty &amp; referral rewards
                   </div>
                 </div>
 
-                <div style={{ background: '#0D1526', border: '1px solid rgba(16,185,129,0.28)', borderRadius: 12, padding: '1.25rem' }}>
-                  <div style={{ fontSize: '0.7rem', color: 'rgba(200,215,240,0.65)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
+                <div className="dash-card" style={{ background: 'var(--panel, #0D1526)', border: '1px solid rgba(16,185,129,0.28)', borderRadius: 12, padding: '1.25rem' }}>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--muted, rgba(200,215,240,0.65))', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
                     Total Paid
                   </div>
                   <div style={{ fontSize: '1.7rem', fontWeight: 800, color: '#10b981', marginTop: '0.3rem' }}>
                     ₦{totalPaid.toLocaleString('en-NG')}
                   </div>
-                  <div style={{ fontSize: '0.7rem', color: 'rgba(200,215,240,0.55)', marginTop: '0.25rem' }}>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--muted, rgba(200,215,240,0.55))', marginTop: '0.25rem' }}>
                     Disbursed to your bank / wallet
                   </div>
                 </div>
 
-                <div style={{ background: 'linear-gradient(135deg, rgba(20,40,255,0.2), #0D1526)', border: '1px solid rgba(255,138,0,0.4)', borderRadius: 12, padding: '1.25rem' }}>
-                  <div style={{ fontSize: '0.7rem', color: '#FFB800', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
+                <div className="dash-card dash-wallet-available-card" style={{ background: 'linear-gradient(135deg, rgba(20,40,255,0.2), #0D1526)', border: '1px solid rgba(255,138,0,0.4)', borderRadius: 12, padding: '1.25rem' }}>
+                  <div style={{ fontSize: '0.7rem', color: '#FF8A00', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
                     Available to Claim
                   </div>
-                  <div style={{ fontSize: '1.7rem', fontWeight: 800, color: '#fff', marginTop: '0.3rem' }}>
+                  <div style={{ fontSize: '1.7rem', fontWeight: 800, color: 'var(--white, #fff)', marginTop: '0.3rem' }}>
                     ₦{availableToClaim.toLocaleString('en-NG')}
                   </div>
-                  <div style={{ fontSize: '0.7rem', color: pendingPayoutAmt > 0 ? '#FFB800' : 'rgba(200,215,240,0.6)', marginTop: '0.25rem' }}>
+                  <div style={{ fontSize: '0.7rem', color: pendingPayoutAmt > 0 ? '#D97706' : 'var(--muted, rgba(200,215,240,0.6))', marginTop: '0.25rem', fontWeight: pendingPayoutAmt > 0 ? 600 : 400 }}>
                     {pendingPayoutAmt > 0 ? `⏳ ₦${pendingPayoutAmt.toLocaleString('en-NG')} pending payout` : `Min withdrawal: ₦${minWithdrawal.toLocaleString('en-NG')}`}
                   </div>
                 </div>
               </div>
 
               {/* Action Bar & Payout Schedule Banner */}
-              <div style={{
-                background: '#0D1526',
+              <div className="dash-card" style={{
+                background: 'var(--panel, #0D1526)',
                 border: '1px solid rgba(20,40,255,0.22)',
                 borderRadius: 12,
                 padding: '1.25rem 1.5rem',
-                marginBottom: '1.5rem',
+                marginBottom: activeWithdrawalReq || latestRejectedReq ? '1rem' : '1.5rem',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 flexWrap: 'wrap',
                 gap: '1rem'
               }}>
-                <div style={{ fontSize: '0.78rem', color: 'rgba(200,215,240,0.8)', lineHeight: 1.6 }}>
-                  <div style={{ fontWeight: 700, color: '#fff', marginBottom: '0.2rem' }}>
+                <div style={{ fontSize: '0.78rem', color: 'var(--muted, rgba(200,215,240,0.8))', lineHeight: 1.6 }}>
+                  <div style={{ fontWeight: 700, color: 'var(--white, #fff)', marginBottom: '0.2rem' }}>
                     🗓️ Scheduled Payout Window: <span style={{ color: '#FF8A00' }}>{payoutWindowText}</span>
                   </div>
                   <div>
                     {isWithdrawQualified ? (
                       <span style={{ color: '#10b981', fontWeight: 600 }}>✓ Foundation Course Completed — Eligible to request withdrawals</span>
                     ) : (
-                      <span style={{ color: '#FFB800', fontWeight: 600 }}>🔒 Complete the Foundational Course to unlock reward withdrawals</span>
+                      <span style={{ color: '#D97706', fontWeight: 600 }}>🔒 Complete the Foundational Course to unlock reward withdrawals</span>
                     )}
                   </div>
                 </div>
@@ -2997,7 +3038,7 @@ export default function DashboardClient() {
                     style={{
                       background: 'rgba(255,138,0,0.15)',
                       border: '1.5px solid #FF8A00',
-                      color: '#FFB03A',
+                      color: '#FF8A00',
                       padding: '0.7rem 1.15rem',
                       borderRadius: 8,
                       fontSize: '0.8rem',
@@ -3012,31 +3053,108 @@ export default function DashboardClient() {
                   </button>
 
                   <button
+                    type="button"
                     onClick={handleOpenPayoutRequest}
+                    disabled={Boolean(activeWithdrawalReq)}
+                    title={activeWithdrawalReq ? 'You already have a withdrawal request awaiting processing.' : 'Request wallet payout'}
                     style={{
-                      background: (isWithdrawQualified && availableToClaim >= minWithdrawal) ? '#10b981' : 'rgba(255,138,0,0.18)',
-                      border: (isWithdrawQualified && availableToClaim >= minWithdrawal) ? 'none' : '1px solid rgba(255,138,0,0.45)',
-                      color: (isWithdrawQualified && availableToClaim >= minWithdrawal) ? '#fff' : '#FFB800',
+                      background: activeWithdrawalReq
+                        ? 'rgba(255,138,0,0.14)'
+                        : (isWithdrawQualified && availableToClaim >= minWithdrawal) ? '#10b981' : 'rgba(255,138,0,0.18)',
+                      border: activeWithdrawalReq
+                        ? '1px solid rgba(255,138,0,0.5)'
+                        : (isWithdrawQualified && availableToClaim >= minWithdrawal) ? 'none' : '1px solid rgba(255,138,0,0.45)',
+                      color: activeWithdrawalReq
+                        ? '#D97706'
+                        : (isWithdrawQualified && availableToClaim >= minWithdrawal) ? '#fff' : '#D97706',
                       padding: '0.7rem 1.4rem',
                       borderRadius: 8,
                       fontSize: '0.82rem',
                       fontWeight: 700,
-                      cursor: 'pointer'
+                      cursor: activeWithdrawalReq ? 'not-allowed' : 'pointer',
+                      opacity: activeWithdrawalReq ? 0.92 : 1
                     }}
                   >
-                    Request Payout →
+                    {activeWithdrawalReq
+                      ? activeWithdrawalReq.status === 'approved'
+                        ? `✓ Payout Approved (₦${Number(activeWithdrawalReq.amount || 0).toLocaleString('en-NG')})`
+                        : `⏳ Withdrawal Pending (₦${Number(activeWithdrawalReq.amount || 0).toLocaleString('en-NG')})`
+                      : 'Request Payout →'}
                   </button>
                 </div>
               </div>
 
+              {/* Active Pending / Approved Withdrawal Status Card */}
+              {activeWithdrawalReq && (
+                <div className="dash-card" style={{
+                  background: 'rgba(255,138,0,0.08)',
+                  border: '1px solid rgba(255,138,0,0.4)',
+                  borderRadius: 10,
+                  padding: '1rem 1.25rem',
+                  marginBottom: '1.5rem',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '0.75rem'
+                }}>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '0.84rem', color: '#D97706', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                      <span>{activeWithdrawalReq.status === 'approved' ? '✅' : '⏳'}</span>
+                      <span>
+                        {activeWithdrawalReq.status === 'approved'
+                          ? 'Withdrawal Approved — Queued for Disbursement'
+                          : 'Withdrawal Request Submitted — Pending Review'}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '0.74rem', color: 'var(--muted, rgba(200,215,240,0.75))', marginTop: '0.25rem' }}>
+                      Channel: <strong style={{ color: 'var(--white, #fff)' }}>
+                        {activeWithdrawalReq.method === 'crypto_usdt'
+                          ? `USDT (${activeWithdrawalReq.notes || 'Crypto Wallet'})`
+                          : `${activeWithdrawalReq.bank_name || 'Bank'} • ${activeWithdrawalReq.account_number || ''}`}
+                      </strong> · Payable during {payoutWindowText}. New requests are paused until this request is resolved.
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontWeight: 800, fontSize: '1.05rem', color: '#D97706' }}>
+                      ₦{Number(activeWithdrawalReq.amount || 0).toLocaleString('en-NG')}
+                    </div>
+                    <div style={{ fontSize: '0.66rem', fontWeight: 700, color: '#D97706', textTransform: 'uppercase' }}>
+                      {activeWithdrawalReq.status}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Latest Rejected Withdrawal Notice */}
+              {latestRejectedReq && (
+                <div className="dash-card" style={{
+                  background: 'rgba(239,68,68,0.08)',
+                  border: '1px solid rgba(239,68,68,0.35)',
+                  borderRadius: 10,
+                  padding: '0.9rem 1.25rem',
+                  marginBottom: '1.5rem',
+                  fontSize: '0.78rem'
+                }}>
+                  <div style={{ fontWeight: 700, color: '#ef4444' }}>
+                    ✕ Previous Withdrawal Request (₦{Number(latestRejectedReq.amount || 0).toLocaleString('en-NG')}) Was Rejected
+                  </div>
+                  {latestRejectedReq.rejection_reason && (
+                    <div style={{ color: 'var(--muted, rgba(200,215,240,0.8))', marginTop: '0.2rem' }}>
+                      Reason: <strong style={{ color: 'var(--white, #fff)' }}>{latestRejectedReq.rejection_reason}</strong>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Transactions & Rewards History */}
-              <div style={{ background: '#0D1526', border: '1px solid rgba(20,40,255,0.18)', borderRadius: 10, padding: '1.5rem' }}>
+              <div className="dash-card" style={{ background: 'var(--panel, #0D1526)', border: '1px solid rgba(20,40,255,0.18)', borderRadius: 10, padding: '1.5rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                  <h3 style={{ fontSize: '0.95rem', fontWeight: 700, margin: 0 }}>Reward Settlements &amp; Payout History</h3>
-                  <span style={{ fontSize: '0.7rem', color: 'rgba(200,215,240,0.55)' }}>{transactions.length} entries</span>
+                  <h3 style={{ fontSize: '0.95rem', fontWeight: 700, margin: 0, color: 'var(--white, #fff)' }}>Reward Settlements &amp; Payout History</h3>
+                  <span style={{ fontSize: '0.7rem', color: 'var(--muted, rgba(200,215,240,0.55))' }}>{transactions.length} entries</span>
                 </div>
                 {transactions.length === 0 ? (
-                  <p style={{ color: 'rgba(200,215,240,0.6)', fontSize: '0.78rem', textAlign: 'center', padding: '1.5rem 0' }}>
+                  <p style={{ color: 'var(--muted, rgba(200,215,240,0.6))', fontSize: '0.78rem', textAlign: 'center', padding: '1.5rem 0' }}>
                     No transactions yet. Complete course tasks, climb the leaderboard, or refer peers to earn.
                   </p>
                 ) : (
@@ -3044,6 +3162,7 @@ export default function DashboardClient() {
                     {transactions.map((tx) => {
                       const isDebit = tx.direction === 'debit';
                       const isPaid = tx.status === 'paid';
+                      const isRejected = tx.status === 'rejected';
                       const isPending = tx.status === 'pending' || tx.status === 'approved';
                       const dtStr = tx.created_at?.toDate
                         ? tx.created_at.toDate().toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -3060,28 +3179,28 @@ export default function DashboardClient() {
                             flexWrap: 'wrap',
                             gap: '0.75rem',
                             padding: '0.85rem 1rem',
-                            background: 'rgba(8,14,26,0.7)',
-                            border: '1px solid rgba(200,215,240,0.08)',
+                            background: 'var(--deep, rgba(8,14,26,0.7))',
+                            border: '1px solid var(--border, rgba(200,215,240,0.08))',
                             borderRadius: 8,
                             fontSize: '0.78rem'
                           }}
                         >
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                              <strong style={{ color: '#fff' }}>{tx.description || 'Reward Credit'}</strong>
+                              <strong style={{ color: 'var(--white, #fff)' }}>{tx.description || 'Reward Credit'}</strong>
                               <span style={{
                                 fontSize: '0.64rem',
                                 fontWeight: 700,
                                 padding: '0.15rem 0.5rem',
                                 borderRadius: 999,
-                                background: isPaid ? 'rgba(16,185,129,0.16)' : isPending ? 'rgba(255,138,0,0.16)' : 'rgba(59,130,246,0.16)',
-                                color: isPaid ? '#10b981' : isPending ? '#FFB800' : '#60a5fa',
-                                border: `1px solid ${isPaid ? 'rgba(16,185,129,0.35)' : isPending ? 'rgba(255,138,0,0.35)' : 'rgba(59,130,246,0.35)'}`
+                                background: isPaid ? 'rgba(16,185,129,0.16)' : isRejected ? 'rgba(239,68,68,0.16)' : isPending ? 'rgba(255,138,0,0.16)' : 'rgba(59,130,246,0.16)',
+                                color: isPaid ? '#10b981' : isRejected ? '#ef4444' : isPending ? '#D97706' : '#2563EB',
+                                border: `1px solid ${isPaid ? 'rgba(16,185,129,0.35)' : isRejected ? 'rgba(239,68,68,0.35)' : isPending ? 'rgba(255,138,0,0.35)' : 'rgba(59,130,246,0.35)'}`
                               }}>
                                 {tx.statusLabel || tx.status || 'Settled'}
                               </span>
                             </div>
-                            <div style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.55)', marginTop: '0.25rem' }}>
+                            <div style={{ fontSize: '0.68rem', color: 'var(--muted, rgba(200,215,240,0.55))', marginTop: '0.25rem' }}>
                               {dtStr}
                               {isPending && ` · Paid during ${payoutWindowText}`}
                               {tx.payment_reference && ` · Ref: ${tx.payment_reference}`}
@@ -3096,7 +3215,7 @@ export default function DashboardClient() {
                                 style={{
                                   fontSize: '0.7rem',
                                   fontWeight: 700,
-                                  color: '#60a5fa',
+                                  color: '#2563EB',
                                   background: 'rgba(59,130,246,0.12)',
                                   border: '1px solid rgba(59,130,246,0.3)',
                                   padding: '0.25rem 0.6rem',
@@ -3107,7 +3226,7 @@ export default function DashboardClient() {
                                 📄 View Proof
                               </a>
                             )}
-                            <div style={{ fontWeight: 800, fontSize: '0.88rem', color: isDebit ? (isPaid ? '#10b981' : '#FFB800') : '#10b981' }}>
+                            <div style={{ fontWeight: 800, fontSize: '0.88rem', color: isDebit ? (isPaid ? '#10b981' : isRejected ? '#ef4444' : '#D97706') : '#10b981' }}>
                               {isDebit ? '-' : '+'}₦{Number(tx.amount || 0).toLocaleString('en-NG')}
                             </div>
                           </div>
@@ -3575,8 +3694,8 @@ export default function DashboardClient() {
                 {/* Summary Statistics */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.75rem', marginBottom: '1.25rem' }}>
                   <div style={{ background: 'rgba(20,40,255,0.08)', border: '1px solid rgba(20,40,255,0.2)', borderRadius: 8, padding: '0.65rem 0.85rem' }}>
-                    <div style={{ fontSize: '0.65rem', textTransform: 'uppercase', color: 'rgba(200,215,240,0.6)', fontWeight: 700 }}>Total Verified XP</div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff', marginTop: '0.15rem' }}>
+                    <div style={{ fontSize: '0.65rem', textTransform: 'uppercase', color: 'var(--muted, rgba(200,215,240,0.6))', fontWeight: 700 }}>Total Verified XP</div>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--white, #fff)', marginTop: '0.15rem' }}>
                       {xpLogsStats?.computedFromLogs_totalXp !== undefined ? xpLogsStats.computedFromLogs_totalXp.toLocaleString() : xpTotal.toLocaleString()} XP
                     </div>
                   </div>
@@ -3639,8 +3758,8 @@ export default function DashboardClient() {
                         return groups.map((grp) => (
                           <React.Fragment key={grp.monthKey}>
                             <tr style={{ background: 'rgba(20,40,255,0.09)', borderTop: '1px solid rgba(20,40,255,0.25)', borderBottom: '1px solid rgba(20,40,255,0.2)' }}>
-                              <td colSpan={3} style={{ padding: '0.55rem 0.65rem', fontWeight: 800, fontSize: '0.75rem', color: '#93c5fd', letterSpacing: '0.03em' }}>
-                                📅 {grp.monthKey} <span style={{ fontWeight: 500, color: 'rgba(200,215,240,0.6)', marginLeft: '0.4rem' }}>({grp.items.length} entries)</span>
+                              <td className="xp-month-header" colSpan={3} style={{ padding: '0.55rem 0.65rem', fontWeight: 800, fontSize: '0.75rem', color: '#93c5fd', letterSpacing: '0.03em' }}>
+                                📅 {grp.monthKey} <span style={{ fontWeight: 500, color: 'var(--muted, rgba(200,215,240,0.6))', marginLeft: '0.4rem' }}>({grp.items.length} entries)</span>
                               </td>
                               <td style={{ padding: '0.55rem 0.65rem', textAlign: 'right', fontWeight: 800, fontSize: '0.76rem', color: '#FF8A00' }}>
                                 {grp.totalXp >= 0 ? '+' : ''}{grp.totalXp} XP
@@ -3661,14 +3780,14 @@ export default function DashboardClient() {
 
                               return (
                                 <tr key={log.id || `${grp.monthKey}_${idx}`} style={{ borderBottom: '1px solid rgba(200,215,240,0.06)' }}>
-                                  <td style={{ padding: '0.65rem 0.6rem', color: 'rgba(200,215,240,0.75)', whiteSpace: 'nowrap' }}>
+                                  <td style={{ padding: '0.65rem 0.6rem', color: 'var(--muted, rgba(200,215,240,0.75))', whiteSpace: 'nowrap' }}>
                                     {dateStr}
                                   </td>
-                                  <td style={{ padding: '0.65rem 0.6rem', fontWeight: 600, color: '#fff' }}>
+                                  <td style={{ padding: '0.65rem 0.6rem', fontWeight: 600, color: 'var(--white, #fff)' }}>
                                     <span style={{ marginRight: '0.4rem' }}>{isDeduction ? '↩️' : isMilestone ? '🎉' : '⚡'}</span>
                                     {log.bonus_label || 'Daily Claim'}
                                     {log.streak_day ? (
-                                      <span style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.55)', marginLeft: '0.4rem', fontWeight: 400 }}>
+                                      <span style={{ fontSize: '0.68rem', color: 'var(--muted, rgba(200,215,240,0.55))', marginLeft: '0.4rem', fontWeight: 400 }}>
                                         (Day {log.streak_day})
                                       </span>
                                     ) : null}
@@ -3677,7 +3796,7 @@ export default function DashboardClient() {
                                     <span style={{
                                       background: log.source === 'streak_auto' ? 'rgba(20,40,255,0.15)' : isDeduction ? 'rgba(239,68,68,0.15)' : 'rgba(168,85,247,0.15)',
                                       border: `1px solid ${log.source === 'streak_auto' ? 'rgba(20,40,255,0.3)' : isDeduction ? 'rgba(239,68,68,0.35)' : 'rgba(168,85,247,0.3)'}`,
-                                      color: log.source === 'streak_auto' ? '#8ca5ff' : isDeduction ? '#fca5a5' : '#d8b4fe',
+                                      color: log.source === 'streak_auto' ? '#3b82f6' : isDeduction ? '#ef4444' : '#9333ea',
                                       borderRadius: 4,
                                       padding: '0.2rem 0.45rem',
                                       fontSize: '0.68rem',
@@ -3687,15 +3806,18 @@ export default function DashboardClient() {
                                     </span>
                                   </td>
                                   <td style={{ padding: '0.65rem 0.6rem', textAlign: 'right' }}>
-                                    <span style={{
-                                      background: isDeduction ? 'rgba(239,68,68,0.16)' : isMilestone ? 'rgba(255,138,0,0.2)' : 'rgba(200,215,240,0.08)',
-                                      color: isDeduction ? '#f87171' : isMilestone ? '#FF8A00' : '#fff',
-                                      border: isDeduction ? '1px solid rgba(239,68,68,0.35)' : isMilestone ? '1px solid rgba(255,138,0,0.4)' : '1px solid rgba(200,215,240,0.15)',
-                                      padding: '0.25rem 0.55rem',
-                                      borderRadius: 6,
-                                      fontWeight: 800,
-                                      fontSize: '0.78rem'
-                                    }}>
+                                    <span
+                                      className={!isDeduction && !isMilestone ? 'xp-log-badge-base' : ''}
+                                      style={{
+                                        background: isDeduction ? 'rgba(239,68,68,0.16)' : isMilestone ? 'rgba(255,138,0,0.2)' : 'rgba(200,215,240,0.08)',
+                                        color: isDeduction ? '#ef4444' : isMilestone ? '#FF8A00' : 'var(--white, #fff)',
+                                        border: isDeduction ? '1px solid rgba(239,68,68,0.35)' : isMilestone ? '1px solid rgba(255,138,0,0.4)' : '1px solid rgba(200,215,240,0.15)',
+                                        padding: '0.25rem 0.55rem',
+                                        borderRadius: 6,
+                                        fontWeight: 800,
+                                        fontSize: '0.78rem'
+                                      }}
+                                    >
                                       {xpAmt > 0 ? `+${xpAmt}` : xpAmt} XP
                                     </span>
                                   </td>
@@ -3757,6 +3879,7 @@ export default function DashboardClient() {
                 <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1.1rem', flexWrap: 'wrap' }}>
                   <button
                     type="button"
+                    className={`dash-pill-btn ${settingsSubTab === 'profile' ? 'active' : ''}`}
                     onClick={() => {
                       setSettingsSubTab('profile');
                       if (typeof window !== 'undefined') window.history.replaceState(null, '', '/dashboard?tab=profile');
@@ -3764,9 +3887,9 @@ export default function DashboardClient() {
                     style={{
                       padding: '0.45rem 1rem',
                       borderRadius: 20,
-                      border: settingsSubTab === 'profile' ? '1px solid #1428FF' : '1px solid rgba(255,255,255,0.12)',
-                      background: settingsSubTab === 'profile' ? 'linear-gradient(135deg, #1428FF, #001280)' : 'rgba(255,255,255,0.04)',
-                      color: '#fff',
+                      border: settingsSubTab === 'profile' ? '1px solid #1428FF' : '1px solid var(--border, rgba(255,255,255,0.12))',
+                      background: settingsSubTab === 'profile' ? 'linear-gradient(135deg, #1428FF, #001280)' : 'var(--panel, rgba(255,255,255,0.04))',
+                      color: settingsSubTab === 'profile' ? '#fff' : 'var(--white, #fff)',
                       fontSize: '0.78rem',
                       fontWeight: settingsSubTab === 'profile' ? 700 : 500,
                       cursor: 'pointer',
@@ -3780,6 +3903,7 @@ export default function DashboardClient() {
                   </button>
                   <button
                     type="button"
+                    className={`dash-pill-btn ${settingsSubTab === 'settings' ? 'active' : ''}`}
                     onClick={() => {
                       setSettingsSubTab('settings');
                       if (typeof window !== 'undefined') window.history.replaceState(null, '', '/dashboard?tab=settings');
@@ -3787,9 +3911,9 @@ export default function DashboardClient() {
                     style={{
                       padding: '0.45rem 1rem',
                       borderRadius: 20,
-                      border: settingsSubTab === 'settings' ? '1px solid #FF8A00' : '1px solid rgba(255,255,255,0.12)',
-                      background: settingsSubTab === 'settings' ? 'linear-gradient(135deg, #FF8A00, #B35C00)' : 'rgba(255,255,255,0.04)',
-                      color: '#fff',
+                      border: settingsSubTab === 'settings' ? '1px solid #FF8A00' : '1px solid var(--border, rgba(255,255,255,0.12))',
+                      background: settingsSubTab === 'settings' ? 'linear-gradient(135deg, #FF8A00, #B35C00)' : 'var(--panel, rgba(255,255,255,0.04))',
+                      color: settingsSubTab === 'settings' ? '#fff' : 'var(--white, #fff)',
                       fontSize: '0.78rem',
                       fontWeight: settingsSubTab === 'settings' ? 700 : 500,
                       cursor: 'pointer',
@@ -3803,6 +3927,7 @@ export default function DashboardClient() {
                   </button>
                   <button
                     type="button"
+                    className={`dash-pill-btn ${settingsSubTab === 'all' ? 'active' : ''}`}
                     onClick={() => {
                       setSettingsSubTab('all');
                       if (typeof window !== 'undefined') window.history.replaceState(null, '', '/dashboard?tab=settings');
@@ -3810,11 +3935,11 @@ export default function DashboardClient() {
                     style={{
                       padding: '0.45rem 0.9rem',
                       borderRadius: 20,
-                      border: settingsSubTab === 'all' ? '1px solid rgba(200,215,240,0.4)' : '1px solid rgba(255,255,255,0.08)',
-                      background: settingsSubTab === 'all' ? 'rgba(200,215,240,0.15)' : 'rgba(255,255,255,0.03)',
-                      color: settingsSubTab === 'all' ? '#fff' : 'rgba(200,215,240,0.6)',
+                      border: settingsSubTab === 'all' ? '1px solid #1428FF' : '1px solid var(--border, rgba(255,255,255,0.08))',
+                      background: settingsSubTab === 'all' ? 'rgba(20,40,255,0.16)' : 'var(--panel, rgba(255,255,255,0.03))',
+                      color: 'var(--white, #fff)',
                       fontSize: '0.78rem',
-                      fontWeight: 500,
+                      fontWeight: settingsSubTab === 'all' ? 700 : 500,
                       cursor: 'pointer',
                       transition: 'all 0.15s ease'
                     }}
@@ -4341,8 +4466,8 @@ export default function DashboardClient() {
                           </svg>
                         </div>
                         <div>
-                          <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#fff' }}>Google Sign-In</div>
-                          <div style={{ fontSize: '0.7rem', color: 'rgba(200,215,240,0.6)' }}>
+                          <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--white, #fff)' }}>Google Sign-In</div>
+                          <div style={{ fontSize: '0.7rem', color: 'var(--muted, rgba(200,215,240,0.6))' }}>
                             {currentUser?.providerData?.find(p => p.providerId === 'google.com')?.email || (currentUser?.providerData?.some(p => p.providerId === 'google.com') ? currentUser?.email : 'Not connected')}
                           </div>
                         </div>
@@ -4402,8 +4527,8 @@ export default function DashboardClient() {
                           🔑
                         </div>
                         <div>
-                          <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#fff' }}>Email &amp; Password</div>
-                          <div style={{ fontSize: '0.7rem', color: 'rgba(200,215,240,0.6)' }}>
+                          <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--white, #fff)' }}>Email &amp; Password</div>
+                          <div style={{ fontSize: '0.7rem', color: 'var(--muted, rgba(200,215,240,0.6))' }}>
                             {currentUser?.email}
                           </div>
                         </div>
@@ -4543,7 +4668,7 @@ export default function DashboardClient() {
                         type="submit"
                         disabled={pwdLoading}
                         style={{
-                          background: 'rgba(20,40,255,0.2)',
+                          background: '#1428FF',
                           border: '1px solid #1428FF',
                           color: '#fff',
                           borderRadius: 6,
@@ -4638,9 +4763,9 @@ export default function DashboardClient() {
 
               {/* Protocol Metrics Strip */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.75rem' }}>
-                <div style={{ background: '#0D1526', border: '1px solid rgba(20,40,255,0.2)', borderRadius: 10, padding: '1.2rem' }}>
-                  <div style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.6)', textTransform: 'uppercase', fontWeight: 600 }}>Total Bounties</div>
-                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#fff', marginTop: '0.3rem' }}>{protocolBounties.length}</div>
+                <div style={{ background: 'var(--panel, #0D1526)', border: '1px solid rgba(20,40,255,0.2)', borderRadius: 10, padding: '1.2rem' }}>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--muted, rgba(200,215,240,0.6))', textTransform: 'uppercase', fontWeight: 600 }}>Total Bounties</div>
+                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--white, #fff)', marginTop: '0.3rem' }}>{protocolBounties.length}</div>
                 </div>
                 <div style={{ background: '#0D1526', border: '1px solid rgba(20,40,255,0.2)', borderRadius: 10, padding: '1.2rem' }}>
                   <div style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.6)', textTransform: 'uppercase', fontWeight: 600 }}>Active / Open</div>
@@ -4730,8 +4855,8 @@ export default function DashboardClient() {
                           <button
                             onClick={() => setActiveTab('protocol-review')}
                             style={{
-                              background: 'rgba(20,40,255,0.18)',
-                              border: '1px solid rgba(20,40,255,0.35)',
+                              background: '#1428FF',
+                              border: '1px solid #1428FF',
                               color: '#fff',
                               borderRadius: 6,
                               padding: '0.4rem 0.8rem',
@@ -4928,9 +5053,9 @@ export default function DashboardClient() {
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.75rem' }}>
-                <div style={{ background: '#0D1526', border: '1px solid rgba(255,138,0,0.25)', borderRadius: 10, padding: '1.2rem' }}>
-                  <div style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.6)', textTransform: 'uppercase', fontWeight: 600 }}>Node Students</div>
-                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#fff', marginTop: '0.3rem' }}>{nodeStudents.length}</div>
+                <div style={{ background: 'var(--panel, #0D1526)', border: '1px solid rgba(255,138,0,0.25)', borderRadius: 10, padding: '1.2rem' }}>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--muted, rgba(200,215,240,0.6))', textTransform: 'uppercase', fontWeight: 600 }}>Node Students</div>
+                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--white, #fff)', marginTop: '0.3rem' }}>{nodeStudents.length}</div>
                 </div>
                 <div style={{ background: '#0D1526', border: '1px solid rgba(255,138,0,0.25)', borderRadius: 10, padding: '1.2rem' }}>
                   <div style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.6)', textTransform: 'uppercase', fontWeight: 600 }}>Foundation Certified</div>
@@ -5113,9 +5238,9 @@ export default function DashboardClient() {
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.75rem' }}>
-                <div className="dash-card dash-partner-stat-box" style={{ background: '#0D1526', border: '1px solid rgba(0,200,100,0.25)', borderRadius: 10, padding: '1.2rem' }}>
-                  <div style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.6)', textTransform: 'uppercase', fontWeight: 600 }}>Sponsored Scholars</div>
-                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#fff', marginTop: '0.3rem' }}>{partnerStudents.length}</div>
+                <div className="dash-card dash-partner-stat-box" style={{ background: 'var(--panel, #0D1526)', border: '1px solid rgba(0,200,100,0.25)', borderRadius: 10, padding: '1.2rem' }}>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--muted, rgba(200,215,240,0.6))', textTransform: 'uppercase', fontWeight: 600 }}>Sponsored Scholars</div>
+                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--white, #fff)', marginTop: '0.3rem' }}>{partnerStudents.length}</div>
                 </div>
                 <div className="dash-card dash-partner-stat-box" style={{ background: '#0D1526', border: '1px solid rgba(0,200,100,0.25)', borderRadius: 10, padding: '1.2rem' }}>
                   <div style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.6)', textTransform: 'uppercase', fontWeight: 600 }}>Completion Rate</div>
@@ -5434,19 +5559,20 @@ export default function DashboardClient() {
           padding: '1rem'
         }}>
           <div style={{
-            background: '#0D1526',
+            background: 'var(--panel, #0D1526)',
             border: '1px solid rgba(255,138,0,0.4)',
             borderRadius: 14,
             padding: '1.85rem',
             width: '100%',
             maxWidth: 460,
-            textAlign: 'center'
+            textAlign: 'center',
+            color: 'var(--white, #fff)'
           }}>
             <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🎓</div>
-            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#fff', marginBottom: '0.5rem' }}>
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--white, #fff)', marginBottom: '0.5rem' }}>
               Complete Foundational Course to Withdraw
             </h3>
-            <p style={{ fontSize: '0.8rem', color: 'rgba(200,215,240,0.8)', lineHeight: 1.6, marginBottom: '1.25rem' }}>
+            <p style={{ fontSize: '0.8rem', color: 'var(--muted, rgba(200,215,240,0.8))', lineHeight: 1.6, marginBottom: '1.25rem' }}>
               Your settled rewards (<strong style={{ color: '#10b981' }}>₦{walletBalance.toLocaleString('en-NG')}</strong>) are safely stored in your wallet. To qualify for cash withdrawals, please complete the <strong>Blockchain &amp; Cryptocurrency Foundation Course</strong> first.
             </p>
             <div style={{ display: 'flex', gap: '0.75rem' }}>
@@ -5456,8 +5582,8 @@ export default function DashboardClient() {
                 style={{
                   flex: 1,
                   background: 'transparent',
-                  border: '1px solid rgba(200,215,240,0.2)',
-                  color: 'rgba(200,215,240,0.75)',
+                  border: '1px solid var(--border, rgba(200,215,240,0.2))',
+                  color: 'var(--muted, rgba(200,215,240,0.75))',
                   borderRadius: 8,
                   padding: '0.7rem',
                   fontSize: '0.8rem',
@@ -5500,15 +5626,16 @@ export default function DashboardClient() {
           padding: '1rem'
         }}>
           <div style={{
-            background: '#0D1526',
-            border: '1px solid rgba(20,40,255,0.3)',
+            background: 'var(--panel, #0D1526)',
+            border: '1px solid var(--border, rgba(20,40,255,0.3))',
             borderRadius: 12,
             padding: '1.75rem',
             width: '100%',
-            maxWidth: 460
+            maxWidth: 460,
+            color: 'var(--white, #fff)'
           }}>
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 800, marginBottom: '0.4rem' }}>Request Wallet Withdrawal</h3>
-            <p style={{ fontSize: '0.76rem', color: 'rgba(200,215,240,0.75)', marginBottom: '0.65rem', lineHeight: 1.5 }}>
+            <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--white, #fff)', marginBottom: '0.4rem' }}>Request Wallet Withdrawal</h3>
+            <p style={{ fontSize: '0.76rem', color: 'var(--muted, rgba(200,215,240,0.75))', marginBottom: '0.65rem', lineHeight: 1.5 }}>
               Funds will be disbursed to your saved settlement account: <strong>{settingsForm.bankName || 'Not Set'} ({settingsForm.accNumber || 'No Account'})</strong>
             </p>
             <div style={{
@@ -5517,7 +5644,7 @@ export default function DashboardClient() {
               borderRadius: 8,
               padding: '0.6rem 0.8rem',
               fontSize: '0.72rem',
-              color: '#FFB800',
+              color: '#D97706',
               marginBottom: '1rem'
             }}>
               🗓️ Payout Schedule: Requests go into <strong>Pending</strong> and are usually paid during <strong>{payoutWindowText}</strong>.
@@ -5525,7 +5652,7 @@ export default function DashboardClient() {
 
             <form onSubmit={handlePayoutSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div>
-                <label style={{ fontSize: '0.72rem', color: 'rgba(200,215,240,0.7)' }}>Amount (NGN)</label>
+                <label style={{ fontSize: '0.72rem', color: 'var(--muted, rgba(200,215,240,0.7))' }}>Amount (NGN)</label>
                 <input
                   type="number"
                   min={minWithdrawal}
@@ -5534,16 +5661,16 @@ export default function DashboardClient() {
                   placeholder={`Min ₦${minWithdrawal.toLocaleString('en-NG')} (Available ₦${availableToClaim.toLocaleString('en-NG')})`}
                   value={payoutAmount}
                   onChange={(e) => setPayoutAmount(e.target.value)}
-                  style={{ width: '100%', background: '#080E1A', border: '1px solid rgba(20,40,255,0.25)', borderRadius: 6, padding: '0.6rem', color: '#fff', fontSize: '0.85rem', marginTop: 4 }}
+                  style={{ width: '100%', background: 'var(--deep, #080E1A)', border: '1px solid var(--border, rgba(20,40,255,0.25))', borderRadius: 6, padding: '0.6rem', color: 'var(--white, #fff)', fontSize: '0.85rem', marginTop: 4 }}
                 />
               </div>
 
               <div>
-                <label style={{ fontSize: '0.72rem', color: 'rgba(200,215,240,0.7)' }}>Settlement Channel</label>
+                <label style={{ fontSize: '0.72rem', color: 'var(--muted, rgba(200,215,240,0.7))' }}>Settlement Channel</label>
                 <select
                   value={payoutMethod}
                   onChange={(e) => setPayoutMethod(e.target.value)}
-                  style={{ width: '100%', background: '#080E1A', border: '1px solid rgba(20,40,255,0.25)', borderRadius: 6, padding: '0.6rem', color: '#fff', fontSize: '0.8rem', marginTop: 4 }}
+                  style={{ width: '100%', background: 'var(--deep, #080E1A)', border: '1px solid var(--border, rgba(20,40,255,0.25))', borderRadius: 6, padding: '0.6rem', color: 'var(--white, #fff)', fontSize: '0.8rem', marginTop: 4 }}
                 >
                   <option value="bank">Nigerian Bank Account (Direct Transfer)</option>
                   <option value="crypto_usdt">USDT TRC-20 / BEP-20 (Crypto)</option>
@@ -5551,13 +5678,13 @@ export default function DashboardClient() {
               </div>
 
               <div>
-                <label style={{ fontSize: '0.72rem', color: 'rgba(200,215,240,0.7)' }}>Notes / Wallet Address (if crypto)</label>
+                <label style={{ fontSize: '0.72rem', color: 'var(--muted, rgba(200,215,240,0.7))' }}>Notes / Wallet Address (if crypto)</label>
                 <input
                   type="text"
                   placeholder="Optional notes or wallet address"
                   value={payoutNotes}
                   onChange={(e) => setPayoutNotes(e.target.value)}
-                  style={{ width: '100%', background: '#080E1A', border: '1px solid rgba(20,40,255,0.25)', borderRadius: 6, padding: '0.6rem', color: '#fff', fontSize: '0.8rem', marginTop: 4 }}
+                  style={{ width: '100%', background: 'var(--deep, #080E1A)', border: '1px solid var(--border, rgba(20,40,255,0.25))', borderRadius: 6, padding: '0.6rem', color: 'var(--white, #fff)', fontSize: '0.8rem', marginTop: 4 }}
                 />
               </div>
 
@@ -5568,8 +5695,8 @@ export default function DashboardClient() {
                   style={{
                     flex: 1,
                     background: 'transparent',
-                    border: '1px solid rgba(200,215,240,0.2)',
-                    color: 'rgba(200,215,240,0.7)',
+                    border: '1px solid var(--border, rgba(200,215,240,0.2))',
+                    color: 'var(--muted, rgba(200,215,240,0.7))',
                     borderRadius: 6,
                     padding: '0.65rem',
                     fontSize: '0.78rem',

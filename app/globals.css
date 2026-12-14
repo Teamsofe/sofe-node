@@ -856,6 +856,39 @@
     border: 1px solid rgba(20,40,255,0.18) !important;
     box-shadow: 0 4px 20px rgba(20,40,120,0.05) !important;
   }
+  body.light .dash-wallet-available-card {
+    background: linear-gradient(135deg, rgba(20,40,255,0.08), #FFFFFF) !important;
+    border: 1.5px solid rgba(255,138,0,0.45) !important;
+    box-shadow: 0 4px 20px rgba(20,40,120,0.06) !important;
+    color: #0A0F24 !important;
+  }
+  body.light .dash-admin-console-bar {
+    background: linear-gradient(135deg, rgba(20,40,255,0.12), #FFFFFF) !important;
+    border-color: rgba(20,40,255,0.22) !important;
+    color: #0A0F24 !important;
+  }
+  body.light .dash-pill-btn:not(.active) {
+    background: #FFFFFF !important;
+    border: 1px solid rgba(20,40,255,0.22) !important;
+    color: #0A0F24 !important;
+  }
+  body.light .xp-month-header {
+    color: #1428FF !important;
+  }
+  body.light .xp-log-badge-base {
+    background: #F0F4FF !important;
+    border-color: rgba(20,40,255,0.22) !important;
+    color: #0A0F24 !important;
+  }
+  body.light [style*="color: #00E5FF"],
+  body.light [style*="color: #00e5ff"] {
+    color: #0369A1 !important;
+    border-color: #0284C7 !important;
+    background: rgba(2, 132, 199, 0.08) !important;
+  }
+  body.light [style*="color: #93c5fd"] {
+    color: #1428FF !important;
+  }
   body.light .dash-desktop-sidebar.collapsed [data-tooltip]:hover::after,
   body.light .dash-desktop-sidebar:not(.open) [data-tooltip]:hover::after {
     background: #FFFFFF !important;
@@ -1081,6 +1114,24 @@
     background: #F0F4FF !important;
     border-color: #1428FF !important;
     color: #1428FF !important;
+  }
+  body.light .payment-root-wrapper input {
+    background: #FFFFFF !important;
+    border-color: rgba(20,40,255,0.22) !important;
+    color: #0A0F24 !important;
+  }
+  body.light .payment-wallet-toggle:not(.applied) {
+    background: #F0F4FF !important;
+    border: 1px solid rgba(20,40,255,0.25) !important;
+    color: #0A0F24 !important;
+  }
+  body.light .payment-notice-warn {
+    background: rgba(255,138,0,0.12) !important;
+    border-color: rgba(217,119,6,0.45) !important;
+    color: #9A3412 !important;
+  }
+  body.light .payment-notice-err {
+    color: #B91C1C !important;
   }
 
   /* AFFILIATE SECTION LIGHT MODE */

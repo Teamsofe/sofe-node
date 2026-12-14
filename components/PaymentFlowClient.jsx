@@ -68,6 +68,8 @@ export default function PaymentFlowClient() {
 
   // Payment state
   const [selectedMethod, setSelectedMethod] = useState('crypto'); // 'crypto' | 'bank' | 'paystack' (coming soon)
+  const [useWallet, setUseWallet] = useState(false);
+  const [pendingWithdrawals, setPendingWithdrawals] = useState(0);
   const [pendingCryptoOrder, setPendingCryptoOrder] = useState(null);
   const [cryptoNotice, setCryptoNotice] = useState(null);
   const [discountCode, setDiscountCode] = useState('');
@@ -192,6 +194,16 @@ export default function PaymentFlowClient() {
       try {
         const uSnap = await getDoc(doc(db, 'users', user.uid));
         if (uSnap.exists()) setUserProfile(uSnap.data());
+      } catch (e) {}
+
+      try {
+        const drSnap = await getDocs(query(collection(db, 'disbursement_requests'), where('user_id', '==', user.uid)));
+        const openWithdrawals = drSnap.docs.reduce((sum, d) => {
+          const dr = d.data();
+          const st = String(dr.status || '').toLowerCase();
+          return (st === 'pending' || st === 'approved') ? sum + Number(dr.amount_ngn || dr.amount || 0) : sum;
+        }, 0);
+        setPendingWithdrawals(openWithdrawals);
       } catch (e) {}
 
       try {
@@ -328,6 +340,22 @@ export default function PaymentFlowClient() {
       );
   const discountUsd = Number(Math.max(0, baseUsd - netUsd).toFixed(2));
 
+  // Wallet balance & partial split calculations
+  const rawWalletBalance = Math.max(0, Number(userProfile?.wallet_balance || 0));
+  const availableWallet = Math.max(0, rawWalletBalance - pendingWithdrawals);
+  const walletApplied = useWallet && netPaid > 0 ? Math.min(availableWallet, netPaid) : 0;
+  const remainingNgn = Math.max(0, netPaid - walletApplied);
+  const remainingUsd = remainingNgn === 0
+    ? 0
+    : Math.max(
+        1,
+        Number(
+          (originalPrice > 0 ? baseUsd * (remainingNgn / originalPrice) : baseUsd).toFixed(2)
+        )
+      );
+  const walletUsd = Number(Math.max(0, netUsd - remainingUsd).toFixed(2));
+  const isFullWalletCoverage = walletApplied > 0 && remainingNgn === 0;
+
   // Handle Free Enrolment Directly (originalPrice is 0 or 100% discount applied)
   const handleFreeEnrol = async (codeOverride = null) => {
     setSubmitting(true);
@@ -433,11 +461,40 @@ export default function PaymentFlowClient() {
     }
   };
 
-  // Submit Payment (Crypto Checkout, Bank Transfer, Paystack, or 100% Free / Discount)
+  // Submit Payment (Wallet, Crypto Checkout, Bank Transfer, Paystack, or 100% Free / Discount)
   const handleSubmitPayment = async (e) => {
     e.preventDefault();
     if (netPaid === 0) {
       return handleFreeEnrol();
+    }
+
+    if (isFullWalletCoverage) {
+      setSubmitting(true);
+      setCryptoNotice(null);
+      try {
+        const walletCheckoutFn = httpsCallable(functions, 'completeWalletCheckout');
+        const res = await walletCheckoutFn({
+          mode: 'wallet_full',
+          courseId: course.id,
+          isPremium: isPremiumCheckout,
+          discountCode: appliedDiscount?.code || null
+        });
+        const deductedAmt = Number(res?.data?.walletApplied ?? walletApplied);
+        setUserProfile((prev) => prev ? { ...prev, wallet_balance: Math.max(0, rawWalletBalance - deductedAmt) } : prev);
+        setSuccessData({
+          title: isPremiumCheckout ? 'Sofe Node Premium Activated!' : 'Wallet Payment Confirmed — Enrolment Activated!',
+          isPremium: isPremiumCheckout,
+          message: isPremiumCheckout
+            ? `₦${deductedAmt.toLocaleString('en-NG')} was deducted from your Sofe Wallet and your Premium Membership is now active! Connect with our VIP admin on WhatsApp to join the private mastermind group.`
+            : `₦${deductedAmt.toLocaleString('en-NG')} was deducted from your Sofe Wallet. Your course access is now active in your Student Dashboard.`
+        });
+      } catch (err) {
+        console.error('Full wallet checkout failed:', err);
+        alert('Could not complete wallet payment: ' + (err.message || 'Please try again.'));
+      } finally {
+        setSubmitting(false);
+      }
+      return;
     }
 
     if (selectedMethod === 'crypto') {
@@ -449,7 +506,8 @@ export default function PaymentFlowClient() {
           courseId: course.id,
           isPremium: isPremiumCheckout,
           discountCode: appliedDiscount?.code || null,
-          returnOrigin: window.location.origin
+          returnOrigin: window.location.origin,
+          useWallet: walletApplied > 0
         });
         const checkoutUrl = res?.data?.checkoutUrl;
         if (!checkoutUrl) {
@@ -484,6 +542,27 @@ export default function PaymentFlowClient() {
         const snap = await uploadBytes(storageRef, proofFile);
         proofUrl = snap.ref.fullPath;
         setProofUploading(false);
+      }
+
+      if (walletApplied > 0) {
+        const walletCheckoutFn = httpsCallable(functions, 'completeWalletCheckout');
+        const res = await walletCheckoutFn({
+          mode: 'bank_wallet',
+          courseId: course.id,
+          isPremium: isPremiumCheckout,
+          discountCode: appliedDiscount?.code || null,
+          proofUrl
+        });
+        const appliedNgn = Number(res?.data?.walletApplied ?? walletApplied);
+        const cashDueNgn = Number(res?.data?.remainingNgn ?? remainingNgn);
+        setSuccessData({
+          title: 'Payment received — awaiting verification',
+          isPremium: isPremiumCheckout,
+          message: isPremiumCheckout
+            ? `Your transfer proof (₦${cashDueNgn.toLocaleString('en-NG')}) + Sofe Wallet reservation (₦${appliedNgn.toLocaleString('en-NG')}) has been recorded. Your Premium Membership activates once our team verifies the transfer.`
+            : `We've received your transfer proof for the remaining ₦${cashDueNgn.toLocaleString('en-NG')} alongside ₦${appliedNgn.toLocaleString('en-NG')} from your Sofe Wallet. Your enrolment activates once verified.`
+        });
+        return;
       }
 
       const reference = `SOFE_${Date.now()}_${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
@@ -589,7 +668,7 @@ export default function PaymentFlowClient() {
             textAlign: 'center'
           }}>
             <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>{successData.isPremium ? '💎' : '✅'}</div>
-            <h2 style={{ fontSize: '1.6rem', fontWeight: 800, color: '#fff', marginBottom: '0.6rem' }}>
+            <h2 style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--white, #fff)', marginBottom: '0.6rem' }}>
               {successData.title}
             </h2>
             <p style={{ color: 'rgba(200,215,240,0.8)', fontSize: '0.9rem', maxWidth: 520, margin: '0 auto 2rem', lineHeight: 1.6 }}>
@@ -667,7 +746,7 @@ export default function PaymentFlowClient() {
               Complete your enrolment
             </h1>
             <p style={{ color: 'var(--muted, #94a3b8)', fontSize: '0.9rem', marginBottom: '2rem' }}>
-              Pay securely with Cryptocurrency (instant activation) or via Bank Transfer.
+              Pay with your Sofe Wallet Balance (full or partial), Cryptocurrency (instant activation), or Bank Transfer.
             </p>
 
             {pendingCryptoOrder && (
@@ -684,7 +763,7 @@ export default function PaymentFlowClient() {
                 flexWrap: 'wrap'
               }}>
                 <div>
-                  <div style={{ fontWeight: 700, color: '#fff', fontSize: '0.95rem', marginBottom: '0.2rem' }}>
+                  <div style={{ fontWeight: 700, color: 'var(--white, #fff)', fontSize: '0.95rem', marginBottom: '0.2rem' }}>
                     ⏳ Confirming Blockchain Settlement ({pendingCryptoOrder.reference})
                   </div>
                   <div style={{ fontSize: '0.78rem', color: 'rgba(200,215,240,0.8)' }}>
@@ -698,15 +777,18 @@ export default function PaymentFlowClient() {
             )}
 
             {cryptoNotice && (
-              <div style={{
-                background: cryptoNotice.type === 'error' ? 'rgba(239,68,68,0.12)' : 'rgba(255,138,0,0.12)',
-                border: `1px solid ${cryptoNotice.type === 'error' ? 'rgba(239,68,68,0.4)' : 'rgba(255,138,0,0.4)'}`,
-                color: cryptoNotice.type === 'error' ? '#fca5a5' : '#fdba74',
-                borderRadius: 10,
-                padding: '0.9rem 1.15rem',
-                fontSize: '0.82rem',
-                marginBottom: '1.5rem'
-              }}>
+              <div
+                className={cryptoNotice.type === 'error' ? 'payment-notice-err' : 'payment-notice-warn'}
+                style={{
+                  background: cryptoNotice.type === 'error' ? 'rgba(239,68,68,0.12)' : 'rgba(255,138,0,0.12)',
+                  border: `1px solid ${cryptoNotice.type === 'error' ? 'rgba(239,68,68,0.4)' : 'rgba(255,138,0,0.4)'}`,
+                  color: cryptoNotice.type === 'error' ? '#fca5a5' : '#fdba74',
+                  borderRadius: 10,
+                  padding: '0.9rem 1.15rem',
+                  fontSize: '0.82rem',
+                  marginBottom: '1.5rem'
+                }}
+              >
                 {cryptoNotice.text}
               </div>
             )}
@@ -715,10 +797,87 @@ export default function PaymentFlowClient() {
               {/* LEFT: PAYMENT METHOD & FORM */}
               <div>
                 <form onSubmit={handleSubmitPayment} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                  {originalPrice > 0 && (
+                  {originalPrice > 0 && netPaid > 0 && (
+                    <div
+                      className="payment-card"
+                      style={{
+                        background: useWallet && availableWallet > 0 ? 'rgba(16,185,129,0.08)' : '#080E1A',
+                        border: useWallet && availableWallet > 0 ? '1px solid rgba(16,185,129,0.45)' : '1px solid rgba(200,215,240,0.18)',
+                        borderRadius: 12,
+                        padding: '1rem 1.15rem'
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
+                        <div>
+                          <div style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--white, #fff)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                            <span>💰</span>
+                            <span>Pay with Sofe Wallet Balance</span>
+                          </div>
+                          <div style={{ fontSize: '0.76rem', color: 'var(--muted, rgba(200,215,240,0.75))', marginTop: '0.2rem' }}>
+                            Available balance: <strong style={{ color: availableWallet > 0 ? '#10b981' : 'var(--muted, rgba(200,215,240,0.6))' }}>₦{availableWallet.toLocaleString('en-NG')}</strong>
+                            {pendingWithdrawals > 0 && (
+                              <span style={{ color: '#D97706' }}> (₦{pendingWithdrawals.toLocaleString('en-NG')} locked in pending payout)</span>
+                            )}
+                          </div>
+                        </div>
+
+                        <label
+                          className={`payment-wallet-toggle ${useWallet && availableWallet > 0 ? 'applied' : ''}`}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.5rem',
+                            cursor: availableWallet > 0 ? 'pointer' : 'not-allowed',
+                            opacity: availableWallet > 0 ? 1 : 0.6,
+                            background: useWallet && availableWallet > 0 ? '#10b981' : 'var(--blue-dim, rgba(255,255,255,0.06))',
+                            border: useWallet && availableWallet > 0 ? '1px solid #10b981' : '1px solid var(--border, rgba(200,215,240,0.2))',
+                            color: useWallet && availableWallet > 0 ? '#03150d' : 'var(--white, #fff)',
+                            borderRadius: 8,
+                            padding: '0.45rem 0.85rem',
+                            fontSize: '0.78rem',
+                            fontWeight: 700
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={useWallet && availableWallet > 0}
+                            disabled={availableWallet <= 0}
+                            onChange={(e) => setUseWallet(e.target.checked)}
+                            style={{ accentColor: '#03150d', cursor: availableWallet > 0 ? 'pointer' : 'not-allowed' }}
+                          />
+                          <span>{useWallet && availableWallet > 0 ? 'Wallet Applied' : 'Apply Wallet'}</span>
+                        </label>
+                      </div>
+
+                      {walletApplied > 0 && (
+                        <div style={{
+                          marginTop: '0.75rem',
+                          paddingTop: '0.7rem',
+                          borderTop: '1px solid rgba(200,215,240,0.12)',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          flexWrap: 'wrap',
+                          gap: '0.5rem',
+                          fontSize: '0.78rem'
+                        }}>
+                          <span style={{ color: '#10b981', fontWeight: 600 }}>
+                            ✓ Using ₦{walletApplied.toLocaleString('en-NG')} from wallet
+                          </span>
+                          <span style={{ color: remainingNgn === 0 ? '#10b981' : '#FF8A00', fontWeight: 700 }}>
+                            {remainingNgn === 0
+                              ? 'Remaining to Pay: ₦0 (Covered 100%!)'
+                              : `Remaining Balance to Pay: ₦${remainingNgn.toLocaleString('en-NG')} ($${remainingUsd.toFixed(2)} USD)`}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {originalPrice > 0 && !isFullWalletCoverage && (
                     <div>
                       <label style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--white, #fff)', display: 'block', marginBottom: '0.6rem' }}>
-                        Payment method
+                        {walletApplied > 0 ? 'Pay remaining balance with' : 'Payment method'}
                       </label>
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.85rem' }}>
                         <button
@@ -782,16 +941,29 @@ export default function PaymentFlowClient() {
                     </div>
                   )}
 
+                  {/* Full Wallet Coverage Info Panel */}
+                  {isFullWalletCoverage && (
+                    <div className="payment-card" style={{ background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.35)', borderRadius: 10, padding: '1.2rem', fontSize: '0.84rem' }}>
+                      <div style={{ color: '#10b981', fontWeight: 700, marginBottom: '0.35rem', fontSize: '0.92rem' }}>💳 Paying 100% with Sofe Wallet</div>
+                      <p style={{ color: 'rgba(200,215,240,0.85)', fontSize: '0.78rem', lineHeight: 1.55, margin: '0 0 0.5rem' }}>
+                        Your Sofe Wallet balance covers the full cost (₦{walletApplied.toLocaleString('en-NG')}). Click below to deduct this amount and activate immediately.
+                      </p>
+                      <div style={{ fontSize: '0.76rem', color: 'rgba(200,215,240,0.7)' }}>
+                        Wallet balance after payment: <strong style={{ color: 'var(--white, #fff)' }}>₦{(availableWallet - walletApplied).toLocaleString('en-NG')}</strong>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Crypto Checkout Info Panel */}
-                  {selectedMethod === 'crypto' && netPaid > 0 && (
+                  {selectedMethod === 'crypto' && remainingNgn > 0 && (
                     <div className="payment-card" style={{ background: '#080E1A', border: '1px solid rgba(20,40,255,0.28)', borderRadius: 10, padding: '1.2rem', fontSize: '0.82rem' }}>
                       <div style={{ color: '#FF8A00', fontWeight: 700, marginBottom: '0.45rem', fontSize: '0.9rem' }}>Sofe Group Crypto Checkout</div>
                       <p style={{ color: 'rgba(200,215,240,0.8)', fontSize: '0.78rem', lineHeight: 1.55, margin: '0 0 0.7rem' }}>
-                        Pay with USDT, BTC, ETH, SOL, TON, or 100+ supported digital assets through Sofe Group Payment Checkout. Your enrolment activates automatically upon confirmation.
+                        Pay with USDT, BTC, ETH, SOL, TON, or 100+ supported digital assets through Sofe Group Payment Checkout. {walletApplied > 0 ? `Your ₦${walletApplied.toLocaleString('en-NG')} wallet balance will be deducted alongside settlement.` : 'Your enrolment activates automatically upon confirmation.'}
                       </p>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', paddingTop: '0.6rem', borderTop: '1px solid rgba(200,215,240,0.1)' }}>
                         <span style={{ color: '#10b981', fontWeight: 700, fontSize: '0.92rem' }}>
-                          Amount Due: ${netUsd.toFixed(2)} USD <span style={{ color: 'rgba(200,215,240,0.65)', fontWeight: 500, fontSize: '0.78rem' }}>(₦{netPaid.toLocaleString('en-NG')})</span>
+                          {walletApplied > 0 ? 'Remaining Due: ' : 'Amount Due: '}${remainingUsd.toFixed(2)} USD <span style={{ color: 'rgba(200,215,240,0.65)', fontWeight: 500, fontSize: '0.78rem' }}>(₦{remainingNgn.toLocaleString('en-NG')})</span>
                         </span>
                         <span style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.55)' }}>
                           Rate: ₦{usdRate.toLocaleString('en-NG')}/$1
@@ -801,15 +973,20 @@ export default function PaymentFlowClient() {
                   )}
 
                   {/* Bank Account Details */}
-                  {selectedMethod === 'bank' && netPaid > 0 && (
+                  {selectedMethod === 'bank' && remainingNgn > 0 && (
                     <div className="payment-card" style={{ background: '#080E1A', border: '1px solid rgba(20,40,255,0.25)', borderRadius: 10, padding: '1.2rem', fontSize: '0.82rem' }}>
                       <div style={{ color: '#FF8A00', fontWeight: 700, marginBottom: '0.5rem', fontSize: '0.9rem' }}>Transfer Settlement Details</div>
                       <div style={{ marginBottom: '0.3rem' }}>Bank: <strong>{settings.bank_name || 'Access Bank / GTBank'}</strong></div>
                       <div style={{ marginBottom: '0.3rem' }}>Account Number: <strong style={{ color: '#FF8A00', fontSize: '0.95rem' }}>{settings.bank_account_number || '0123456789'}</strong></div>
                       <div style={{ marginBottom: '0.5rem' }}>Account Name: <strong>{settings.bank_account_name || 'Sofe Group Limited'}</strong></div>
                       <div style={{ color: '#10b981', fontWeight: 700, fontSize: '0.9rem' }}>
-                        Pay Exactly: ₦{netPaid.toLocaleString('en-NG')} <span style={{ color: 'rgba(200,215,240,0.65)', fontWeight: 500, fontSize: '0.78rem' }}>(~${netUsd.toFixed(2)} USD)</span>
+                        Pay Exactly: ₦{remainingNgn.toLocaleString('en-NG')} <span style={{ color: 'rgba(200,215,240,0.65)', fontWeight: 500, fontSize: '0.78rem' }}>(~${remainingUsd.toFixed(2)} USD)</span>
                       </div>
+                      {walletApplied > 0 && (
+                        <div style={{ marginTop: '0.4rem', fontSize: '0.74rem', color: '#8DA6FF' }}>
+                          + ₦{walletApplied.toLocaleString('en-NG')} will be deducted from your Sofe Wallet once our team confirms your transfer.
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -836,11 +1013,11 @@ export default function PaymentFlowClient() {
                           onChange={(e) => setDiscountCode(e.target.value)}
                           style={{
                             flex: 1,
-                            background: '#080E1A',
-                            border: '1px solid rgba(200,215,240,0.2)',
+                            background: 'var(--deep, #080E1A)',
+                            border: '1px solid var(--border, rgba(200,215,240,0.2))',
                             borderRadius: 8,
                             padding: '0.75rem 1rem',
-                            color: '#fff',
+                            color: 'var(--white, #fff)',
                             fontSize: '0.82rem'
                           }}
                         />
@@ -869,8 +1046,8 @@ export default function PaymentFlowClient() {
                     </div>
                   )}
 
-                  {/* Proof Upload (Only required if netPaid > 0) */}
-                  {selectedMethod === 'bank' && netPaid > 0 && (
+                  {/* Proof Upload (Only required if remainingNgn > 0 for Bank Transfer) */}
+                  {selectedMethod === 'bank' && remainingNgn > 0 && (
                     <div>
                       <label style={{ fontSize: '0.78rem', color: 'rgba(200,215,240,0.8)', display: 'block', marginBottom: '0.4rem' }}>
                         Upload Payment Proof (Receipt Screenshot / PDF)
@@ -903,22 +1080,28 @@ export default function PaymentFlowClient() {
                     }}
                   >
                     {submitting
-                      ? selectedMethod === 'crypto'
-                        ? 'Redirecting to Sofe Group Checkout...'
-                        : 'Processing Payment...'
+                      ? isFullWalletCoverage
+                        ? 'Activating via Wallet...'
+                        : selectedMethod === 'crypto'
+                          ? 'Redirecting to Sofe Group Checkout...'
+                          : 'Processing Payment...'
                       : netPaid === 0
                         ? 'Activate Free Enrolment →'
-                        : selectedMethod === 'crypto'
-                          ? `Pay $${netUsd.toFixed(2)} Securely with Crypto →`
-                          : 'Complete Bank Transfer →'}
+                        : isFullWalletCoverage
+                          ? `Pay ₦${walletApplied.toLocaleString('en-NG')} with Wallet & Activate →`
+                          : selectedMethod === 'crypto'
+                            ? `Pay $${remainingUsd.toFixed(2)} Securely with Crypto →`
+                            : `Complete Bank Transfer (₦${remainingNgn.toLocaleString('en-NG')}) →`}
                   </button>
 
                   <div style={{ textAlign: 'center', fontSize: '0.72rem', color: 'rgba(200,215,240,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}>
                     <span>🔒</span>
                     <span>
-                      {selectedMethod === 'crypto'
-                        ? 'Secured by Sofe Group Payment Checkout'
-                        : 'Secure payment verification by Sofe Node'}
+                      {isFullWalletCoverage
+                        ? 'Instant verification via Sofe Wallet'
+                        : selectedMethod === 'crypto'
+                          ? 'Secured by Sofe Group Payment Checkout'
+                          : 'Secure payment verification by Sofe Node'}
                     </span>
                   </div>
                 </form>
@@ -963,6 +1146,16 @@ export default function PaymentFlowClient() {
                   </div>
                 )}
 
+                {walletApplied > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', color: '#8DA6FF', marginBottom: '0.8rem', gap: '1rem' }}>
+                    <span>Sofe Wallet Applied:</span>
+                    <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <strong>-₦{walletApplied.toLocaleString('en-NG')}</strong>
+                      <div style={{ fontSize: '0.72rem' }}>-${walletUsd.toFixed(2)} USD</div>
+                    </div>
+                  </div>
+                )}
+
                 <div style={{
                   display: 'flex',
                   justifyContent: 'space-between',
@@ -974,11 +1167,11 @@ export default function PaymentFlowClient() {
                   fontWeight: 800,
                   color: '#FF8A00'
                 }}>
-                  <span>Total</span>
+                  <span>{walletApplied > 0 ? 'Remaining Due' : 'Total'}</span>
                   <div style={{ textAlign: 'right' }}>
-                    <div>₦{netPaid.toLocaleString('en-NG')}</div>
+                    <div>₦{remainingNgn.toLocaleString('en-NG')}</div>
                     <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#10b981' }}>
-                      ${netUsd.toFixed(2)} USD
+                      ${remainingUsd.toFixed(2)} USD
                     </div>
                   </div>
                 </div>
