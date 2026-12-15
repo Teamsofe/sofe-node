@@ -1173,7 +1173,7 @@ export default function CourseViewClient() {
         if (firstS.type !== 'quiz') {
           setLastVideoSession({ sess: firstS, modId: firstM.id });
         }
-        await checkExistingSubmission(user.uid, firstS.id);
+        await checkExistingSubmission(user.uid, firstS.id, firstS, firstM.id, mods);
       }
     } catch (err) {
       console.error('Course view init error:', err);
@@ -1209,30 +1209,36 @@ export default function CourseViewClient() {
     if (quizTimer) clearInterval(quizTimer);
 
     if (currentUser) {
-      await checkExistingSubmission(currentUser.uid, sess.id);
+      await checkExistingSubmission(currentUser.uid, sess.id, sess, modId);
     }
   };
 
-  const checkExistingSubmission = async (uid, sessionId) => {
+  const checkExistingSubmission = async (uid, sessionId, sessObj = null, modId = null, modsList = null) => {
     try {
       const snap = await getDoc(doc(db, 'session_submissions', `${uid}_${sessionId}`));
       if (snap.exists()) {
         const subData = snap.data();
-        setExistingSubmission(subData);
-        if (subData.type === 'quiz') {
-          const activeMod = modules.find((m) => m.id === activeModuleId);
+        const targetSess = sessObj || activeSession;
+        const targetModId = modId || subData.module_id || activeModuleId;
+        const sourceMods = modsList || modules;
+        const isQuiz = subData.type === 'quiz' || targetSess?.type === 'quiz';
+        const normalizedSub = isQuiz && !subData.type ? { ...subData, type: 'quiz' } : subData;
+        setExistingSubmission(normalizedSub);
+
+        if (isQuiz) {
+          const activeMod = sourceMods.find((m) => m.id === targetModId);
+          const scorePct = Number(subData.score ?? subData.quiz_score ?? 0);
+          const passed = Boolean(subData.passed);
           const refCode = getReferralCode();
-          const inviteUrl = getInviteLink(scorePct, activeMod?.id);
-          const scorePct = subData.score ?? subData.quiz_score ?? 0;
-          const passed = !!subData.passed;
+          const inviteUrl = getInviteLink(scorePct, activeMod?.id || targetModId);
           setQuizShareData({
             studentName: getStudentName(),
             courseTitle: courseData?.title || 'Blockchain & Cryptocurrency Foundation',
-            moduleTitle: activeMod?.title || activeSession?.title || 'Introduction to Blockchain',
+            moduleTitle: activeMod?.title || targetSess?.title || 'Introduction to Blockchain',
             scorePct,
             passed,
-            passMark: activeSession?.passing_score || 70,
-            xpEarned: activeSession?.xp_reward || 5,
+            passMark: targetSess?.passing_score || 70,
+            xpEarned: targetSess?.xp_reward || 5,
             relativeStatus: getRelativeStatus(scorePct, passed),
             inviteUrl,
             refCode
@@ -1244,6 +1250,25 @@ export default function CourseViewClient() {
     } catch (e) {
       setExistingSubmission(null);
     }
+  };
+
+  // Find the next session in the current module, or the first session of the next module
+  const getNextSessionTarget = () => {
+    const modIdx = modules.findIndex((m) => m.id === activeModuleId);
+    if (modIdx === -1) return null;
+    const curSessList = sessionsByModule[activeModuleId] || [];
+    const sessIdx = curSessList.findIndex((s) => s.id === activeSessionId);
+    if (sessIdx !== -1 && sessIdx + 1 < curSessList.length) {
+      return { sess: curSessList[sessIdx + 1], mod: modules[modIdx] };
+    }
+    for (let i = modIdx + 1; i < modules.length; i++) {
+      const nextMod = modules[i];
+      const nextList = sessionsByModule[nextMod.id] || [];
+      if (nextList.length > 0) {
+        return { sess: nextList[0], mod: nextMod };
+      }
+    }
+    return null;
   };
 
   // Mark text/video session complete
@@ -1264,9 +1289,10 @@ export default function CourseViewClient() {
           ...prev,
           [moduleId]: { ...(prev[moduleId] || {}), completed_at: new Date() }
         }));
+        showToast('Module completed! Next module unlocked.', 'success');
+      } else {
+        showToast('Lesson completed! Next session is now unlocked.', 'success');
       }
-
-      showToast('Session completed! Progress saved.', 'success');
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -1621,54 +1647,60 @@ export default function CourseViewClient() {
     <div>
       {quizLobbyOpen ? (
         <div className="cv-quiz-lobby" style={{ borderRadius: 10, padding: '1.75rem' }}>
-          {existingSubmission && existingSubmission.type === 'quiz' && (
-            <div className="cv-quiz-prev-attempt" style={{
-              background: existingSubmission.passed ? 'rgba(0,200,100,0.1)' : 'rgba(255,138,0,0.1)',
-              border: `1px solid ${existingSubmission.passed ? 'rgba(0,200,100,0.3)' : 'rgba(255,138,0,0.3)'}`,
-              borderRadius: 8,
-              padding: '0.9rem 1.1rem',
-              marginBottom: '1.25rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '0.75rem'
-            }}>
-              <div>
-                <span style={{
-                  fontSize: '0.74rem',
-                  fontWeight: 700,
-                  color: existingSubmission.passed ? '#00c864' : '#FF8A00',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em'
-                }}>
-                  {existingSubmission.passed ? '✓ Completed & Recorded' : 'Previous Attempt'}
-                </span>
-                <div style={{ fontSize: '0.92rem', fontWeight: 800, marginTop: '0.15rem' }}>
-                  Score: {existingSubmission.score}% {existingSubmission.passed ? '(Passed)' : '(Retake to pass)'}
+          {existingSubmission && existingSubmission.type === 'quiz' && (() => {
+            const prevScore = Number(existingSubmission.score ?? existingSubmission.quiz_score ?? 0);
+            const prevPassed = Boolean(existingSubmission.passed);
+            const prevAttempts = Number(existingSubmission.attempts || 1);
+            const maxAtt = Number(activeSession?.max_attempts || 3);
+            return (
+              <div className="cv-quiz-prev-attempt" style={{
+                background: prevPassed ? 'rgba(0,200,100,0.1)' : 'rgba(255,138,0,0.1)',
+                border: `1px solid ${prevPassed ? 'rgba(0,200,100,0.3)' : 'rgba(255,138,0,0.3)'}`,
+                borderRadius: 8,
+                padding: '0.9rem 1.1rem',
+                marginBottom: '1.25rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '0.75rem'
+              }}>
+                <div>
+                  <span style={{
+                    fontSize: '0.74rem',
+                    fontWeight: 700,
+                    color: prevPassed ? '#00c864' : '#FF8A00',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.04em'
+                  }}>
+                    {prevPassed ? '✓ Completed & Recorded' : `Previous Attempt (${prevAttempts} of ${maxAtt} used)`}
+                  </span>
+                  <div style={{ fontSize: '0.92rem', fontWeight: 800, marginTop: '0.15rem' }}>
+                    Score: {prevScore}% {prevPassed ? '(Passed)' : '(Retake to pass)'}
+                  </div>
                 </div>
+                <button
+                  onClick={() => handleOpenQuizShare(prevScore, prevPassed)}
+                  style={{
+                    background: 'linear-gradient(135deg, #1428FF, #6A5BFF)',
+                    color: '#fff',
+                    border: 'none',
+                    borderRadius: 6,
+                    padding: '0.55rem 1.1rem',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                    boxShadow: '0 4px 12px rgba(20,40,255,0.25)'
+                  }}
+                >
+                  <span>🎨</span> Share Score Flyer
+                </button>
               </div>
-              <button
-                onClick={() => handleOpenQuizShare(existingSubmission.score, existingSubmission.passed)}
-                style={{
-                  background: 'linear-gradient(135deg, #1428FF, #6A5BFF)',
-                  color: '#fff',
-                  border: 'none',
-                  borderRadius: 6,
-                  padding: '0.55rem 1.1rem',
-                  fontSize: '0.78rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  boxShadow: '0 4px 12px rgba(20,40,255,0.25)'
-                }}
-              >
-                <span>🎨</span> Share Score Flyer
-              </button>
-            </div>
-          )}
+            );
+          })()}
           <h3 className="cv-quiz-instructions-title" style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '0.5rem' }}>Exam Instructions</h3>
           <p className="cv-quiz-instructions-text" style={{ fontSize: '0.82rem', lineHeight: 1.7, marginBottom: '1.25rem' }}>
             {activeSession.instructions ||
@@ -1725,21 +1757,75 @@ export default function CourseViewClient() {
             </button>
           </div>
 
-          <button
-            onClick={startQuiz}
-            style={{
-              background: '#1428FF',
-              color: '#fff',
-              border: 'none',
-              borderRadius: 8,
-              padding: '0.7rem 1.6rem',
-              fontWeight: 700,
-              fontSize: '0.82rem',
-              cursor: 'pointer'
-            }}
-          >
-            Start Exam Now →
-          </button>
+          {existingSubmission && existingSubmission.type === 'quiz' && existingSubmission.passed ? (() => {
+            const nextTarget = getNextSessionTarget();
+            return (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <span style={{
+                  background: 'rgba(16,185,129,0.14)',
+                  border: '1px solid rgba(16,185,129,0.35)',
+                  color: '#10b981',
+                  borderRadius: 8,
+                  padding: '0.68rem 1.1rem',
+                  fontWeight: 700,
+                  fontSize: '0.82rem'
+                }}>
+                  ✓ You have already passed this exam
+                </span>
+                {nextTarget ? (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectSession(nextTarget.sess, nextTarget.mod.id)}
+                    style={{
+                      background: '#1428FF',
+                      color: '#fff',
+                      border: 'none',
+                      borderRadius: 8,
+                      padding: '0.7rem 1.5rem',
+                      fontWeight: 700,
+                      fontSize: '0.82rem',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Continue to Next: {nextTarget.mod.id !== activeModuleId ? nextTarget.mod.title : nextTarget.sess.title} →
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenCertificate()}
+                    style={{
+                      background: '#FF8A00',
+                      color: '#000',
+                      border: 'none',
+                      borderRadius: 8,
+                      padding: '0.7rem 1.5rem',
+                      fontWeight: 800,
+                      fontSize: '0.82rem',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    🎓 View Certificate →
+                  </button>
+                )}
+              </div>
+            );
+          })() : (
+            <button
+              onClick={startQuiz}
+              style={{
+                background: '#1428FF',
+                color: '#fff',
+                border: 'none',
+                borderRadius: 8,
+                padding: '0.7rem 1.6rem',
+                fontWeight: 700,
+                fontSize: '0.82rem',
+                cursor: 'pointer'
+              }}
+            >
+              {existingSubmission && !existingSubmission.passed ? 'Retake Exam Now →' : 'Start Exam Now →'}
+            </button>
+          )}
         </div>
       ) : (
         <div>
@@ -1854,6 +1940,30 @@ export default function CourseViewClient() {
             >
               <span>🎨</span> Share Score Flyer & Invite Link
             </button>
+            {quizResult.passed && (() => {
+              const nextTarget = getNextSessionTarget();
+              return nextTarget ? (
+                <button
+                  type="button"
+                  onClick={() => handleSelectSession(nextTarget.sess, nextTarget.mod.id)}
+                  style={{
+                    background: '#10b981',
+                    color: '#fff',
+                    border: 'none',
+                    borderRadius: 8,
+                    padding: '0.65rem 1.4rem',
+                    fontWeight: 700,
+                    fontSize: '0.82rem',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.45rem',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Continue to Next: {nextTarget.mod.id !== activeModuleId ? nextTarget.mod.title : nextTarget.sess.title} →
+                </button>
+              ) : null;
+            })()}
             <button
               onClick={() => {
                 const firstM = modules[0];
@@ -1970,7 +2080,16 @@ export default function CourseViewClient() {
                       <div
                         key={s.id}
                         className={`cv-session-row ${isActive ? 'active' : ''} ${sUnlocked ? '' : 'locked'}`}
-                        onClick={() => sUnlocked && handleSelectSession(s, m.id)}
+                        onClick={() => {
+                          if (sUnlocked) {
+                            handleSelectSession(s, m.id);
+                          } else if (!unlocked) {
+                            showToast(`Complete Module ${mIdx} first to unlock "${s.title}".`, 'error');
+                          } else {
+                            const prevS = sList[sIdx - 1];
+                            showToast(`Tap "Mark as Complete" on "${prevS?.title || 'the previous lesson'}" first to unlock "${s.title}".`, 'error');
+                          }
+                        }}
                         style={{
                           display: 'flex',
                           alignItems: 'center',
@@ -1979,8 +2098,8 @@ export default function CourseViewClient() {
                           cursor: sUnlocked ? 'pointer' : 'not-allowed'
                         }}
                       >
-                        <span className="cv-session-icon" style={{ fontSize: '0.78rem', color: isDone ? '#00c864' : '#FF8A00' }}>
-                          {isDone ? '✓' : icon}
+                        <span className="cv-session-icon" style={{ fontSize: '0.78rem', color: isDone ? '#00c864' : !sUnlocked ? '#94a3b8' : '#FF8A00' }}>
+                          {isDone ? '✓' : !sUnlocked ? '🔒' : icon}
                         </span>
                         <span className="cv-session-text" style={{ fontSize: '0.78rem', flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {s.title}
@@ -2361,23 +2480,56 @@ export default function CourseViewClient() {
 
                     <div style={{ marginTop: '2rem' }}>
                       {progress[activeSession.id]?.completed ? (
-                        <span style={{ color: '#00c864', fontWeight: 700, fontSize: '0.85rem' }}>✓ Session Completed</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
+                          <span style={{ color: '#00c864', fontWeight: 700, fontSize: '0.85rem' }}>✓ Session Completed</span>
+                          {(() => {
+                            const nextTarget = getNextSessionTarget();
+                            return nextTarget ? (
+                              <button
+                                type="button"
+                                onClick={() => handleSelectSession(nextTarget.sess, nextTarget.mod.id)}
+                                style={{
+                                  background: '#1428FF',
+                                  color: '#fff',
+                                  border: 'none',
+                                  borderRadius: 8,
+                                  padding: '0.55rem 1.15rem',
+                                  fontSize: '0.78rem',
+                                  fontWeight: 700,
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                Next: {nextTarget.sess.title} →
+                              </button>
+                            ) : null;
+                          })()}
+                        </div>
                       ) : (
-                        <button
-                          onClick={() => handleMarkDone(activeSession.id, activeModuleId)}
-                          style={{
-                            background: '#1428FF',
-                            color: '#fff',
-                            border: 'none',
-                            borderRadius: 8,
-                            padding: '0.7rem 1.6rem',
-                            fontSize: '0.82rem',
-                            fontWeight: 700,
-                            cursor: 'pointer'
-                          }}
-                        >
-                          Mark as Complete →
-                        </button>
+                        <div>
+                          <button
+                            onClick={() => handleMarkDone(activeSession.id, activeModuleId)}
+                            style={{
+                              background: '#1428FF',
+                              color: '#fff',
+                              border: 'none',
+                              borderRadius: 8,
+                              padding: '0.7rem 1.6rem',
+                              fontSize: '0.82rem',
+                              fontWeight: 700,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            Mark as Complete →
+                          </button>
+                          {(() => {
+                            const nextTarget = getNextSessionTarget();
+                            return nextTarget ? (
+                              <div style={{ fontSize: '0.72rem', color: isLight ? '#64748B' : 'rgba(200,215,240,0.65)', marginTop: '0.45rem' }}>
+                                Mark this lesson complete to unlock <strong>{nextTarget.sess.title}</strong>.
+                              </div>
+                            ) : null;
+                          })()}
+                        </div>
                       )}
                     </div>
                   </div>
