@@ -1207,6 +1207,9 @@ export default function CourseViewClient() {
     setQuizResult(null);
     setQuizAnswers({});
     if (quizTimer) clearInterval(quizTimer);
+    if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
 
     if (currentUser) {
       await checkExistingSubmission(currentUser.uid, sess.id, sess, modId);
@@ -2555,6 +2558,80 @@ export default function CourseViewClient() {
           }}>
             {renderPlaylist()}
           </aside>
+
+          {/* PORTRAIT / MOBILE FIXED ACTION BAR — keeps Mark as Complete always visible */}
+          {activeSession && activeSession.type !== 'quiz' && activeSession.type !== 'assignment' && (
+            <div className="cv-mobile-complete-bar">
+              {progress[activeSession.id]?.completed ? (
+                <>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ color: '#00c864', fontWeight: 700, fontSize: '0.78rem' }}>✓ Lesson Completed</div>
+                    <div style={{ fontSize: '0.68rem', color: isLight ? '#475569' : 'rgba(200,215,240,0.7)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {activeSession.title}
+                    </div>
+                  </div>
+                  {(() => {
+                    const nextTarget = getNextSessionTarget();
+                    return nextTarget ? (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectSession(nextTarget.sess, nextTarget.mod.id)}
+                        style={{
+                          background: '#10b981',
+                          color: '#fff',
+                          border: 'none',
+                          borderRadius: 8,
+                          padding: '0.6rem 1rem',
+                          fontSize: '0.76rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap',
+                          flexShrink: 0
+                        }}
+                      >
+                        Next: {nextTarget.sess.title.length > 18 ? `${nextTarget.sess.title.slice(0, 18)}…` : nextTarget.sess.title} →
+                      </button>
+                    ) : null;
+                  })()}
+                </>
+              ) : (
+                <>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontWeight: 700, fontSize: '0.76rem', color: isLight ? '#0A0F24' : '#EEF4FF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {activeSession.title}
+                    </div>
+                    {(() => {
+                      const nextTarget = getNextSessionTarget();
+                      return (
+                        <div style={{ fontSize: '0.66rem', color: isLight ? '#64748B' : 'rgba(200,215,240,0.68)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {nextTarget ? `Unlocks: ${nextTarget.sess.title}` : 'Save progress & earn +5 XP'}
+                        </div>
+                      );
+                    })()}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleMarkDone(activeSession.id, activeModuleId)}
+                    style={{
+                      background: '#1428FF',
+                      color: '#fff',
+                      border: 'none',
+                      borderRadius: 8,
+                      padding: '0.65rem 1.05rem',
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                      boxShadow: '0 4px 14px rgba(20, 40, 255, 0.35)'
+                    }}
+                  >
+                    Mark as Complete →
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </div>
       )}
 
