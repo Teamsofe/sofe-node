@@ -65,21 +65,42 @@ jobs:
             printf '%s\n' "$FUNCTIONS_ENV_CONTENT" > functions/.env
           fi
 
-      - name: Build Next.js application
+      - name: Verify Next.js build (Pull Requests)
+        if: ${{ github.event_name == 'pull_request' }}
         run: npm run build
 
-      - name: Deploy to Firebase
+      - name: Validate Firebase Service Account Secret
         if: ${{ github.event_name != 'pull_request' }}
         env:
           FIREBASE_SA_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SOFE_NODE }}
         run: |
-          if [ -z "$FIREBASE_SA_KEY" ]; then
-            echo "::error::Missing FIREBASE_SERVICE_ACCOUNT_SOFE_NODE secret in GitHub repository settings."
-            exit 1
-          fi
-          SA_FILE="${{ runner.temp }}/firebase-sa.json"
-          printf '%s' "$FIREBASE_SA_KEY" > "$SA_FILE"
-          export GOOGLE_APPLICATION_CREDENTIALS="$SA_FILE"
+          node -e '
+            const raw = (process.env.FIREBASE_SA_KEY || "").trim();
+            if (!raw) { console.error("ERROR: FIREBASE_SERVICE_ACCOUNT_SOFE_NODE secret is empty."); process.exit(1); }
+            let parsed;
+            try { parsed = JSON.parse(raw); } catch (e) {
+              console.error("ERROR: FIREBASE_SERVICE_ACCOUNT_SOFE_NODE is NOT valid JSON:", e.message);
+              console.error("Make sure you pasted the full downloaded service-account .json file (starting with { and ending with }).");
+              process.exit(1);
+            }
+            if (parsed.type !== "service_account" || !parsed.client_email || !parsed.private_key) {
+              console.error("ERROR: JSON is missing required service_account fields (type, client_email, private_key). Keys present:", Object.keys(parsed));
+              process.exit(1);
+            }
+            console.log("Service account JSON format OK (type:", parsed.type + ").");
+          '
+
+      - name: Authenticate to Google Cloud
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SOFE_NODE }}
+          create_credentials_file: true
+          export_environment_variables: true
+
+      - name: Deploy to Firebase
+        if: ${{ github.event_name != 'pull_request' }}
+        run: |
           TARGETS="${{ github.event.inputs.deploy_targets || 'hosting' }}"
+          npx --yes firebase-tools@latest experiments:enable webframeworks
           npx --yes firebase-tools@latest deploy --only "$TARGETS" --project sofe-node --non-interactive --force
-          rm -f "$SA_FILE"
