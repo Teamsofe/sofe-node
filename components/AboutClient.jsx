@@ -14,12 +14,12 @@ export default function AboutClient() {
   ];
 
   const principles = [
-    { icon: '⬡', title: 'Validation First', desc: 'Every decision — from talent assessment to market entry strategy — is data-validated before execution.' },
-    { icon: '🔗', title: 'Network Over Silos', desc: 'We build interconnected nodes, not isolated programs. Our strength is the connections we forge.' },
-    { icon: '🌍', title: 'Africa-Native', desc: 'Built for African infrastructure, bandwidth, and culture — not adapted from Western templates.' },
-    { icon: '🚀', title: 'Impact at Scale', desc: 'We measure success in on-chain volume generated, careers launched, and communities sustained.' },
-    { icon: '🔓', title: 'Radical Access', desc: 'Up to 80% of course fees covered by global ecosystem partners. Web3 opportunity should not be gatekept by cost.' },
-    { icon: '🤝', title: 'Mutual Growth', desc: 'Ecosystems grow through our users. Users grow through our Ecosystem Partners. The node validates both.' },
+    { icon: <i className="fa-solid fa-shield-halved" aria-hidden="true" />, title: 'Validation First', desc: 'Every decision — from talent assessment to market entry strategy — is data-validated before execution.' },
+    { icon: <i className="fa-solid fa-link" aria-hidden="true" />, title: 'Network Over Silos', desc: 'We build interconnected nodes, not isolated programs. Our strength is the connections we forge.' },
+    { icon: <i className="fa-solid fa-globe" aria-hidden="true" />, title: 'Africa-Native', desc: 'Built for African infrastructure, bandwidth, and culture — not adapted from Western templates.' },
+    { icon: <i className="fa-solid fa-rocket" aria-hidden="true" />, title: 'Impact at Scale', desc: 'We measure success in on-chain volume generated, careers launched, and communities sustained.' },
+    { icon: <i className="fa-solid fa-unlock" aria-hidden="true" />, title: 'Radical Access', desc: 'Up to 80% of course fees covered by global ecosystem partners. Web3 opportunity should not be gatekept by cost.' },
+    { icon: <i className="fa-solid fa-handshake" aria-hidden="true" />, title: 'Mutual Growth', desc: 'Ecosystems grow through our users. Users grow through our Ecosystem Partners. The node validates both.' },
   ];
 
   const sdgs = [
@@ -280,7 +280,7 @@ export default function AboutClient() {
                   {nodes[nodeSlide].institution}
                 </div>
                 <div style={{ fontSize: '0.78rem', color: 'var(--muted)', marginBottom: '1.5rem' }}>
-                  📍 {nodes[nodeSlide].loc}
+                  <i className="fa-solid fa-location-dot" style={{ color: 'var(--orange)' }} aria-hidden="true" /> {nodes[nodeSlide].loc}
                 </div>
 
                 <div style={{

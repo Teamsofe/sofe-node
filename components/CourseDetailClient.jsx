@@ -132,7 +132,7 @@ export default function CourseDetailClient({ courseIdProp }) {
     return (
       <div style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--white, #fff)' }}>
         <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: '2.5rem', marginBottom: '1rem' }}>📚</div>
+          <div style={{ fontSize: '2.5rem', marginBottom: '1rem', color: '#FF8A00' }}><i className="fa-solid fa-book-open fa-pulse" aria-hidden="true" /></div>
           <p style={{ color: 'var(--muted, rgba(238,244,255,0.6))' }}>Loading course syllabus...</p>
         </div>
       </div>
@@ -142,7 +142,7 @@ export default function CourseDetailClient({ courseIdProp }) {
   if (error || !course) {
     return (
       <div style={{ minHeight: '70vh', padding: '5rem 2rem', textAlign: 'center', color: 'var(--white, #fff)' }}>
-        <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>⚠️</div>
+        <div style={{ fontSize: '3rem', marginBottom: '1rem', color: '#f59e0b' }}><i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /></div>
         <h2 style={{ fontSize: '1.5rem', fontWeight: 700 }}>Course Not Found</h2>
         <p style={{ color: 'var(--muted, rgba(238,244,255,0.6))', margin: '1rem 0 2rem' }}>
           This course doesn&apos;t exist or is undergoing syllabus updates.
@@ -190,14 +190,14 @@ export default function CourseDetailClient({ courseIdProp }) {
 
             <div className="course-meta">
               <div className="meta-item">
-                <div className="meta-icon">📅</div>
+                <div className="meta-icon"><i className="fa-solid fa-calendar-days" aria-hidden="true" /></div>
                 <div className="meta-text">
                   <span className="meta-label">Duration</span>
                   <span className="meta-value">{course.duration_weeks || 12} weeks</span>
                 </div>
               </div>
               <div className="meta-item">
-                <div className="meta-icon">👥</div>
+                <div className="meta-icon"><i className="fa-solid fa-users" aria-hidden="true" /></div>
                 <div className="meta-text">
                   <span className="meta-label">Learning Mode</span>
                   <span className="meta-value">{course.cohort_based ? 'Cohort-based' : 'Self-paced'}</span>

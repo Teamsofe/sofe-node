@@ -170,7 +170,7 @@ export default function BieClient() {
         <p>Seats in each cohort are limited. Join professionals globally building the future in their industry.</p>
         <div className="cta-btns">
           <Link href="/cbie-application?course=cbie" className="btn-primary orange">
-            🎓 Apply Now
+            <i className="fa-solid fa-graduation-cap" aria-hidden="true" /> Apply Now
           </Link>
           <Link href="/academy" className="btn-primary">
             Explore Other Courses &rarr;

@@ -92,7 +92,7 @@ export default function AcademyClient() {
         background: 'radial-gradient(circle at 20% 20%, rgba(20,40,255,.12), transparent 50%), radial-gradient(circle at 80% 30%, rgba(255,138,0,.08), transparent 50%)'
       }}>
         <div style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--orange)', marginBottom: '0.8rem' }}>
-          📚 Sofe Academy
+          <i className="fa-solid fa-book-open" aria-hidden="true" /> Sofe Academy
         </div>
         <h1 style={{ fontSize: 'clamp(2rem, 5vw, 3.2rem)', fontWeight: 800, lineHeight: 1.15, marginBottom: '1rem', color: 'var(--white)' }}>
           Master Web3. Build Your <span style={{ color: 'var(--orange)' }}>Career.</span>
@@ -134,12 +134,12 @@ export default function AcademyClient() {
       <section style={{ maxWidth: 1240, margin: '0 auto', padding: '2rem 1.5rem 5rem' }}>
         {loading ? (
           <div style={{ textAlign: 'center', padding: '4rem', color: 'var(--muted)' }}>
-            <div style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>⏳</div>
+            <div style={{ fontSize: '2rem', marginBottom: '0.5rem', color: '#FF8A00' }}><i className="fa-solid fa-spinner fa-spin" aria-hidden="true" /></div>
             Loading courses catalogue...
           </div>
         ) : filteredCourses.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '4rem', color: 'var(--muted)', background: 'var(--panel)', borderRadius: 12, border: '1px solid var(--border)' }}>
-            <div style={{ fontSize: '2.5rem', marginBottom: '0.75rem' }}>📭</div>
+            <div style={{ fontSize: '2.5rem', marginBottom: '0.75rem', color: '#6b8cff' }}><i className="fa-solid fa-inbox" aria-hidden="true" /></div>
             <h3 style={{ color: 'var(--white)', fontSize: '1.1rem', marginBottom: '0.4rem' }}>No courses in this category yet</h3>
             <p style={{ fontSize: '0.82rem' }}>We&apos;re preparing the curriculum for this track. Please check back soon or join our community.</p>
           </div>
@@ -151,7 +151,7 @@ export default function AcademyClient() {
               const priceMain = `₦${Number(price).toLocaleString('en-NG')}`;
               const isEnrolled = userEnrolments.includes(c.id);
               const includesFoundation = tier !== 'foundation' && (c.includes_foundation !== false);
-              const tierLabel = tier === 'foundation' ? '★ Foundation (Subsidized)' : tier === 'executive' ? '👑 Executive Program' : '◆ Career Track';
+              const tierLabel = tier === 'foundation' ? '★ Foundation (Subsidized)' : tier === 'executive' ? <><i className="fa-solid fa-crown" aria-hidden="true" /> Executive Program</> : '◆ Career Track';
               const href = isEnrolled ? '/dashboard' : tier === 'executive' ? `/cbie-application?course=${c.id}` : `/course-detail?id=${c.id}`;
 
               return (
@@ -210,9 +210,9 @@ export default function AcademyClient() {
                     </p>
 
                     <div style={{ display: 'flex', gap: '0.8rem', fontSize: '0.72rem', color: 'var(--muted)', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
-                      {c.duration_weeks && <span>📅 {c.duration_weeks} weeks</span>}
-                      {c.module_count && <span>📚 {c.module_count} modules</span>}
-                      <span>{c.cohort_based ? '👥 Cohort-based' : '⏱ Self-paced'}</span>
+                      {c.duration_weeks && <span><i className="fa-solid fa-calendar-days" aria-hidden="true" /> {c.duration_weeks} weeks</span>}
+                      {c.module_count && <span><i className="fa-solid fa-book-open" aria-hidden="true" /> {c.module_count} modules</span>}
+                      <span>{c.cohort_based ? <><i className="fa-solid fa-users" aria-hidden="true" /> Cohort-based</> : <><i className="fa-regular fa-clock" aria-hidden="true" /> Self-paced</>}</span>
                     </div>
 
                     {includesFoundation && (

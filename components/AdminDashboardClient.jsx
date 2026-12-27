@@ -53,6 +53,8 @@ export default function AdminDashboardClient() {
   const [adminProfile, setAdminProfile] = useState(null);
   const [activePanel, setActivePanel] = useState('overview');
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
+  const [mobileHubOpen, setMobileHubOpen] = useState(true);
+  const [mobileSearch, setMobileSearch] = useState('');
 
   // Overview Metrics
   const [metrics, setMetrics] = useState({
@@ -953,7 +955,7 @@ export default function AdminDashboardClient() {
     return (
       <div style={{ minHeight: '100vh', background: '#04080F', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
         <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: '2.5rem', marginBottom: '1rem', animation: 'spin 1.5s infinite linear' }}>⚙️</div>
+          <div style={{ fontSize: '2.5rem', marginBottom: '1rem', color: '#6b8cff' }}><i className="fa-solid fa-gear fa-spin" aria-hidden="true" /></div>
           <p style={{ color: 'rgba(200,215,240,0.6)' }}>Authenticating Admin Session...</p>
         </div>
       </div>
@@ -969,9 +971,126 @@ export default function AdminDashboardClient() {
     return (role || 'STUDENT').replace(/_/g, ' ').toUpperCase();
   };
 
+  const adminNavItems = [
+    { id: 'overview', fa: 'fa-solid fa-chart-line', desc: 'Metrics, signups & node health', bg: 'rgba(20,40,255,0.16)', color: '#6b8cff', section: 'CORE & FINANCE', label: 'Overview' },
+    { id: 'payments', fa: 'fa-solid fa-credit-card', desc: 'Transfers, crypto & fee approvals', bg: 'rgba(255,138,0,0.16)', color: '#FF8A00', section: 'CORE & FINANCE', label: `Payments (${metrics.pendingPayments || 0})` },
+    { id: 'disbursements', fa: 'fa-solid fa-wallet', desc: 'Payout claims & reward settlement', bg: 'rgba(0,200,100,0.16)', color: '#00c864', section: 'CORE & FINANCE', label: `Disbursements (${metrics.pendingDisbursements})` },
+    { id: 'courses', fa: 'fa-solid fa-book-open', desc: 'Tracks, modules & exams', bg: 'rgba(56,189,248,0.16)', color: '#38bdf8', section: 'ACADEMICS & ACCESS', label: 'Courses & Modules' },
+    { id: 'grading', fa: 'fa-solid fa-pen-to-square', desc: 'Assignment review & scoring', bg: 'rgba(155,95,228,0.18)', color: '#c084fc', section: 'ACADEMICS & ACCESS', label: `Grading (${metrics.pendingSubmissions})` },
+    { id: 'cbie', fa: 'fa-solid fa-graduation-cap', desc: 'Cohort scholarship applications', bg: 'rgba(255,184,0,0.16)', color: '#FFB800', section: 'ACADEMICS & ACCESS', label: `CBIE Apps (${metrics.cbieApps})` },
+    { id: 'users', fa: 'fa-solid fa-users', desc: 'Accounts, verification & roles', bg: 'rgba(99,102,241,0.18)', color: '#818cf8', section: 'COMMUNITY & GOVERNANCE', label: 'Sofians & Roles' },
+    { id: 'nodes', fa: 'fa-solid fa-landmark', desc: 'Campus chapters & node leads', bg: 'rgba(249,115,22,0.16)', color: '#fb923c', section: 'COMMUNITY & GOVERNANCE', label: 'Campus Nodes' },
+    { id: 'bounties', fa: 'fa-solid fa-bullseye', desc: 'Challenges & prize payouts', bg: 'rgba(236,72,153,0.16)', color: '#f472b6', section: 'COMMUNITY & GOVERNANCE', label: 'Bounties' },
+    { id: 'settings', fa: 'fa-solid fa-gear', desc: 'Platform rates, banking & RBAC', bg: 'rgba(148,163,184,0.16)', color: '#94a3b8', section: 'SYSTEM', label: 'Settings & Roles' }
+  ];
+  const filteredMobileNav = adminNavItems.filter(it =>
+    `${it.label} ${it.desc} ${it.section}`.toLowerCase().includes(mobileSearch.trim().toLowerCase())
+  );
+
   return (
-    <div className="admin-root-wrapper" style={{ minHeight: '100vh', fontFamily: 'Poppins, sans-serif' }}>
+    <div className={`admin-root-wrapper ${mobileHubOpen ? 'mob-hub-active' : 'mob-panel-active'}`} style={{ minHeight: '100vh', fontFamily: 'Poppins, sans-serif' }}>
       <link rel="stylesheet" href="/css/admin-dashboard-v2.css" />
+      <style>{`
+        .mob-client-topbar, .mob-client-hub { display: none; }
+        @media (max-width: 768px) {
+          .admin-sidebar { display: none !important; }
+          .admin-client-desktop-hdr { display: none !important; }
+          .mob-client-topbar {
+            display: flex; align-items: center; justify-content: space-between;
+            background: linear-gradient(135deg, #FF6A00, #E05800);
+            color: #fff; padding: 0.85rem 1rem; position: sticky; top: 0; z-index: 50;
+          }
+          .admin-root-wrapper.mob-hub-active .mob-client-hub { display: block; padding: 1rem; }
+          .admin-root-wrapper.mob-hub-active .admin-client-panels { display: none; }
+          .mob-client-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; margin-bottom: 1rem; }
+          .mob-client-card {
+            background: var(--panel, #0B1424); border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 14px; padding: 0.85rem; text-align: left; cursor: pointer;
+            display: flex; flex-direction: column; gap: 0.55rem; color: var(--white, #fff);
+          }
+        }
+      `}</style>
+
+      {/* MOBILE GRADIENT TOP BAR */}
+      <div className="mob-client-topbar">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+          {!mobileHubOpen && (
+            <button onClick={() => setMobileHubOpen(true)} style={{ background: 'rgba(255,255,255,0.2)', border: 'none', color: '#fff', width: 32, height: 32, borderRadius: 8, cursor: 'pointer' }} aria-label="Back to Admin Grid">
+              <i className="fa-solid fa-arrow-left" />
+            </button>
+          )}
+          <span style={{ fontWeight: 700, fontSize: '0.98rem' }}>
+            {mobileHubOpen ? 'Admin Dashboard' : (adminNavItems.find(i => i.id === activePanel)?.label || 'Admin Panel')}
+          </span>
+        </div>
+        <button onClick={loadAllAdminData} style={{ background: 'rgba(255,255,255,0.2)', border: 'none', color: '#fff', width: 32, height: 32, borderRadius: 8, cursor: 'pointer' }} aria-label="Refresh">
+          <i className="fa-solid fa-rotate" />
+        </button>
+      </div>
+
+      {/* MOBILE 2-COLUMN LAUNCHER HUB */}
+      <div className="mob-client-hub">
+        <div style={{ background: 'var(--panel, #0B1424)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 16, padding: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <div style={{ width: 42, height: 42, borderRadius: 12, background: 'rgba(255,138,0,0.16)', color: '#FF8A00', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem' }}>
+              <i className="fa-solid fa-shield-halved" />
+            </div>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>Admin Dashboard</div>
+              <div style={{ fontSize: '0.72rem', color: 'var(--muted, #94a3b8)' }}>Sofe Node</div>
+            </div>
+          </div>
+          <span style={{ background: 'rgba(255,138,0,0.14)', color: '#FF8A00', padding: '0.28rem 0.65rem', borderRadius: 999, fontSize: '0.68rem', fontWeight: 700 }}>
+            <i className="fa-solid fa-crown" /> {roleTitle || 'Admin'}
+          </span>
+        </div>
+
+        <div style={{ position: 'relative', marginBottom: '1rem' }}>
+          <i className="fa-solid fa-magnifying-glass" style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8', fontSize: '0.8rem' }} />
+          <input
+            value={mobileSearch}
+            onChange={(e) => setMobileSearch(e.target.value)}
+            placeholder="Search actions..."
+            style={{ width: '100%', padding: '0.7rem 0.9rem 0.7rem 2.3rem', borderRadius: 12, border: '1px solid rgba(255,255,255,0.1)', background: 'var(--panel, #0B1424)', color: 'inherit', fontSize: '0.82rem' }}
+          />
+        </div>
+
+        {['CORE & FINANCE', 'ACADEMICS & ACCESS', 'COMMUNITY & GOVERNANCE', 'SYSTEM'].map(sec => {
+          const secItems = filteredMobileNav.filter(i => i.section === sec);
+          if (!secItems.length) return null;
+          return (
+            <div key={sec} style={{ marginBottom: '1rem' }}>
+              <div style={{ fontSize: '0.66rem', fontWeight: 700, letterSpacing: '0.06em', color: '#94a3b8', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <i className="fa-solid fa-layer-group" /> {sec}
+              </div>
+              <div className="mob-client-grid">
+                {secItems.map(it => (
+                  <button
+                    key={it.id}
+                    className="mob-client-card"
+                    onClick={() => { setActivePanel(it.id); setMobileHubOpen(false); }}
+                  >
+                    <div style={{ width: 34, height: 34, borderRadius: 10, background: it.bg, color: it.color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.95rem' }}>
+                      <i className={it.fa} />
+                    </div>
+                    <div style={{ fontWeight: 700, fontSize: '0.82rem', lineHeight: 1.25 }}>{it.label}</div>
+                    <div style={{ fontSize: '0.68rem', color: '#94a3b8', lineHeight: 1.3 }}>{it.desc}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem', marginTop: '0.5rem' }}>
+          <a href="/dashboard" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem', padding: '0.7rem', borderRadius: 12, background: 'rgba(255,138,0,0.16)', color: '#FFB800', fontWeight: 700, fontSize: '0.78rem', textDecoration: 'none' }}>
+            <i className="fa-solid fa-graduation-cap" /> User Dashboard
+          </a>
+          <button onClick={handleLogout} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem', padding: '0.7rem', borderRadius: 12, background: 'rgba(239,68,68,0.14)', border: 'none', color: '#f87171', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}>
+            <i className="fa-solid fa-right-from-bracket" /> Logout
+          </button>
+        </div>
+      </div>
 
       {/* TOAST MESSAGE */}
       {toast && (
@@ -1007,7 +1126,7 @@ export default function AdminDashboardClient() {
         }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', padding: '0.5rem 0.6rem', marginBottom: '1.25rem' }}>
-              <span style={{ fontSize: '1.3rem', color: '#1428FF' }}>⬡</span>
+              <span style={{ fontSize: '1.3rem', color: '#1428FF' }}><i className="fa-solid fa-shield-halved" /></span>
               {sidebarExpanded && (
                 <div>
                   <div style={{ fontWeight: 800, fontSize: '0.95rem' }}>SOFE ADMIN</div>
@@ -1017,23 +1136,12 @@ export default function AdminDashboardClient() {
             </div>
 
             <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-              {[
-                { id: 'overview', icon: '📊', label: 'Overview' },
-                { id: 'payments', icon: '💳', label: `Payments (${metrics.pendingPayments || 0})` },
-                { id: 'grading', icon: '📝', label: `Grading (${metrics.pendingSubmissions})` },
-                { id: 'users', icon: '👥', label: 'Sofians & Roles' },
-                { id: 'courses', icon: '📚', label: 'Courses & Modules' },
-                { id: 'nodes', icon: '🏛', label: 'Campus Nodes' },
-                { id: 'disbursements', icon: '💰', label: `Disbursements (${metrics.pendingDisbursements})` },
-                { id: 'cbie', icon: '🎓', label: `CBIE Apps (${metrics.cbieApps})` },
-                { id: 'bounties', icon: '🎯', label: 'Bounties' },
-                { id: 'settings', icon: '⚙️', label: 'Settings & Roles' }
-              ].map((item) => {
+              {adminNavItems.map((item) => {
                 const isActive = activePanel === item.id;
                 return (
                   <button
                     key={item.id}
-                    onClick={() => setActivePanel(item.id)}
+                    onClick={() => { setActivePanel(item.id); setMobileHubOpen(false); }}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -1051,7 +1159,7 @@ export default function AdminDashboardClient() {
                       whiteSpace: 'nowrap'
                     }}
                   >
-                    <span>{item.icon}</span>
+                    <span><i className={item.fa} aria-hidden="true" /></span>
                     {sidebarExpanded && <span>{item.label}</span>}
                   </button>
                 );
@@ -1082,7 +1190,7 @@ export default function AdminDashboardClient() {
               }}
               title="Return to User Dashboard"
             >
-              <span style={{ fontSize: '1rem' }}>🎓</span>
+              <span style={{ fontSize: '1rem' }}><i className="fa-solid fa-graduation-cap" /></span>
               {sidebarExpanded && <span>User Dashboard</span>}
             </a>
 
@@ -1103,16 +1211,16 @@ export default function AdminDashboardClient() {
                 textAlign: 'left'
               }}
             >
-              <span>↩</span>
+              <span><i className="fa-solid fa-right-from-bracket" /></span>
               {sidebarExpanded && <span>Logout</span>}
             </button>
           </div>
         </aside>
 
         {/* MAIN WORKSPACE */}
-        <main style={{ flex: 1, padding: '2rem', overflowX: 'hidden' }}>
+        <main className="admin-client-panels" style={{ flex: 1, padding: '2rem', overflowX: 'hidden' }}>
           {/* HEADER STRIP */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
+          <div className="admin-client-desktop-hdr" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
             <div>
               <h1 style={{ fontSize: '1.4rem', fontWeight: 800 }}>
                 {activePanel.toUpperCase()} CONTROL PANEL
@@ -1141,7 +1249,7 @@ export default function AdminDashboardClient() {
                   cursor: 'pointer'
                 }}
               >
-                <span>🎓</span> Return to User Dashboard →
+                <i className="fa-solid fa-graduation-cap" /> Return to User Dashboard <i className="fa-solid fa-arrow-right" />
               </a>
 
               <button
@@ -1157,7 +1265,7 @@ export default function AdminDashboardClient() {
                   cursor: 'pointer'
                 }}
               >
-                ↻ Refresh Data
+                <i className="fa-solid fa-rotate" /> Refresh Data
               </button>
             </div>
           </div>
@@ -1228,7 +1336,7 @@ export default function AdminDashboardClient() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.8rem', marginBottom: '1rem' }}>
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <span style={{ fontSize: '1.2rem' }}>🏆</span>
+                      <span style={{ fontSize: '1.2rem', color: '#FFB800' }}><i className="fa-solid fa-trophy" aria-hidden="true" /></span>
                       <h3 style={{ fontSize: '1rem', fontWeight: 800, color: '#FFB800', margin: 0 }}>
                         Monthly Season Leaderboard Settlement & Rewards
                       </h3>
@@ -1241,7 +1349,7 @@ export default function AdminDashboardClient() {
                   <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
                     {/* Month / Season Selector */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', background: '#080E1A', border: '1px solid rgba(255,184,0,0.4)', borderRadius: 6, padding: '0.35rem 0.75rem' }}>
-                      <span style={{ fontSize: '0.74rem', color: '#FFB800', fontWeight: 800 }}>📅 Month:</span>
+                      <span style={{ fontSize: '0.74rem', color: '#FFB800', fontWeight: 800 }}><i className="fa-solid fa-calendar-days" aria-hidden="true" /> Month:</span>
                       <select
                         value={selectedSettlementMonth}
                         onChange={(e) => handleSelectSettlementMonth(e.target.value)}
@@ -1257,7 +1365,7 @@ export default function AdminDashboardClient() {
                       >
                         {availableSettlementMonths.map((m) => (
                           <option key={m.id} value={m.id} style={{ background: '#0D1526', color: '#fff' }}>
-                            {m.label} {m.isCurrent ? '🟢' : '📦'}
+                            {m.label} ({m.isCurrent ? 'Current' : 'Archived'})
                           </option>
                         ))}
                       </select>
@@ -1279,7 +1387,7 @@ export default function AdminDashboardClient() {
                         cursor: 'pointer'
                       }}
                     >
-                      ⚙️ Modify Prize Rates
+                      <i className="fa-solid fa-gear" aria-hidden="true" /> Modify Prize Rates
                     </button>
                     <button
                       onClick={handleSettleLeaderboard}
@@ -1304,10 +1412,10 @@ export default function AdminDashboardClient() {
                       }}
                     >
                       {settlingLeaderboard
-                        ? '⏳ Settling Podium...'
+                        ? <><i className="fa-solid fa-spinner fa-spin" aria-hidden="true" /> Settling Podium...</>
                         : monthSettlementInfo?.settled
-                        ? '✓ Re-settle Selected Month'
-                        : '🏆 Settle Top 3 Podium & Credit Rewards'}
+                        ? <><i className="fa-solid fa-check" aria-hidden="true" /> Re-settle Selected Month</>
+                        : <><i className="fa-solid fa-trophy" aria-hidden="true" /> Settle Top 3 Podium & Credit Rewards</>}
                     </button>
                   </div>
                 </div>
@@ -1371,14 +1479,14 @@ export default function AdminDashboardClient() {
                 {/* Top 3 Standings Preview */}
                 {loadingMonthPodium ? (
                   <div style={{ padding: '2rem', textAlign: 'center', color: 'rgba(200,215,240,0.6)', fontSize: '0.8rem' }}>
-                    ⏳ Loading Top 3 leaders for {formatPeriodLabel(selectedSettlementMonth)}…
+                    <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" /> Loading Top 3 leaders for {formatPeriodLabel(selectedSettlementMonth)}…
                   </div>
                 ) : (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem', marginTop: '0.5rem' }}>
                     {[
-                      { rank: 1, label: '1st Place Winner', prizeUsd: platformSettings.leaderboard_prize_1st ?? 5, badgeColor: '#fbbf24', icon: '🥇' },
-                      { rank: 2, label: '2nd Place Winner', prizeUsd: platformSettings.leaderboard_prize_2nd ?? 3, badgeColor: '#38bdf8', icon: '🥈' },
-                      { rank: 3, label: '3rd Place Winner', prizeUsd: platformSettings.leaderboard_prize_3rd ?? 2, badgeColor: '#34d399', icon: '🥉' }
+                      { rank: 1, label: '1st Place Winner', prizeUsd: platformSettings.leaderboard_prize_1st ?? 5, badgeColor: '#fbbf24', fa: 'fa-solid fa-medal' },
+                      { rank: 2, label: '2nd Place Winner', prizeUsd: platformSettings.leaderboard_prize_2nd ?? 3, badgeColor: '#38bdf8', fa: 'fa-solid fa-medal' },
+                      { rank: 3, label: '3rd Place Winner', prizeUsd: platformSettings.leaderboard_prize_3rd ?? 2, badgeColor: '#34d399', fa: 'fa-solid fa-medal' }
                     ].map((podium, pIdx) => {
                       const entry = monthPodiumEntries[pIdx];
                       const prizeNgn = podium.prizeUsd * (platformSettings.usd_to_ngn_rate || 1500);
@@ -1395,7 +1503,7 @@ export default function AdminDashboardClient() {
                         >
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
                             <span style={{ fontSize: '0.72rem', fontWeight: 800, color: podium.badgeColor }}>
-                              {podium.icon} {podium.label}
+                              <i className={podium.fa} aria-hidden="true" /> {podium.label}
                             </span>
                             <span style={{ fontSize: '0.7rem', color: '#10b981', fontWeight: 700 }}>
                               ${podium.prizeUsd} (₦{prizeNgn.toLocaleString('en-NG')})
@@ -1488,7 +1596,7 @@ export default function AdminDashboardClient() {
                                 color: sub.passed ? '#00c864' : isPending ? '#FF8A00' : '#ff5555',
                                 fontWeight: 700
                               }}>
-                                {sub.passed ? `✓ Passed (${sub.score}%)` : isPending ? '⏳ Pending' : '✕ Failed'}
+                                {sub.passed ? <><i className="fa-solid fa-check" aria-hidden="true" /> Passed ({sub.score}%)</> : isPending ? <><i className="fa-solid fa-hourglass-half" aria-hidden="true" /> Pending</> : <><i className="fa-solid fa-xmark" aria-hidden="true" /> Failed</>}
                               </span>
                             </td>
                             <td style={{ padding: '0.6rem', textAlign: 'right' }}>
@@ -1565,7 +1673,7 @@ export default function AdminDashboardClient() {
                           </td>
                           <td style={{ padding: '0.6rem' }}>
                             {u.is_premium ? (
-                              <span style={{ color: '#FFB800', fontWeight: 700 }}>💎 $100 VIP</span>
+                              <span style={{ color: '#FFB800', fontWeight: 700 }}><i className="fa-solid fa-gem" aria-hidden="true" /> $100 VIP</span>
                             ) : (
                               <span style={{ color: 'rgba(200,215,240,0.4)' }}>Standard</span>
                             )}
@@ -1587,7 +1695,7 @@ export default function AdminDashboardClient() {
                                           cursor: 'pointer'
                                         }}
                                       >
-                                        🔥 Boost
+                                        <i className="fa-solid fa-fire" aria-hidden="true" /> Boost
                                       </button>
                                       <button
                                         onClick={() => handleOpenUserModal(u)}
@@ -1847,7 +1955,7 @@ export default function AdminDashboardClient() {
           {/* PANEL: PAYMENTS (BANK TRANSFERS & ENROLMENTS) */}
           {activePanel === 'payments' && adminProfile?.admin_role === 'chief_operations' && (
             <div style={{ background: '#0D1526', border: '1px solid rgba(255,80,80,0.3)', borderRadius: 10, padding: '2.5rem', textAlign: 'center' }}>
-              <div style={{ fontSize: '2rem', marginBottom: '0.75rem' }}>🔒</div>
+              <div style={{ fontSize: '2rem', marginBottom: '0.75rem', color: '#ff6b6b' }}><i className="fa-solid fa-lock" aria-hidden="true" /></div>
               <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#ff6b6b', marginBottom: '0.5rem' }}>Access Restricted</h3>
               <p style={{ fontSize: '0.8rem', color: 'rgba(200,215,240,0.7)', maxWidth: 480, margin: '0 auto' }}>
                 Chief Operations does not have permission to view or authorize payments, commissions, or payouts.
@@ -1878,7 +1986,7 @@ export default function AdminDashboardClient() {
                       cursor: syncingFoundation ? 'wait' : 'pointer'
                     }}
                   >
-                    {syncingFoundation ? 'Auditing & Restricting...' : '⚡ Audit & Restrict Foundation Enrolments'}
+                    {syncingFoundation ? 'Auditing & Restricting...' : <><i className="fa-solid fa-bolt" aria-hidden="true" /> Audit & Restrict Foundation Enrolments</>}
                   </button>
                   <span style={{ fontSize: '0.72rem', color: '#10b981', fontWeight: 600 }}>Permissions: Super Admin, Finance Admin</span>
                 </div>
@@ -1919,14 +2027,14 @@ export default function AdminDashboardClient() {
                                 fontWeight: 700,
                                 fontSize: '0.7rem'
                               }}>
-                                {p.is_premium || p.payment_type === 'premium' ? '💎 VIP Premium' : (p.course_title || p.course_id || 'Course')}
+                                {p.is_premium || p.payment_type === 'premium' ? <><i className="fa-solid fa-gem" aria-hidden="true" /> VIP Premium</> : (p.course_title || p.course_id || 'Course')}
                               </span>
                             </td>
                             <td style={{ padding: '0.6rem', fontWeight: 700, color: '#10b981' }}>
                               ₦{Number(p.amount || 0).toLocaleString('en-NG')}
                             </td>
                             <td style={{ padding: '0.6rem' }}>
-                              <div style={{ fontWeight: 600 }}>{p.method === 'bank' ? '🏦 Bank Transfer' : (p.method || 'Online')}</div>
+                              <div style={{ fontWeight: 600 }}>{p.method === 'bank' ? <><i className="fa-solid fa-building-columns" aria-hidden="true" /> Bank Transfer</> : (p.method || 'Online')}</div>
                               <div style={{ fontSize: '0.65rem', color: 'rgba(200,215,240,0.5)' }}>{p.reference || p.id}</div>
                             </td>
                             <td style={{ padding: '0.6rem' }}>
@@ -2025,7 +2133,7 @@ export default function AdminDashboardClient() {
           {/* PANEL 4: DISBURSEMENTS */}
           {activePanel === 'disbursements' && adminProfile?.admin_role === 'chief_operations' && (
             <div style={{ background: '#0D1526', border: '1px solid rgba(255,80,80,0.3)', borderRadius: 10, padding: '2.5rem', textAlign: 'center' }}>
-              <div style={{ fontSize: '2rem', marginBottom: '0.75rem' }}>🔒</div>
+              <div style={{ fontSize: '2rem', marginBottom: '0.75rem', color: '#ff6b6b' }}><i className="fa-solid fa-lock" aria-hidden="true" /></div>
               <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#ff6b6b', marginBottom: '0.5rem' }}>Access Restricted</h3>
               <p style={{ fontSize: '0.8rem', color: 'rgba(200,215,240,0.7)', maxWidth: 480, margin: '0 auto' }}>
                 Chief Operations does not have permission to view or authorize payments, commissions, or payouts.
@@ -2134,7 +2242,7 @@ export default function AdminDashboardClient() {
                     </div>
                     {ch.whatsapp_link && (
                       <a href={ch.whatsapp_link} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.72rem', color: '#25D366', textDecoration: 'none' }}>
-                        💬 WhatsApp Group Link ↗
+                        <i className="fa-brands fa-whatsapp" aria-hidden="true" /> WhatsApp Group Link <i className="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" />
                       </a>
                     )}
                   </div>
@@ -2228,7 +2336,7 @@ export default function AdminDashboardClient() {
                       color: '#fff'
                     }}
                   >
-                    👥 Admin Roles & Team
+                    <i className="fa-solid fa-users" aria-hidden="true" /> Admin Roles & Team
                   </button>
                   <button
                     onClick={() => setSettingsSubTab('platform')}
@@ -2243,7 +2351,7 @@ export default function AdminDashboardClient() {
                       color: '#fff'
                     }}
                   >
-                    ⚙️ Platform & Banking
+                    <i className="fa-solid fa-gear" aria-hidden="true" /> Platform & Banking
                   </button>
                   <button
                     onClick={() => setSettingsSubTab('payment')}
@@ -2258,7 +2366,7 @@ export default function AdminDashboardClient() {
                       color: '#fff'
                     }}
                   >
-                    💳 Paystack & Gateways
+                    <i className="fa-solid fa-credit-card" aria-hidden="true" /> Paystack & Gateways
                   </button>
                 </div>
               </div>
@@ -2269,16 +2377,16 @@ export default function AdminDashboardClient() {
                   {/* Role Definitions Reference Cards */}
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.75rem' }}>
                     {[
-                      { icon: '👑', name: 'Super Admin', desc: 'Full access to all panels and platform settings' },
-                      { icon: '📚', name: 'Course Manager', desc: 'Courses · Modules · Sessions · Enrolments' },
-                      { icon: '👨‍🏫', name: 'Tutor / Instructor', desc: 'Grading · Submissions · Review & Feedback' },
-                      { icon: '🏛', name: 'Campus Node Lead', desc: 'Campus Chapters · Activations · Community Nodes' },
-                      { icon: '💰', name: 'Finance Admin', desc: 'Payments · Commissions · Payouts & Proofs' },
-                      { icon: '⚡', name: 'Community Manager', desc: 'Students · XP & Badges · Notifications' },
-                      { icon: '✍', name: 'Social Media Manager', desc: 'Articles · Blog publications' }
+                      { fa: 'fa-solid fa-crown', color: '#ef4444', name: 'Super Admin', desc: 'Full access to all panels and platform settings' },
+                      { fa: 'fa-solid fa-book-open', color: '#3b82f6', name: 'Course Manager', desc: 'Courses · Modules · Sessions · Enrolments' },
+                      { fa: 'fa-solid fa-chalkboard-user', color: '#6366f1', name: 'Tutor / Instructor', desc: 'Grading · Submissions · Review & Feedback' },
+                      { fa: 'fa-solid fa-landmark', color: '#f59e0b', name: 'Campus Node Lead', desc: 'Campus Chapters · Activations · Community Nodes' },
+                      { fa: 'fa-solid fa-wallet', color: '#10b981', name: 'Finance Admin', desc: 'Payments · Commissions · Payouts & Proofs' },
+                      { fa: 'fa-solid fa-bolt', color: '#8b5cf6', name: 'Community Manager', desc: 'Students · XP & Badges · Notifications' },
+                      { fa: 'fa-solid fa-pen-nib', color: '#ec4899', name: 'Social Media Manager', desc: 'Articles · Blog publications' }
                     ].map((r) => (
                       <div key={r.name} style={{ background: '#0D1526', border: '1px solid rgba(20,40,255,0.2)', borderRadius: 8, padding: '0.9rem', display: 'flex', gap: '0.75rem', alignItems: 'flex-start' }}>
-                        <span style={{ fontSize: '1.2rem' }}>{r.icon}</span>
+                        <span style={{ fontSize: '1.1rem', color: r.color }}><i className={r.fa} aria-hidden="true" /></span>
                         <div>
                           <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#fff' }}>{r.name}</div>
                           <div style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.6)', marginTop: 2 }}>{r.desc}</div>
@@ -2501,7 +2609,7 @@ export default function AdminDashboardClient() {
                       {/* Super Admin Configurable Leaderboard Season Rewards */}
                       <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid rgba(200,215,240,0.1)' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.3rem' }}>
-                          <span style={{ fontSize: '1rem' }}>🏆</span>
+                          <span style={{ fontSize: '1rem', color: '#FFB800' }}><i className="fa-solid fa-trophy" aria-hidden="true" /></span>
                           <strong style={{ fontSize: '0.82rem', color: '#FFB800' }}>Monthly Season Leaderboard Rewards (Top 3)</strong>
                         </div>
                         <p style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.6)', marginBottom: '0.8rem' }}>
@@ -2510,7 +2618,7 @@ export default function AdminDashboardClient() {
 
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.6rem', marginBottom: '0.8rem' }}>
                           <div>
-                            <label style={{ fontSize: '0.68rem', color: '#fbbf24', fontWeight: 700 }}>🥇 1st Place ($)</label>
+                            <label style={{ fontSize: '0.68rem', color: '#fbbf24', fontWeight: 700 }}><i className="fa-solid fa-medal" aria-hidden="true" /> 1st Place ($)</label>
                             <input
                               type="number"
                               min={0}
@@ -2520,7 +2628,7 @@ export default function AdminDashboardClient() {
                             />
                           </div>
                           <div>
-                            <label style={{ fontSize: '0.68rem', color: '#38bdf8', fontWeight: 700 }}>🥈 2nd Place ($)</label>
+                            <label style={{ fontSize: '0.68rem', color: '#38bdf8', fontWeight: 700 }}><i className="fa-solid fa-medal" aria-hidden="true" /> 2nd Place ($)</label>
                             <input
                               type="number"
                               min={0}
@@ -2530,7 +2638,7 @@ export default function AdminDashboardClient() {
                             />
                           </div>
                           <div>
-                            <label style={{ fontSize: '0.68rem', color: '#34d399', fontWeight: 700 }}>🥉 3rd Place ($)</label>
+                            <label style={{ fontSize: '0.68rem', color: '#34d399', fontWeight: 700 }}><i className="fa-solid fa-medal" aria-hidden="true" /> 3rd Place ($)</label>
                             <input
                               type="number"
                               min={0}
@@ -2680,7 +2788,7 @@ export default function AdminDashboardClient() {
               {/* Honors & Multipliers Status */}
               <div style={{ background: '#080E1A', border: '1px solid rgba(200,215,240,0.15)', borderRadius: 8, padding: '0.8rem' }}>
                 <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'rgba(200,215,240,0.7)', marginBottom: '0.4rem' }}>
-                  🏆 Honors &amp; Multipliers
+                  <i className="fa-solid fa-trophy" style={{ color: '#FFB800' }} aria-hidden="true" /> Honors &amp; Multipliers
                 </div>
                 <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '0.6rem' }}>
                   <WinnerMultiplierBadge type="leaderboard" count={selectedUser.leaderboardWinsCount || selectedUser.leaderboard_wins_count || 0} size="sm" />
@@ -2695,8 +2803,8 @@ export default function AdminDashboardClient() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '0.5rem', borderTop: '1px solid rgba(200,215,240,0.08)' }}>
                   <div style={{ fontSize: '0.68rem', color: selectedUser.affiliateBoostExpiresAt && new Date(selectedUser.affiliateBoostExpiresAt.toDate ? selectedUser.affiliateBoostExpiresAt.toDate() : selectedUser.affiliateBoostExpiresAt) > new Date() ? '#FF8A00' : 'rgba(200,215,240,0.6)', fontWeight: 700 }}>
                     {selectedUser.affiliateBoostExpiresAt && new Date(selectedUser.affiliateBoostExpiresAt.toDate ? selectedUser.affiliateBoostExpiresAt.toDate() : selectedUser.affiliateBoostExpiresAt) > new Date()
-                      ? '🔥 30-Day 15% Boost Active'
-                      : '⚡ Standard Affiliate Commission'}
+                      ? <><i className="fa-solid fa-fire" aria-hidden="true" /> 30-Day 15% Boost Active</>
+                      : <><i className="fa-solid fa-bolt" aria-hidden="true" /> Standard Affiliate Commission</>}
                   </div>
                   <button
                     type="button"
@@ -2724,7 +2832,7 @@ export default function AdminDashboardClient() {
                     checked={userRoleForm.is_premium}
                     onChange={(e) => setUserRoleForm({ ...userRoleForm, is_premium: e.target.checked })}
                   />
-                  <span>💎 Premium Member ($100 VIP Badge)</span>
+                  <span><i className="fa-solid fa-gem" style={{ color: '#FFB800' }} aria-hidden="true" /> Premium Member ($100 VIP Badge)</span>
                 </label>
 
                 <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.76rem', cursor: 'pointer' }}>
@@ -2733,7 +2841,7 @@ export default function AdminDashboardClient() {
                     checked={userRoleForm.bypass_foundation}
                     onChange={(e) => setUserRoleForm({ ...userRoleForm, bypass_foundation: e.target.checked })}
                   />
-                  <span>★ Bypass Foundation Prerequisite (Direct Access)</span>
+                  <span><i className="fa-solid fa-star" style={{ color: '#38bdf8' }} aria-hidden="true" /> Bypass Foundation Prerequisite (Direct Access)</span>
                 </label>
 
                 <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.76rem', cursor: 'pointer' }}>
@@ -2742,7 +2850,7 @@ export default function AdminDashboardClient() {
                     checked={userRoleForm.foundation_complete}
                     onChange={(e) => setUserRoleForm({ ...userRoleForm, foundation_complete: e.target.checked })}
                   />
-                  <span>🎓 Foundation Completed (Commission Payouts Activated)</span>
+                  <span><i className="fa-solid fa-graduation-cap" style={{ color: '#10b981' }} aria-hidden="true" /> Foundation Completed (Commission Payouts Activated)</span>
                 </label>
               </div>
 

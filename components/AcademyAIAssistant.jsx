@@ -262,7 +262,7 @@ export default function AcademyAIAssistant() {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <span style={{ fontSize: '1.6rem' }}>🤖</span>
+            <span style={{ fontSize: '1.6rem', color: '#6b8cff' }}><i className="fa-solid fa-robot" aria-hidden="true" /></span>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
                 <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#fff', margin: 0 }}>
@@ -353,7 +353,7 @@ export default function AcademyAIAssistant() {
           }}
         >
           <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#FF8A00', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-            🎯 Identified Focus Areas:
+            <i className="fa-solid fa-bullseye" aria-hidden="true" /> Identified Focus Areas:
           </span>
           {weakestTopics.length > 0 ? (
             weakestTopics.map((top, idx) => (
@@ -369,7 +369,7 @@ export default function AcademyAIAssistant() {
                   fontWeight: 600,
                 }}
               >
-                ⚠️ {top}
+                <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {top}
               </span>
             ))
           ) : (
@@ -405,7 +405,7 @@ export default function AcademyAIAssistant() {
               gap: '0.5rem',
             }}
           >
-            <span>💬</span> AI Study Chat (Streaming)
+            <i className="fa-solid fa-comments" aria-hidden="true" /> AI Study Chat (Streaming)
           </button>
           <button
             onClick={() => setActiveTab('quiz')}
@@ -425,7 +425,7 @@ export default function AcademyAIAssistant() {
               gap: '0.5rem',
             }}
           >
-            <span>📝</span> Dynamic AI Quiz
+            <i className="fa-solid fa-pen-to-square" aria-hidden="true" /> Dynamic AI Quiz
           </button>
           <button
             onClick={() => setActiveTab('summary')}
@@ -445,7 +445,7 @@ export default function AcademyAIAssistant() {
               gap: '0.5rem',
             }}
           >
-            <span>📖</span> 150-Word Lesson Summary
+            <i className="fa-solid fa-book-open" aria-hidden="true" /> 150-Word Lesson Summary
           </button>
         </div>
 
@@ -499,7 +499,7 @@ export default function AcademyAIAssistant() {
                   cursor: 'pointer',
                 }}
               >
-                🛡️ Test Safety Guardrail
+                <i className="fa-solid fa-shield-halved" aria-hidden="true" /> Test Safety Guardrail
               </button>
             </div>
 
@@ -519,7 +519,7 @@ export default function AcademyAIAssistant() {
             >
               {messages.length === 0 ? (
                 <div style={{ textAlign: 'center', margin: 'auto', color: 'rgba(200,215,240,0.5)', fontSize: '0.8rem' }}>
-                  <div style={{ fontSize: '2rem', marginBottom: '0.4rem' }}>💡</div>
+                  <div style={{ fontSize: '2rem', marginBottom: '0.4rem', color: '#FFB800' }}><i className="fa-solid fa-lightbulb" aria-hidden="true" /></div>
                   Ask any question from the Sofe Node curriculum. Explanations are automatically tailored to your focus areas.
                 </div>
               ) : (
@@ -553,7 +553,7 @@ export default function AcademyAIAssistant() {
               )}
               {error && (
                 <div style={{ color: '#ff6666', fontSize: '0.75rem', padding: '0.5rem', background: 'rgba(255,0,0,0.1)', borderRadius: 4 }}>
-                  ⚠️ Chat error: {error.message || 'Could not connect to model.'}
+                  <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> Chat error: {error.message || 'Could not connect to model.'}
                 </div>
               )}
             </div>
@@ -638,13 +638,13 @@ export default function AcademyAIAssistant() {
                   cursor: quizLoading ? 'not-allowed' : 'pointer',
                 }}
               >
-                {quizLoading ? 'Generating Quiz...' : '✨ Generate AI Quiz'}
+                {quizLoading ? 'Generating Quiz...' : <><i className="fa-solid fa-wand-magic-sparkles" aria-hidden="true" /> Generate AI Quiz</>}
               </button>
             </div>
 
             {quizError && (
               <div style={{ color: '#ff6666', fontSize: '0.78rem', padding: '0.75rem', background: 'rgba(255,0,0,0.1)', borderRadius: 6, marginBottom: '1rem' }}>
-                ⚠️ {quizError}
+                <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {quizError}
               </div>
             )}
 
@@ -836,13 +836,13 @@ export default function AcademyAIAssistant() {
                   cursor: summaryLoading ? 'not-allowed' : 'pointer',
                 }}
               >
-                {summaryLoading ? 'Generating Summary...' : '📖 Generate 150-Word Summary'}
+                {summaryLoading ? 'Generating Summary...' : <><i className="fa-solid fa-book-open" aria-hidden="true" /> Generate 150-Word Summary</>}
               </button>
             </div>
 
             {summaryError && (
               <div style={{ color: '#ff6666', fontSize: '0.78rem', padding: '0.75rem', background: 'rgba(255,0,0,0.1)', borderRadius: 6, marginBottom: '1rem' }}>
-                ⚠️ {summaryError}
+                <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {summaryError}
               </div>
             )}
 

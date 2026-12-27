@@ -272,7 +272,7 @@ export default function VerifyCertificateClient({ certIdParam }) {
               whiteSpace: 'nowrap'
             }}
           >
-            Take 60s Challenge ⚡
+            Take 60s Challenge <i className="fa-solid fa-bolt" aria-hidden="true" />
           </Link>
         </div>
       </div>

@@ -296,12 +296,12 @@ export default function Nav() {
             <div className="nav-dropdown-menu">
               <div className="nav-dropdown-panel">
                 <Link href="/services/talent" onClick={() => setDesktopServOpen(false)}>
-                  <span className="dd-icon">🎓</span>
+                  <span className="dd-icon"><i className="fa-solid fa-graduation-cap" /></span>
                   <span>For Talent</span>
                 </Link>
                 <div className="dd-sep" />
                 <Link href="/ecosystem" onClick={() => setDesktopServOpen(false)}>
-                  <span className="dd-icon">🌍</span>
+                  <span className="dd-icon"><i className="fa-solid fa-globe" /></span>
                   <span>For Ecosystems</span>
                 </Link>
               </div>
@@ -322,17 +322,17 @@ export default function Nav() {
             <div className="nav-dropdown-menu">
               <div className="nav-dropdown-panel">
                 <Link href="/blog" onClick={() => setDesktopResOpen(false)}>
-                  <span className="dd-icon">📝</span>
+                  <span className="dd-icon"><i className="fa-solid fa-pen-nib" /></span>
                   <span>Blog</span>
                 </Link>
                 <div className="dd-sep" />
                 <Link href="/events" onClick={() => setDesktopResOpen(false)}>
-                  <span className="dd-icon">📅</span>
+                  <span className="dd-icon"><i className="fa-solid fa-calendar-days" /></span>
                   <span>Events</span>
                 </Link>
                 <div className="dd-sep" />
                 <Link href="/about" onClick={() => setDesktopResOpen(false)}>
-                  <span className="dd-icon">ℹ️</span>
+                  <span className="dd-icon"><i className="fa-solid fa-circle-info" /></span>
                   <span>About Us</span>
                 </Link>
               </div>
@@ -352,7 +352,7 @@ export default function Nav() {
             title={isLight ? 'Switch to dark mode' : 'Switch to light mode'}
             aria-label="Toggle light mode"
           >
-            {isLight ? '🌙' : '☀️'}
+            <i className={`fa-solid ${isLight ? 'fa-moon' : 'fa-sun'}`} />
           </button>
 
           {/* Notification Bell (Visible when user is logged in) */}
@@ -423,7 +423,7 @@ export default function Nav() {
                   <div className="nav-bell-list">
                     {filteredNotifs.length === 0 ? (
                       <div className="nav-bell-empty">
-                        <div className="nav-bell-empty-icon">🔔</div>
+                        <div className="nav-bell-empty-icon"><i className="fa-regular fa-bell" /></div>
                         <div>
                           {notifTab === 'personal' ? 'No personal notifications yet' : notifTab === 'broadcast' ? 'No platform updates yet' : 'No notifications yet'}
                         </div>
@@ -488,25 +488,25 @@ export default function Nav() {
                     className="nav-profile-item"
                     onClick={(e) => handleNavProfileClick(e, 'classroom', '/dashboard')}
                   >
-                    <span style={{ marginRight: 8, opacity: 0.85 }}>📚</span> Dashboard
+                    <span style={{ marginRight: 8, opacity: 0.85 }}><i className="fa-solid fa-book-open" /></span> Dashboard
                   </a>
                   <a
                     href="/dashboard?tab=profile"
                     className="nav-profile-item"
                     onClick={(e) => handleNavProfileClick(e, 'profile', '/dashboard?tab=profile')}
                   >
-                    <span style={{ marginRight: 8, opacity: 0.85 }}>👤</span> Profile
+                    <span style={{ marginRight: 8, opacity: 0.85 }}><i className="fa-solid fa-user" /></span> Profile
                   </a>
                   <a
                     href="/dashboard?tab=settings"
                     className="nav-profile-item"
                     onClick={(e) => handleNavProfileClick(e, 'settings', '/dashboard?tab=settings')}
                   >
-                    <span style={{ marginRight: 8, opacity: 0.85 }}>⚙️</span> Settings
+                    <span style={{ marginRight: 8, opacity: 0.85 }}><i className="fa-solid fa-gear" /></span> Settings
                   </a>
                   <div className="nav-profile-sep" />
                   <button className="nav-profile-logout" onClick={() => { signOut(auth); setProfileOpen(false); }}>
-                    <span style={{ marginRight: 8, opacity: 0.85 }}>🚪</span> Logout
+                    <span style={{ marginRight: 8, opacity: 0.85 }}><i className="fa-solid fa-right-from-bracket" /></span> Logout
                   </button>
                 </div>
               )}
@@ -544,12 +544,12 @@ export default function Nav() {
               <ul className="mob-sub">
                 <li>
                   <Link href="/services/talent" onClick={closeMenu} className={isLinkActive('/services/talent') ? 'active-pill' : ''}>
-                    <span className="dd-icon">🎓</span>For Talent
+                    <span className="dd-icon"><i className="fa-solid fa-graduation-cap" /></span>For Talent
                   </Link>
                 </li>
                 <li>
                   <Link href="/ecosystem" onClick={closeMenu} className={isLinkActive('/ecosystem') ? 'active-pill' : ''}>
-                    <span className="dd-icon">🌍</span>For Ecosystems
+                    <span className="dd-icon"><i className="fa-solid fa-globe" /></span>For Ecosystems
                   </Link>
                 </li>
               </ul>
@@ -567,17 +567,17 @@ export default function Nav() {
               <ul className="mob-sub">
                 <li>
                   <Link href="/blog" onClick={closeMenu} className={isLinkActive('/blog') ? 'active-pill' : ''}>
-                    <span className="dd-icon">📝</span>Blog
+                    <span className="dd-icon"><i className="fa-solid fa-pen-nib" /></span>Blog
                   </Link>
                 </li>
                 <li>
                   <Link href="/events" onClick={closeMenu} className={isLinkActive('/events') ? 'active-pill' : ''}>
-                    <span className="dd-icon">📅</span>Events
+                    <span className="dd-icon"><i className="fa-solid fa-calendar-days" /></span>Events
                   </Link>
                 </li>
                 <li>
                   <Link href="/about" onClick={closeMenu} className={isLinkActive('/about') ? 'active-pill' : ''}>
-                    <span className="dd-icon">ℹ️</span>About Us
+                    <span className="dd-icon"><i className="fa-solid fa-circle-info" /></span>About Us
                   </Link>
                 </li>
               </ul>
@@ -611,7 +611,7 @@ export default function Nav() {
                     handleNavProfileClick(e, 'profile', '/dashboard?tab=profile');
                   }}
                 >
-                  <span>👤</span> Profile
+                  <span><i className="fa-solid fa-user" /></span> Profile
                 </a>
                 <a
                   href="/dashboard?tab=settings"
@@ -635,7 +635,7 @@ export default function Nav() {
                     handleNavProfileClick(e, 'settings', '/dashboard?tab=settings');
                   }}
                 >
-                  <span>⚙️</span> Settings
+                  <span><i className="fa-solid fa-gear" /></span> Settings
                 </a>
               </div>
               <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
@@ -656,7 +656,7 @@ export default function Nav() {
                   title={isLight ? 'Switch to dark mode' : 'Switch to light mode'}
                   aria-label="Toggle light mode"
                 >
-                  {isLight ? '🌙' : '☀️'}
+                  <i className={`fa-solid ${isLight ? 'fa-moon' : 'fa-sun'}`} />
                 </button>
               </div>
             </>
@@ -671,7 +671,7 @@ export default function Nav() {
                 title={isLight ? 'Switch to dark mode' : 'Switch to light mode'}
                 aria-label="Toggle light mode"
               >
-                {isLight ? '🌙' : '☀️'}
+                <i className={`fa-solid ${isLight ? 'fa-moon' : 'fa-sun'}`} />
               </button>
             </div>
           )}

@@ -13,7 +13,7 @@ const STATIC_POSTS = [
     author: 'Chidi Nwosu',
     readTime: '8 min read',
     date: 'March 18, 2026',
-    emoji: '🌍'
+    emoji: <i className="fa-solid fa-earth-africa" style={{ color: '#6b8cff' }} aria-hidden="true" />
   },
   {
     id: 'blockchain-basics-first-timer',
@@ -23,7 +23,7 @@ const STATIC_POSTS = [
     author: 'Amaka Obi',
     readTime: '5 min read',
     date: 'March 14, 2026',
-    emoji: '📚'
+    emoji: <i className="fa-solid fa-book-open" style={{ color: '#FF8A00' }} aria-hidden="true" />
   },
   {
     id: 'how-to-land-remote-web3-job',
@@ -33,7 +33,7 @@ const STATIC_POSTS = [
     author: 'Tobi Alabi',
     readTime: '6 min read',
     date: 'March 10, 2026',
-    emoji: '💼'
+    emoji: <i className="fa-solid fa-briefcase" style={{ color: '#10b981' }} aria-hidden="true" />
   },
   {
     id: 'understanding-crypto-bounties',
@@ -43,7 +43,7 @@ const STATIC_POSTS = [
     author: 'Sofe Research',
     readTime: '7 min read',
     date: 'March 5, 2026',
-    emoji: '🎯'
+    emoji: <i className="fa-solid fa-bullseye" style={{ color: '#f472b6' }} aria-hidden="true" />
   }
 ];
 
@@ -64,7 +64,7 @@ export default function BlogClient() {
             author: d.data().author || 'Sofe Editorial',
             readTime: d.data().read_time || '5 min read',
             date: d.data().published_at?.toDate ? d.data().published_at.toDate().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Recent',
-            emoji: d.data().emoji || '📝'
+            emoji: d.data().emoji || <i className="fa-solid fa-pen-to-square" style={{ color: '#6b8cff' }} aria-hidden="true" />
           }));
           setPosts([...remote, ...STATIC_POSTS]);
         }

@@ -173,7 +173,7 @@ export default function PublicProfileClient({ usernameParam }) {
         <style dangerouslySetInnerHTML={{ __html: profileStyles }} />
         <main className="profile-main-container">
           <div className="profile-card profile-hero-card" style={{ textAlign: 'center', padding: '3.5rem 1.5rem' }}>
-            <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>🛡️</div>
+            <div style={{ fontSize: '3rem', marginBottom: '1rem', color: '#6b8cff' }}><i className="fa-solid fa-shield-halved" aria-hidden="true" /></div>
             <h1 style={{ fontSize: '1.6rem', fontWeight: 800, marginBottom: '0.5rem', color: '#fff' }}>
               Builder Profile Not Found
             </h1>
@@ -227,7 +227,7 @@ export default function PublicProfileClient({ usernameParam }) {
                 <div className="profile-name-row">
                   <h1 className="profile-name">{fullName}</h1>
                   <span className="profile-verified-badge">
-                    ✓ VERIFIED BUILDER
+                    <i className="fa-solid fa-circle-check" aria-hidden="true" /> VERIFIED BUILDER
                   </span>
                 </div>
 
@@ -251,16 +251,25 @@ export default function PublicProfileClient({ usernameParam }) {
                 className="profile-btn-share"
                 title="Share this public Web3 CV"
               >
-                <span>{copied ? '✓' : '🔗'}</span>
+                <i className={copied ? 'fa-solid fa-check' : 'fa-solid fa-link'} aria-hidden="true" />
                 <span>{copied ? 'Link Copied!' : 'Share Profile'}</span>
               </button>
+
+              <Link
+                href={`/wrapped/2026/${encodeURIComponent(profile?.username || profile?.referral_code || usernameParam || 'builder')}`}
+                className="profile-btn-share"
+                title="View 2026 Sofian Wrapped"
+              >
+                <i className="fa-solid fa-wand-magic-sparkles" aria-hidden="true" />
+                <span>2026 Wrapped</span>
+              </Link>
 
               <Link
                 href={challengeUrl}
                 className="profile-btn-challenge"
                 title="Challenge on Web3 IQ Arena"
               >
-                <span>⚔️</span>
+                <i className="fa-solid fa-bolt" aria-hidden="true" />
                 <span>Challenge on Web3 IQ</span>
               </Link>
             </div>
@@ -281,7 +290,7 @@ export default function PublicProfileClient({ usernameParam }) {
             )}
 
             <span className="profile-tier-badge">
-              <span>🛡️</span> {profile?.xp_tier || 'Genesis'}
+              <i className="fa-solid fa-shield-halved" aria-hidden="true" /> {profile?.xp_tier || 'Genesis'}
             </span>
           </div>
         </div>
@@ -319,7 +328,7 @@ export default function PublicProfileClient({ usernameParam }) {
           <div className="profile-stat-box">
             <div className="stat-label">Active Learning Streak</div>
             <div className="stat-val streak-val">
-              🔥 {profile?.daily_streak ?? 0} Days
+              <i className="fa-solid fa-fire" style={{ color: '#FF8A00' }} aria-hidden="true" /> {profile?.daily_streak ?? 0} Days
             </div>
             <div className="stat-sub">Continuous commitment</div>
           </div>
@@ -390,7 +399,7 @@ export default function PublicProfileClient({ usernameParam }) {
       {/* ── STICKY BOTTOM VIRAL CTA BANNER ───────────────────────────── */}
       <div className="sticky-cta-banner">
         <div className="sticky-cta-left">
-          <span className="sticky-cta-icon">🚀</span>
+          <span className="sticky-cta-icon"><i className="fa-solid fa-rocket" aria-hidden="true" /></span>
           <div>
             <div className="sticky-cta-title">
               Build your own verified Web3 portfolio on Sofe Node

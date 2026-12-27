@@ -223,7 +223,7 @@ export default function ChallengeClient() {
           textTransform: 'uppercase',
           letterSpacing: '1px'
         }}>
-          ⚡ Live Peer Challenge
+          <i className="fa-solid fa-bolt" aria-hidden="true" /> Live Peer Challenge
         </span>
       </div>
 
@@ -256,7 +256,7 @@ export default function ChallengeClient() {
               fontWeight: 700,
               marginBottom: '1.25rem'
             }}>
-              <span>⚔️</span> Direct Student Challenge
+              <i className="fa-solid fa-shield-halved" aria-hidden="true" /> Direct Student Challenge
             </div>
 
             <h1 style={{ fontSize: '1.85rem', fontWeight: 800, lineHeight: 1.3, marginBottom: '0.75rem' }}>
@@ -328,7 +328,7 @@ export default function ChallengeClient() {
                 transition: 'transform 0.15s ease'
               }}
             >
-              Accept Challenge & Start 60s Clock ⚡
+              Accept Challenge &amp; Start 60s Clock <i className="fa-solid fa-bolt" aria-hidden="true" />
             </button>
           </div>
         )}
@@ -450,7 +450,7 @@ export default function ChallengeClient() {
               color: didWin ? '#10B981' : '#FFB03A',
               marginBottom: '1rem'
             }}>
-              {didWin ? '🏆 PEER CHALLENGE WON!' : '⚡ CHALLENGE COMPLETED!'}
+              {didWin ? <><i className="fa-solid fa-trophy" aria-hidden="true" /> PEER CHALLENGE WON!</> : <><i className="fa-solid fa-bolt" aria-hidden="true" /> CHALLENGE COMPLETED!</>}
             </div>
 
             <h1 style={{ fontSize: '1.75rem', fontWeight: 800, marginBottom: '0.5rem' }}>
@@ -516,7 +516,7 @@ export default function ChallengeClient() {
             }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
                 <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#FF8A00', textTransform: 'uppercase' }}>
-                  🔥 24-Hour Special Reward
+                  <i className="fa-solid fa-fire" aria-hidden="true" /> 24-Hour Special Reward
                 </span>
                 <span style={{
                   fontSize: '0.72rem',

@@ -360,7 +360,7 @@ export default function CbieApplicationClient() {
     return (
       <div style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '6rem 1.5rem' }}>
         <div style={{ background: '#0a1628', border: '1px solid rgba(200,215,240,.15)', borderRadius: 16, padding: '3.5rem 2rem', textAlign: 'center', maxWidth: 480, width: '100%' }}>
-          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>🔒</div>
+          <div style={{ fontSize: '3rem', marginBottom: '1rem', color: '#FF8A00' }}><i className="fa-solid fa-lock" aria-hidden="true" /></div>
           <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#fff', marginBottom: '.6rem' }}>Sign in to Apply</h2>
           <p style={{ color: 'var(--muted)', fontSize: '.88rem', lineHeight: 1.6, marginBottom: '2rem' }}>
             CBIE applications are tied to your Sofe Node account so our admissions board can review your profile and follow up with you.
@@ -378,8 +378,8 @@ export default function CbieApplicationClient() {
     return (
       <div style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '6rem 1.5rem' }}>
         <div style={{ background: '#0a1628', border: '1px solid rgba(200,215,240,.15)', borderRadius: 16, padding: '3rem 2rem', textAlign: 'center', maxWidth: 520, width: '100%' }}>
-          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>
-            {existingApp.status === 'enrolled' ? '🎉' : existingApp.status === 'awaiting_balance' ? '✅' : '📋'}
+          <div style={{ fontSize: '3rem', marginBottom: '1rem', color: existingApp.status === 'enrolled' ? '#FF8A00' : existingApp.status === 'awaiting_balance' ? '#10b981' : '#6b8cff' }}>
+            <i className={existingApp.status === 'enrolled' ? 'fa-solid fa-award' : existingApp.status === 'awaiting_balance' ? 'fa-solid fa-circle-check' : 'fa-solid fa-clipboard-list'} aria-hidden="true" />
           </div>
           <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#fff', marginBottom: '.6rem' }}>
             {existingApp.status === 'enrolled'
@@ -406,7 +406,7 @@ export default function CbieApplicationClient() {
     return (
       <div style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '6rem 1.5rem' }}>
         <div style={{ background: '#0a1628', border: '1px solid rgba(200,215,240,.15)', borderRadius: 16, padding: '3.5rem 2.5rem', textAlign: 'center', maxWidth: 540, width: '100%' }}>
-          <div style={{ fontSize: '3.5rem', marginBottom: '1rem' }}>🎉</div>
+          <div style={{ fontSize: '3.5rem', marginBottom: '1rem', color: '#10b981' }}><i className="fa-solid fa-circle-check" aria-hidden="true" /></div>
           <h2 style={{ fontSize: '1.6rem', fontWeight: 800, color: '#fff', marginBottom: '.6rem' }}>Application Submitted!</h2>
           <p style={{ color: 'var(--muted)', fontSize: '.9rem', lineHeight: 1.65, marginBottom: '2rem' }}>
             Thank you for applying to the Certified Blockchain Industry Expert (CBIE) program. Our admissions committee reviews applications on a rolling basis within 72 hours. We will email you with your decision and onboarding instructions.
@@ -431,7 +431,7 @@ export default function CbieApplicationClient() {
           color: '#C9A84C', border: '1px solid rgba(201,168,76,.35)',
           padding: '.35rem .85rem', borderRadius: 4, marginBottom: '1rem'
         }}>
-          👑 Executive Tier · By Application Only
+          <i className="fa-solid fa-crown" aria-hidden="true" /> Executive Tier · By Application Only
         </div>
         <h1 style={{ fontSize: 'clamp(1.8rem, 4vw, 2.6rem)', fontWeight: 800, lineHeight: 1.15, marginBottom: '.6rem', color: '#fff' }}>
           Apply for the <span style={{ color: '#C9A84C' }}>CBIE</span> Program
@@ -496,7 +496,7 @@ export default function CbieApplicationClient() {
       <div style={{ background: '#0a1628', border: '1px solid rgba(200,215,240,.12)', borderRadius: 16, padding: '2.5rem' }}>
         {errorMsg && (
           <div style={{ background: 'rgba(255,80,80,.08)', border: '1px solid rgba(255,80,80,.25)', borderRadius: 8, padding: '.85rem 1.1rem', color: '#ff7070', fontSize: '.84rem', marginBottom: '1.5rem', display: 'flex', gap: '.6rem', alignItems: 'center' }}>
-            <span>⚠️</span>
+            <span><i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /></span>
             <span>{errorMsg}</span>
           </div>
         )}
@@ -668,7 +668,7 @@ export default function CbieApplicationClient() {
                   >
                     <div style={{ fontWeight: 700, fontSize: '.92rem', color: '#fff', marginBottom: '.4rem' }}>{c.name}</div>
                     <div style={{ fontSize: '.72rem', color: 'var(--muted)', marginBottom: '.7rem' }}>
-                      📅 Starts {c.start_date_str} {c.deadline_str ? `· Apply by ${c.deadline_str}` : ''}
+                      <i className="fa-solid fa-calendar-days" aria-hidden="true" /> Starts {c.start_date_str} {c.deadline_str ? `· Apply by ${c.deadline_str}` : ''}
                     </div>
                     <div style={{ display: 'flex', gap: '.5rem', flexWrap: 'wrap', fontSize: '.64rem' }}>
                       <span style={{ background: 'rgba(200,215,240,.06)', padding: '.2rem .5rem', borderRadius: 50, color: 'var(--muted)' }}>
@@ -676,7 +676,7 @@ export default function CbieApplicationClient() {
                       </span>
                       {slots > 0 && (
                         <span style={{ background: 'rgba(201,168,76,.15)', color: '#C9A84C', padding: '.2rem .5rem', borderRadius: 50, fontWeight: 700 }}>
-                          🎓 {slots} scholarships
+                          <i className="fa-solid fa-graduation-cap" aria-hidden="true" /> {slots} scholarships
                         </span>
                       )}
                       {isFull && <span style={{ color: '#ff7070', fontWeight: 700 }}>FULL</span>}
@@ -858,7 +858,7 @@ export default function CbieApplicationClient() {
                     borderRadius: 10, padding: '1.2rem', cursor: 'pointer', textAlign: 'center', transition: 'all .15s'
                   }}
                 >
-                  <div style={{ fontSize: '1.8rem', marginBottom: '.4rem' }}>💳</div>
+                  <div style={{ fontSize: '1.8rem', marginBottom: '.4rem', color: '#C9A84C' }}><i className="fa-solid fa-credit-card" aria-hidden="true" /></div>
                   <div style={{ fontWeight: 700, fontSize: '.9rem', color: '#fff', marginBottom: '.2rem' }}>Card / Bank App</div>
                   <div style={{ fontSize: '.7rem', color: 'var(--muted)', lineHeight: 1.4 }}>Instant verification via Paystack (card, USSD, Apple Pay)</div>
                 </div>
@@ -871,7 +871,7 @@ export default function CbieApplicationClient() {
                     borderRadius: 10, padding: '1.2rem', cursor: 'pointer', textAlign: 'center', transition: 'all .15s'
                   }}
                 >
-                  <div style={{ fontSize: '1.8rem', marginBottom: '.4rem' }}>🏦</div>
+                  <div style={{ fontSize: '1.8rem', marginBottom: '.4rem', color: '#C9A84C' }}><i className="fa-solid fa-building-columns" aria-hidden="true" /></div>
                   <div style={{ fontWeight: 700, fontSize: '.9rem', color: '#fff', marginBottom: '.2rem' }}>Bank Transfer</div>
                   <div style={{ fontSize: '.7rem', color: 'var(--muted)', lineHeight: 1.4 }}>Direct bank transfer & upload receipt proof</div>
                 </div>
@@ -917,7 +917,7 @@ export default function CbieApplicationClient() {
                     borderRadius: 8, padding: '1.4rem', textAlign: 'center', cursor: 'pointer'
                   }}>
                     <input type="file" accept="image/*,application/pdf" onChange={handleProofChange} style={{ display: 'none' }} />
-                    <div style={{ fontSize: '1.6rem', marginBottom: '.3rem' }}>{uploadedProofPath ? '✓' : '📄'}</div>
+                    <div style={{ fontSize: '1.6rem', marginBottom: '.3rem', color: uploadedProofPath ? '#00c864' : '#C9A84C' }}>{uploadedProofPath ? <i className="fa-solid fa-check" aria-hidden="true" /> : <i className="fa-regular fa-file-lines" aria-hidden="true" />}</div>
                     <div style={{ fontSize: '.84rem', fontWeight: 600, color: uploadedProofPath ? '#00c864' : '#fff' }}>
                       {proofUploading
                         ? 'Uploading file…'

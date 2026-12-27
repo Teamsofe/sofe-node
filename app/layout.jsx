@@ -1,8 +1,10 @@
+import '@fortawesome/fontawesome-free/css/all.min.css';
 import './globals.css';
 import Nav from '@/components/Nav';
 import Footer from '@/components/Footer';
 import HexCanvas from '@/components/HexCanvas';
 import ScrollReveal from '@/components/ScrollReveal';
+import PageViewTracker from '@/components/PageViewTracker';
 
 export const metadata = {
   title: {
@@ -36,6 +38,7 @@ export default function RootLayout({ children }) {
         <main>{children}</main>
         <Footer />
         <ScrollReveal />
+        <PageViewTracker />
       </body>
     </html>
   );

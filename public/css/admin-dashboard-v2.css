@@ -304,7 +304,10 @@ tr:hover td{background:rgba(255,255,255,.02);}
   .sb-label { display: none; }
   .main { margin-left: 0 !important; padding: 0.5rem; padding-bottom: 80px; }
   .topbar { border-radius: 12px; padding: 0.8rem 1rem; margin-bottom: 1rem; }
-  .stats-grid, .demo-grid, .analytics-grid { grid-template-columns: 1fr; }
+  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 0.65rem !important; }
+  .stat-card { padding: 0.85rem 0.9rem; }
+  .stat-num { font-size: 1.3rem; }
+  .demo-grid, .analytics-grid { grid-template-columns: 1fr; }
   .table-wrap { padding: 0.5rem; border-radius: 12px; overflow-x: auto; }
   table th, table td { padding: 0.6rem; font-size: 0.75rem; }
   .modal { width: 95% !important; max-width: 95% !important; margin: 1rem; max-height: 90vh; }

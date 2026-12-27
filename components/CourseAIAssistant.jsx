@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
 import FormattedMarkdown from '@/lib/markdownRenderer';
+import { saveOfflineSummary, getOfflineSummary } from '@/lib/offlineCache';
 
 const getMessageText = (m) => {
   if (typeof m?.content === 'string' && m.content) return m.content;
@@ -55,6 +56,16 @@ export default function CourseAIAssistant({
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [summaryError, setSummaryError] = useState('');
   const [copiedSummary, setCopiedSummary] = useState(false);
+
+  // Instant offline/cached summary hydration whenever user switches lesson or opens Summary tab
+  useEffect(() => {
+    if (!selectedSummaryLesson) return;
+    const cached = getOfflineSummary(selectedSummaryLesson, courseId);
+    if (cached?.summary) {
+      setSummaryData({ ...cached, cachedOffline: true });
+      setSummaryError('');
+    }
+  }, [selectedSummaryLesson, courseId]);
 
   // Practice Quiz State
   const [selectedQuizLesson, setSelectedQuizLesson] = useState(availableLessons[0]?.id || 'lesson-1-blockchain-architecture');
@@ -196,13 +207,22 @@ export default function CourseAIAssistant({
     }
   }, [quizResult]);
 
-  // Summary generation handler
+  // Summary generation handler (with automatic localStorage offline caching for low-bandwidth review)
   const handleGenerateSummary = async (lessonId) => {
     const targetId = lessonId || selectedSummaryLesson;
+    const offlineHit = getOfflineSummary(targetId, courseId);
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false && offlineHit?.summary) {
+      setSummaryData({ ...offlineHit, cachedOffline: true });
+      setSummaryError('');
+      return;
+    }
+
     setSummaryLoading(true);
     setSummaryError('');
-    setSummaryData(null);
     setCopiedSummary(false);
+    if (!offlineHit) setSummaryData(null);
+
     try {
       const res = await fetch('/api/summary', {
         method: 'POST',
@@ -216,9 +236,15 @@ export default function CourseAIAssistant({
       if (!res.ok || data.error) {
         throw new Error(data.error || 'Failed to generate summary');
       }
-      setSummaryData(data);
+      saveOfflineSummary(targetId, courseId, data);
+      setSummaryData({ ...data, cachedOffline: true });
     } catch (err) {
-      setSummaryError(err.message || 'Error generating summary.');
+      if (offlineHit?.summary) {
+        setSummaryData({ ...offlineHit, cachedOffline: true });
+        setSummaryError('');
+      } else {
+        setSummaryError(err.message || 'Error generating summary.');
+      }
     } finally {
       setSummaryLoading(false);
     }
@@ -373,7 +399,7 @@ export default function CourseAIAssistant({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <span style={{ fontSize: '1.25rem' }}>🤖</span>
+          <span style={{ fontSize: '1.25rem', color: '#6b8cff' }}><i className="fa-solid fa-robot" aria-hidden="true" /></span>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
               <span
@@ -433,7 +459,7 @@ export default function CourseAIAssistant({
               gap: '0.3rem',
             }}
           >
-            <span>⚠️</span> {weakestTopics.length} Focus {weakestTopics.length === 1 ? 'Area' : 'Areas'}
+            <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {weakestTopics.length} Focus {weakestTopics.length === 1 ? 'Area' : 'Areas'}
           </button>
         )}
       </div>
@@ -452,7 +478,7 @@ export default function CourseAIAssistant({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', overflow: 'hidden' }}>
-            <span style={{ color: '#FF8A00', fontWeight: 800 }}>🎯 Weak Topic:</span>
+            <span style={{ color: '#FF8A00', fontWeight: 800 }}><i className="fa-solid fa-bullseye" aria-hidden="true" /> Weak Topic:</span>
             <span
               style={{
                 color: isLight ? '#A53B00' : '#FFB366',
@@ -510,7 +536,7 @@ export default function CourseAIAssistant({
             textAlign: 'center',
           }}
         >
-          💬 Ask
+          <i className="fa-solid fa-comment-dots" aria-hidden="true" /> Ask
         </button>
         <button
           onClick={() => setTab('quiz')}
@@ -527,7 +553,7 @@ export default function CourseAIAssistant({
             textAlign: 'center',
           }}
         >
-          📝 Practice
+          <i className="fa-solid fa-pen-to-square" aria-hidden="true" /> Practice
         </button>
         <button
           onClick={() => setTab('summary')}
@@ -544,7 +570,7 @@ export default function CourseAIAssistant({
             textAlign: 'center',
           }}
         >
-          📖 Summary
+          <i className="fa-solid fa-book-open" aria-hidden="true" /> Summary
         </button>
         <button
           onClick={() => setTab('weak')}
@@ -561,7 +587,7 @@ export default function CourseAIAssistant({
             textAlign: 'center',
           }}
         >
-          🎯 Weak Areas
+          <i className="fa-solid fa-bullseye" aria-hidden="true" /> Weak Areas
         </button>
       </div>
 
@@ -595,7 +621,7 @@ export default function CourseAIAssistant({
                 cursor: 'pointer',
               }}
             >
-              💡 Explain Simple
+              <i className="fa-solid fa-lightbulb" aria-hidden="true" /> Explain Simple
             </button>
             <button
               type="button"
@@ -612,7 +638,7 @@ export default function CourseAIAssistant({
                 cursor: 'pointer',
               }}
             >
-              🔍 Real Example
+              <i className="fa-solid fa-magnifying-glass" aria-hidden="true" /> Real Example
             </button>
             <button
               type="button"
@@ -629,7 +655,7 @@ export default function CourseAIAssistant({
                 cursor: 'pointer',
               }}
             >
-              ⚠️ Exam Traps
+              <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> Exam Traps
             </button>
             <button
               type="button"
@@ -647,7 +673,7 @@ export default function CourseAIAssistant({
                 cursor: 'pointer',
               }}
             >
-              🛡️ Security Test
+              <i className="fa-solid fa-shield-halved" aria-hidden="true" /> Security Test
             </button>
           </div>
 
@@ -672,7 +698,7 @@ export default function CourseAIAssistant({
                   fontSize: '0.76rem',
                 }}
               >
-                <div style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>🎓</div>
+                <div style={{ fontSize: '2rem', marginBottom: '0.5rem', color: '#FF8A00' }}><i className="fa-solid fa-graduation-cap" aria-hidden="true" /></div>
                 <strong style={{ color: isLight ? '#0A0F24' : '#fff', display: 'block', marginBottom: '0.3rem' }}>
                   Ask Your Sofe AI Tutor Anything
                 </strong>
@@ -743,7 +769,7 @@ export default function CourseAIAssistant({
 
             {isLoading && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#FF8A00', fontSize: '0.74rem' }}>
-                <span className="ai-spin">⚡</span> Generating answer from curriculum...
+                <i className="fa-solid fa-bolt fa-spin" aria-hidden="true" /> Generating answer from curriculum...
               </div>
             )}
 
@@ -758,7 +784,7 @@ export default function CourseAIAssistant({
                   fontSize: '0.72rem',
                 }}
               >
-                ⚠️ {error.message || 'Chat error. Please try again.'}
+                <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {error.message || 'Chat error. Please try again.'}
               </div>
             )}
 
@@ -868,7 +894,7 @@ export default function CourseAIAssistant({
                 cursor: quizLoading ? 'not-allowed' : 'pointer',
               }}
             >
-              {quizLoading ? 'Generating Questions with AI...' : '⚡ Generate Practice Questions'}
+              {quizLoading ? 'Generating Questions with AI...' : <><i className="fa-solid fa-bolt" aria-hidden="true" /> Generate Practice Questions</>}
             </button>
           </div>
 
@@ -884,7 +910,7 @@ export default function CourseAIAssistant({
                 marginBottom: '0.85rem',
               }}
             >
-              ⚠️ {quizError}
+              <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {quizError}
             </div>
           )}
 
@@ -1049,7 +1075,7 @@ export default function CourseAIAssistant({
                 fontSize: '0.74rem',
               }}
             >
-              <div style={{ fontSize: '1.8rem', marginBottom: '0.4rem' }}>🎯</div>
+              <div style={{ fontSize: '1.8rem', marginBottom: '0.4rem', color: '#FF8A00' }}><i className="fa-solid fa-bullseye" aria-hidden="true" /></div>
               Generate realistic multiple-choice questions validated against official topics before your real exam attempt.
             </div>
           )}
@@ -1108,7 +1134,7 @@ export default function CourseAIAssistant({
                 cursor: summaryLoading ? 'not-allowed' : 'pointer',
               }}
             >
-              {summaryLoading ? 'Generating 150-Word Synthesis...' : '📖 Generate 150-Word Summary'}
+              {summaryLoading ? 'Generating 150-Word Synthesis...' : <><i className="fa-solid fa-book-open" aria-hidden="true" /> Generate 150-Word Summary</>}
             </button>
           </div>
 
@@ -1124,7 +1150,7 @@ export default function CourseAIAssistant({
                 marginBottom: '0.85rem',
               }}
             >
-              ⚠️ {summaryError}
+              <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {summaryError}
             </div>
           )}
 
@@ -1139,10 +1165,25 @@ export default function CourseAIAssistant({
                   padding: '0.85rem',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                  <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#1428FF', textTransform: 'uppercase' }}>
-                    150-Word Synthesis
-                  </span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', gap: '0.4rem', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#1428FF', textTransform: 'uppercase' }}>
+                      150-Word Synthesis
+                    </span>
+                    {summaryData.cachedOffline && (
+                      <span style={{
+                        fontSize: '0.62rem',
+                        fontWeight: 700,
+                        padding: '0.1rem 0.4rem',
+                        borderRadius: 999,
+                        background: 'rgba(16,185,129,0.14)',
+                        color: '#10b981',
+                        border: '1px solid rgba(16,185,129,0.3)'
+                      }}>
+                        <i className="fa-solid fa-floppy-disk" aria-hidden="true" /> Saved Offline
+                      </span>
+                    )}
+                  </div>
                   <button
                     onClick={handleCopySummary}
                     style={{
@@ -1156,7 +1197,7 @@ export default function CourseAIAssistant({
                       cursor: 'pointer',
                     }}
                   >
-                    {copiedSummary ? '✓ Copied' : '📋 Copy'}
+                    {copiedSummary ? <><i className="fa-solid fa-check" aria-hidden="true" /> Copied</> : <><i className="fa-regular fa-clipboard" aria-hidden="true" /> Copy</>}
                   </button>
                 </div>
                 <div style={{ fontSize: '0.78rem', lineHeight: 1.7, color: isLight ? '#0A0F24' : '#EEF4FF' }}>
@@ -1175,7 +1216,7 @@ export default function CourseAIAssistant({
                   }}
                 >
                   <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#FF8A00', textTransform: 'uppercase', marginBottom: '0.5rem' }}>
-                    🔑 3 Key Web3 Terms
+                    <i className="fa-solid fa-key" aria-hidden="true" /> 3 Key Web3 Terms
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                     {summaryData.key_terms.map((item, idx) => (
@@ -1199,7 +1240,7 @@ export default function CourseAIAssistant({
                 fontSize: '0.74rem',
               }}
             >
-              <div style={{ fontSize: '1.8rem', marginBottom: '0.4rem' }}>⚡</div>
+              <div style={{ fontSize: '1.8rem', marginBottom: '0.4rem', color: '#FF8A00' }}><i className="fa-solid fa-bolt" aria-hidden="true" /></div>
               Condense any lesson into an exact 150-word synthesis and 3 key Web3 terms in seconds.
             </div>
           )}
@@ -1220,7 +1261,7 @@ export default function CourseAIAssistant({
             }}
           >
             <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#FF5050', marginBottom: '0.2rem' }}>
-              🎯 Diagnostic Weak Areas
+              <i className="fa-solid fa-bullseye" aria-hidden="true" /> Diagnostic Weak Areas
             </div>
             <p style={{ fontSize: '0.74rem', color: isLight ? '#444' : 'rgba(200,215,240,0.8)', margin: 0, lineHeight: 1.6 }}>
               Calculated by the Meta API from your quiz and exam attempts. Focus your revision here to pass your 1st or 2nd attempt!
@@ -1239,7 +1280,7 @@ export default function CourseAIAssistant({
               }}
             >
               <div style={{ fontSize: '0.76rem', fontWeight: 800, color: quizResult.passed ? '#00c864' : '#FF8A00' }}>
-                {quizResult.passed ? '✓ Exam Passed!' : '⚠️ Exam Attempt Under Pass Mark'}
+                {quizResult.passed ? <><i className="fa-solid fa-check" aria-hidden="true" /> Exam Passed!</> : <><i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> Exam Attempt Under Pass Mark</>}
               </div>
               <div style={{ fontSize: '0.72rem', color: isLight ? '#333' : '#fff', marginTop: '0.2rem' }}>
                 Your Score: {quizResult.scorePct}% (Pass: {quizResult.passMark}%)
@@ -1342,7 +1383,7 @@ export default function CourseAIAssistant({
                 fontSize: '0.76rem',
               }}
             >
-              <div style={{ fontSize: '1.8rem', marginBottom: '0.4rem' }}>🌟</div>
+              <div style={{ fontSize: '1.8rem', marginBottom: '0.4rem', color: '#fbbf24' }}><i className="fa-solid fa-star" aria-hidden="true" /></div>
               <strong>No weak areas recorded yet!</strong>
               <p style={{ margin: '0.4rem 0 0.8rem', fontSize: '0.72rem' }}>
                 Take a practice quiz or course exam to automatically diagnose concepts that need reinforcement.

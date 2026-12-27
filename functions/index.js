@@ -384,6 +384,146 @@ exports.markSessionComplete = onCall(async (request) => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
+// MODULE POST-EXAM SOCIAL SHARE TASK (+2 XP BONUS, NON-BLOCKING)
+// ═══════════════════════════════════════════════════════════════════════════
+function validateSocialSharePostUrl(rawUrl) {
+  let clean = String(rawUrl || '').trim();
+  if (!clean) throw new HttpsError('invalid-argument', 'Please enter your social media post link.');
+  if (!/^https?:\/\//i.test(clean)) clean = `https://${clean}`;
+
+  let parsed;
+  try {
+    parsed = new URL(clean);
+  } catch {
+    throw new HttpsError('invalid-argument', 'Please enter a valid URL to your social media post.');
+  }
+
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    throw new HttpsError('invalid-argument', 'Post link must be a valid https:// URL.');
+  }
+
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+  const pathClean = parsed.pathname.replace(/\/+$/, '');
+  let platform = '';
+
+  if (host === 'x.com' || host === 'twitter.com' || host === 'mobile.twitter.com') {
+    platform = 'X';
+    if (!/\/status\/\d+/.test(pathClean) && pathClean.split('/').filter(Boolean).length < 2) {
+      throw new HttpsError('invalid-argument', 'Please submit the direct link to your X post (e.g., https://x.com/handle/status/...).');
+    }
+  } else if (host === 'linkedin.com' || host === 'lnkd.in') {
+    platform = 'LinkedIn';
+    if (host === 'linkedin.com' && pathClean.length < 8) {
+      throw new HttpsError('invalid-argument', 'Please submit the direct link to your LinkedIn post (not your profile homepage).');
+    }
+  } else if (host === 'facebook.com' || host === 'm.facebook.com' || host === 'fb.watch' || host === 'l.facebook.com') {
+    platform = 'Facebook';
+    if (pathClean.length < 3 && !parsed.searchParams.get('story_fbid') && !parsed.searchParams.get('fbid')) {
+      throw new HttpsError('invalid-argument', 'Please submit the direct link to your Facebook post.');
+    }
+  } else {
+    throw new HttpsError('invalid-argument', 'Post link must be from X (x.com), LinkedIn (linkedin.com), or Facebook (facebook.com).');
+  }
+
+  const crypto = require('crypto');
+  const keepQuery = (platform === 'Facebook' && (parsed.searchParams.get('story_fbid') || parsed.searchParams.get('fbid') || parsed.searchParams.get('v')))
+    ? parsed.search
+    : '';
+  const canonicalUrl = `${host}${pathClean.toLowerCase()}${keepQuery}`;
+  const urlHash = crypto.createHash('sha256').update(canonicalUrl).digest('hex');
+
+  return {
+    platform,
+    postUrl: parsed.toString(),
+    canonicalUrl,
+    urlHash,
+  };
+}
+
+exports.submitModuleSocialShareTask = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Must be signed in.');
+  const uid = request.auth.uid;
+  const { courseId, moduleId, sessionId, postUrl } = request.data || {};
+  if (!moduleId || !postUrl) {
+    throw new HttpsError('invalid-argument', 'Module ID and social post URL are required.');
+  }
+
+  const { platform, postUrl: cleanUrl, canonicalUrl, urlHash } = validateSocialSharePostUrl(postUrl);
+  const db = admin.firestore();
+
+  // Verify exam completion for this session/module before awarding post-exam bonus XP
+  const [subSnap, progSnap, modSnap, dupUrlSnap] = await Promise.all([
+    sessionId ? db.collection('session_submissions').doc(`${uid}_${sessionId}`).get() : Promise.resolve(null),
+    db.collection('module_progress').doc(`${uid}_${moduleId}`).get(),
+    db.collection('modules').doc(moduleId).get(),
+    db.collection('social_share_tasks').where('url_hash', '==', urlHash).limit(1).get(),
+  ]);
+
+  const passedQuiz = Boolean(
+    (subSnap && subSnap.exists && subSnap.data()?.passed === true) ||
+    (progSnap.exists && sessionId && progSnap.data()?.sessions_completed?.[sessionId] === true)
+  );
+  if (!passedQuiz) {
+    throw new HttpsError('failed-precondition', 'Pass this module exam first to unlock the +2 XP social share task.');
+  }
+
+  const taskRef = db.collection('social_share_tasks').doc(`${uid}_${moduleId}`);
+  if (!dupUrlSnap.empty && dupUrlSnap.docs[0].id !== taskRef.id) {
+    throw new HttpsError('already-exists', 'This social media post URL has already been submitted.');
+  }
+
+  const modTitle = modSnap.exists ? (modSnap.data()?.title || moduleId) : moduleId;
+  const xpAwarded = 2;
+
+  const outcome = await db.runTransaction(async (tx) => {
+    const existingTask = await tx.get(taskRef);
+    if (existingTask.exists) {
+      return { alreadyClaimed: true, task: existingTask.data(), xpEarned: 0 };
+    }
+
+    const userRef = db.collection('users').doc(uid);
+    const xpRef = db.collection('xp').doc(`social_share_${uid}_${moduleId}`);
+
+    const taskPayload = {
+      user_id: uid,
+      course_id: courseId || (modSnap.exists ? modSnap.data()?.course_id : '') || 'foundation',
+      module_id: moduleId,
+      module_title: modTitle,
+      session_id: sessionId || '',
+      platform,
+      post_url: cleanUrl,
+      canonical_url: canonicalUrl,
+      url_hash: urlHash,
+      xp_awarded: xpAwarded,
+      status: 'verified',
+      submitted_at: admin.firestore.FieldValue.serverTimestamp(),
+    };
+
+    tx.set(taskRef, taskPayload);
+    tx.set(xpRef, {
+      user_id: uid,
+      xp_earned: xpAwarded,
+      source: 'social_share_task',
+      bonus_label: `Social Scorecard Task: ${modTitle}`,
+      post_url: cleanUrl,
+      platform,
+      claimed_at: admin.firestore.FieldValue.serverTimestamp(),
+      streak_day: 0,
+      bonus_xp: 0,
+    });
+    tx.update(userRef, {
+      xp_total: admin.firestore.FieldValue.increment(xpAwarded),
+      monthly_xp: admin.firestore.FieldValue.increment(xpAwarded),
+      xp_this_period: admin.firestore.FieldValue.increment(xpAwarded),
+    });
+
+    return { alreadyClaimed: false, xpEarned: xpAwarded, platform, postUrl: cleanUrl };
+  });
+
+  return { success: true, ...outcome };
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
 // ISSUE CERTIFICATE (server-side only — clients cannot write certificates)
 // ═══════════════════════════════════════════════════════════════════════════
 exports.issueCertificate = onCall(async (request) => {
@@ -875,6 +1015,25 @@ exports.grantCourseAccessOnPaymentApproval = onDocumentUpdated('payments/{paymen
       console.error(`[grantCourseAccess] Course not found: ${after.course_id}`);
       return null;
     }
+    if (after.tuition_voucher_id) {
+      try {
+        const vRef = db.collection('tuition_vouchers').doc(String(after.tuition_voucher_id));
+        await db.runTransaction(async (tx) => {
+          const vSnap = await tx.get(vRef);
+          if (vSnap.exists && vSnap.data()?.status === 'active') {
+            tx.update(vRef, {
+              status: 'used',
+              used_for_course_id: after.course_id || '',
+              used_payment_id: event.params.paymentId,
+              used_at: admin.firestore.FieldValue.serverTimestamp(),
+              updated_at: admin.firestore.FieldValue.serverTimestamp(),
+            });
+          }
+        });
+      } catch (vErr) {
+        console.warn('[grantCourseAccess:voucher-redeem]', vErr.message);
+      }
+    }
     await grantCourseEnrolment(db, after, courseData);
     return null;
   } catch (err) {
@@ -883,26 +1042,43 @@ exports.grantCourseAccessOnPaymentApproval = onDocumentUpdated('payments/{paymen
   }
 });
 
+function resolveServerCourseDurationDays(course = {}, courseId = '') {
+  if (Number(course?.duration_days) > 0) return Math.round(Number(course.duration_days));
+  if (Number(course?.duration_weeks) > 0) return Math.round(Number(course.duration_weeks) * 7);
+  const cid = String(courseId || course?.id || '').toLowerCase();
+  if (cid === 'foundation' || course?.tier === 'foundation') return 28;
+  if (cid === 'cbie') return 56;
+  return 84;
+}
+
 // Creates the course enrolment (and the bundled Foundation enrolment for tracks).
 // `after` needs user_id and course_id. Shared by payment approval and free enrolment.
 async function grantCourseEnrolment(db, after, course) {
   const tier = course.tier || 'track';
   const includesFoundation = (tier === 'track' && course.includes_foundation !== false);
   const mainStatus = (tier === 'track' && includesFoundation) ? 'locked_pending_foundation' : 'active';
+  const mainDurationDays = resolveServerCourseDurationDays(course, after.course_id);
+  const nowMs = Date.now();
 
   const batch = db.batch();
 
   const mainEnrolId = `${after.user_id}_${after.course_id}`;
-  batch.set(db.collection('enrolments').doc(mainEnrolId), {
+  const mainEnrolPayload = {
     user_id: after.user_id,
     course_id: after.course_id,
     course_title: course.title || after.course_id,
     tier: tier,
+    duration_days: mainDurationDays,
     status: mainStatus,
     progress_pct: 0,
     enrolled_at: admin.firestore.FieldValue.serverTimestamp(),
     updated_at: admin.firestore.FieldValue.serverTimestamp()
-  }, { merge: true });
+  };
+  if (mainStatus === 'active') {
+    mainEnrolPayload.activated_at = admin.firestore.FieldValue.serverTimestamp();
+    mainEnrolPayload.on_time_deadline_at = admin.firestore.Timestamp.fromMillis(nowMs + mainDurationDays * 86400000);
+  }
+  batch.set(db.collection('enrolments').doc(mainEnrolId), mainEnrolPayload, { merge: true });
 
   if (includesFoundation) {
     const foundationEnrolId = `${after.user_id}_foundation`;
@@ -914,8 +1090,11 @@ async function grantCourseEnrolment(db, after, course) {
         course_id: 'foundation',
         course_title: 'Blockchain & Cryptocurrency Foundation',
         tier: 'foundation',
+        duration_days: 28,
         status: 'active',
         progress_pct: 0,
+        activated_at: admin.firestore.FieldValue.serverTimestamp(),
+        on_time_deadline_at: admin.firestore.Timestamp.fromMillis(nowMs + 28 * 86400000),
         enrolled_at: admin.firestore.FieldValue.serverTimestamp(),
         updated_at: admin.firestore.FieldValue.serverTimestamp(),
         granted_via: after.course_id
@@ -925,6 +1104,8 @@ async function grantCourseEnrolment(db, after, course) {
       if (fData.progress_pct >= 100 || fData.status === 'completed') {
         batch.update(db.collection('enrolments').doc(mainEnrolId), { 
           status: 'active',
+          activated_at: admin.firestore.FieldValue.serverTimestamp(),
+          on_time_deadline_at: admin.firestore.Timestamp.fromMillis(nowMs + mainDurationDays * 86400000),
           updated_at: admin.firestore.FieldValue.serverTimestamp()
         });
       }
@@ -1677,10 +1858,88 @@ exports.syncCourseCompletionXP = onDocumentWritten('enrolments/{enrolmentId}', a
 
   try {
     const courseSnap = await admin.firestore().collection('courses').doc(after.course_id).get();
-    if (!courseSnap.exists) {
+    const course = courseSnap.exists
+      ? courseSnap.data()
+      : (CHECKOUT_FALLBACK_COURSES[after.course_id] || null);
+    if (!course) {
       return null;
     }
-    const course = courseSnap.data();
+
+    // Dynamic Course-Duration On-Time Completion -> 7-Day 10% Tuition Discount Voucher
+    try {
+      const db = admin.firestore();
+      const durationDays = Number(after.duration_days) > 0
+        ? Number(after.duration_days)
+        : resolveServerCourseDurationDays(course, after.course_id);
+      const toMsLocal = (ts) => {
+        if (!ts) return 0;
+        if (typeof ts.toMillis === 'function') return ts.toMillis();
+        if (typeof ts._seconds === 'number') return ts._seconds * 1000;
+        const m = new Date(ts).getTime();
+        return Number.isNaN(m) ? 0 : m;
+      };
+      const startMs = toMsLocal(after.activated_at || after.enrolled_at || after.created_at);
+      const deadlineMs = after.on_time_deadline_at
+        ? toMsLocal(after.on_time_deadline_at)
+        : (startMs > 0 ? startMs + durationDays * 86400000 : 0);
+      const completedMs = toMsLocal(after.completed_at) || Date.now();
+      const isOnTime = deadlineMs > 0 ? completedMs <= deadlineMs : true;
+
+      if (isOnTime) {
+        const crypto = require('crypto');
+        const voucherId = `${after.user_id}_${after.course_id}`;
+        const voucherRef = db.collection('tuition_vouchers').doc(voucherId);
+        const expiresAtTs = admin.firestore.Timestamp.fromMillis(completedMs + 7 * 86400000);
+        const hashSuffix = crypto.createHash('sha256').update(voucherId).digest('hex').slice(0, 6).toUpperCase();
+        const voucherCode = `TUITION10-${hashSuffix}`;
+
+        let createdVoucher = false;
+        await db.runTransaction(async (tx) => {
+          const vSnap = await tx.get(voucherRef);
+          if (!vSnap.exists) {
+            tx.set(voucherRef, {
+              user_id: after.user_id,
+              code: voucherCode,
+              discount_percent: 10,
+              source_course_id: after.course_id,
+              source_course_title: course.title || after.course_title || after.course_id,
+              completed_within_days: durationDays,
+              status: 'active',
+              is_withdrawable: false,
+              purpose: 'course_enrolment_only',
+              expires_at: expiresAtTs,
+              created_at: admin.firestore.FieldValue.serverTimestamp(),
+              updated_at: admin.firestore.FieldValue.serverTimestamp(),
+            });
+            createdVoucher = true;
+          }
+          tx.update(event.data.after.ref, {
+            duration_days: durationDays,
+            on_time_completed: true,
+            tuition_voucher_id: voucherId,
+            tuition_voucher_expires_at: expiresAtTs,
+          });
+        });
+
+        if (createdVoucher) {
+          await db.collection('notifications').add({
+            user_id: after.user_id,
+            type: 'reward',
+            title: '🎓 10% Tuition Credit Voucher Unlocked!',
+            message: `You completed ${course.title || after.course_id} within its ${durationDays}-day window! Your 10% discount voucher (${voucherCode}) for another course is in your Wallet and expires in 7 days (non-withdrawable).`,
+            read: false,
+            created_at: admin.firestore.FieldValue.serverTimestamp(),
+          });
+        }
+      } else {
+        await event.data.after.ref.update({
+          duration_days: durationDays,
+          on_time_completed: false,
+        });
+      }
+    } catch (voucherErr) {
+      console.error('[syncCourseCompletionXP:tuition-voucher]', voucherErr);
+    }
 
     let xpAmount = 0;
     let periodCredit = 0; 
@@ -4334,7 +4593,7 @@ async function deductReservedWalletOnApproval(db, paymentId, payData) {
   });
 }
 
-async function resolveCheckoutPricingAndWallet(db, uid, { courseId, isPremium = false, discountCode = null, useWallet = false }) {
+async function resolveCheckoutPricingAndWallet(db, uid, { courseId, isPremium = false, discountCode = null, tuitionVoucherId = null, useWallet = false }) {
   const [userSnap, settingsSnap, pendingWithdrawals] = await Promise.all([
     db.collection('users').doc(uid).get(),
     db.collection('settings').doc('platform').get(),
@@ -4398,15 +4657,65 @@ async function resolveCheckoutPricingAndWallet(db, uid, { courseId, isPremium = 
   let discountAmountNgn = 0;
   let appliedCode = null;
   let discountDocId = null;
+  let appliedTuitionVoucherId = null;
+  let appliedTuitionVoucherCode = null;
 
-  if (discountCode && typeof discountCode === 'string' && discountCode.trim()) {
-    const cleanCode = discountCode.trim().toUpperCase();
-    if (cleanCode === 'CHALLENGE20') {
+  const cleanCodeInput = (discountCode && typeof discountCode === 'string') ? discountCode.trim().toUpperCase() : '';
+  const hasExplicitVoucher = Boolean(tuitionVoucherId && typeof tuitionVoucherId === 'string' && tuitionVoucherId.trim());
+  const looksLikeVoucherCode = cleanCodeInput.startsWith('TUITION10-');
+
+  if (hasExplicitVoucher && cleanCodeInput && !looksLikeVoucherCode) {
+    throw new HttpsError('invalid-argument', 'A 10% Tuition Voucher cannot be combined with another promo code.');
+  }
+
+  if (hasExplicitVoucher || looksLikeVoucherCode) {
+    if (paymentType !== 'enrolment') {
+      throw new HttpsError('failed-precondition', '10% Tuition Vouchers apply only when enrolling in another course.');
+    }
+    let vSnap = null;
+    if (hasExplicitVoucher) {
+      const candidate = await db.collection('tuition_vouchers').doc(tuitionVoucherId.trim()).get();
+      if (candidate.exists) vSnap = candidate;
+    } else {
+      const qSnap = await db.collection('tuition_vouchers')
+        .where('user_id', '==', uid)
+        .where('code', '==', cleanCodeInput)
+        .limit(1)
+        .get();
+      if (!qSnap.empty) vSnap = qSnap.docs[0];
+    }
+
+    if (!vSnap || !vSnap.exists) {
+      throw new HttpsError('not-found', 'Selected 10% Tuition Voucher was not found.');
+    }
+    const vData = vSnap.data() || {};
+    if (vData.user_id !== uid) {
+      throw new HttpsError('permission-denied', 'This tuition voucher belongs to another account.');
+    }
+    if (vData.status !== 'active') {
+      throw new HttpsError('failed-precondition', 'This 10% Tuition Voucher has already been redeemed.');
+    }
+    const vExpiresMs = vData.expires_at?.toMillis
+      ? vData.expires_at.toMillis()
+      : (vData.expires_at ? new Date(vData.expires_at).getTime() : 0);
+    if (!vExpiresMs || vExpiresMs <= Date.now()) {
+      throw new HttpsError('failed-precondition', 'This 7-day 10% Tuition Voucher has expired.');
+    }
+    if (String(vData.source_course_id || '').toLowerCase() === String(resolvedCourseId || '').toLowerCase()) {
+      throw new HttpsError('failed-precondition', '10% Tuition Vouchers can only be applied toward another course.');
+    }
+
+    discountAmountNgn = Math.round((originalPriceNgn * (Number(vData.discount_percent) || 10)) / 100);
+    appliedTuitionVoucherId = vSnap.id;
+    appliedTuitionVoucherCode = vData.code || cleanCodeInput;
+    appliedCode = appliedTuitionVoucherCode;
+  } else if (cleanCodeInput) {
+    if (cleanCodeInput === 'CHALLENGE20') {
       discountAmountNgn = Math.round(originalPriceNgn * 0.2);
       appliedCode = 'CHALLENGE20';
     } else {
       const dSnap = await db.collection('discount_codes')
-        .where('code', '==', cleanCode)
+        .where('code', '==', cleanCodeInput)
         .where('status', '==', 'active')
         .limit(1)
         .get();
@@ -4420,7 +4729,7 @@ async function resolveCheckoutPricingAndWallet(db, uid, { courseId, isPremium = 
         const isNotExpired = !expiresAtMs || expiresAtMs > Date.now();
         if (isNotExhausted && isNotExpired) {
           discountDocId = dDoc.id;
-          appliedCode = cleanCode;
+          appliedCode = cleanCodeInput;
           if (dData.type === 'percentage') {
             discountAmountNgn = Math.round((originalPriceNgn * (Number(dData.value) || 0)) / 100);
           } else {
@@ -4461,6 +4770,8 @@ async function resolveCheckoutPricingAndWallet(db, uid, { courseId, isPremium = 
     discountAmountNgn,
     appliedCode,
     discountDocId,
+    tuitionVoucherId: appliedTuitionVoucherId,
+    tuitionVoucherCode: appliedTuitionVoucherCode,
     netPaidNgn,
     netFullUsd,
     walletApplied,
@@ -4474,7 +4785,7 @@ exports.completeWalletCheckout = onCall(async (request) => {
     throw new HttpsError('unauthenticated', 'You must be signed in.');
   }
   const uid = request.auth.uid;
-  const { mode = 'wallet_full', courseId, isPremium = false, discountCode = null, proofUrl = '' } = request.data || {};
+  const { mode = 'wallet_full', courseId, isPremium = false, discountCode = null, tuitionVoucherId = null, proofUrl = '' } = request.data || {};
   const db = admin.firestore();
   const crypto = require('crypto');
 
@@ -4482,6 +4793,7 @@ exports.completeWalletCheckout = onCall(async (request) => {
     courseId,
     isPremium,
     discountCode,
+    tuitionVoucherId,
     useWallet: true
   });
 
@@ -4500,8 +4812,12 @@ exports.completeWalletCheckout = onCall(async (request) => {
     const userRef = db.collection('users').doc(uid);
 
     await db.runTransaction(async (tx) => {
-      const uSnap = await tx.get(userRef);
+      const vRef = pricing.tuitionVoucherId ? db.collection('tuition_vouchers').doc(pricing.tuitionVoucherId) : null;
+      const [uSnap, vSnap] = await Promise.all([tx.get(userRef), vRef ? tx.get(vRef) : Promise.resolve(null)]);
       if (!uSnap.exists) throw new HttpsError('not-found', 'User not found.');
+      if (vRef && (!vSnap || !vSnap.exists || vSnap.data()?.status !== 'active')) {
+        throw new HttpsError('failed-precondition', 'This 10% Tuition Voucher is no longer active.');
+      }
       const rawBal = Number(uSnap.data().wallet_balance || 0);
       const avail = Math.max(0, rawBal - pricing.pendingWithdrawals);
       if (avail < pricing.netPaidNgn) {
@@ -4537,6 +4853,8 @@ exports.completeWalletCheckout = onCall(async (request) => {
         discount_amount: pricing.discountAmountNgn,
         discount_code: pricing.appliedCode,
         discount_id: pricing.discountDocId,
+        tuition_voucher_id: pricing.tuitionVoucherId,
+        tuition_voucher_code: pricing.tuitionVoucherCode,
         total_amount: pricing.netPaidNgn,
         wallet_applied: pricing.netPaidNgn,
         wallet_deducted_done: true,
@@ -4557,6 +4875,15 @@ exports.completeWalletCheckout = onCall(async (request) => {
         tx.update(db.collection('discount_codes').doc(pricing.discountDocId), {
           uses_count: admin.firestore.FieldValue.increment(1),
           updated_at: admin.firestore.FieldValue.serverTimestamp()
+        });
+      }
+      if (vRef) {
+        tx.update(vRef, {
+          status: 'used',
+          used_for_course_id: pricing.resolvedCourseId,
+          used_payment_id: paymentRef.id,
+          used_at: admin.firestore.FieldValue.serverTimestamp(),
+          updated_at: admin.firestore.FieldValue.serverTimestamp(),
         });
       }
 
@@ -4609,6 +4936,8 @@ exports.completeWalletCheckout = onCall(async (request) => {
       discount_amount: pricing.discountAmountNgn,
       discount_code: pricing.appliedCode,
       discount_id: pricing.discountDocId,
+      tuition_voucher_id: pricing.tuitionVoucherId,
+      tuition_voucher_code: pricing.tuitionVoucherCode,
       total_amount: pricing.netPaidNgn,
       wallet_applied: pricing.walletApplied,
       wallet_deducted_done: false,
@@ -4668,7 +4997,7 @@ exports.initCryptoCheckout = onCall(async (request) => {
   }
 
   const uid = request.auth.uid;
-  const { courseId, isPremium = false, discountCode = null, returnOrigin = '', useWallet = false } = request.data || {};
+  const { courseId, isPremium = false, discountCode = null, tuitionVoucherId = null, returnOrigin = '', useWallet = false } = request.data || {};
   const db = admin.firestore();
   const crypto = require('crypto');
 
@@ -4676,6 +5005,7 @@ exports.initCryptoCheckout = onCall(async (request) => {
     courseId,
     isPremium,
     discountCode,
+    tuitionVoucherId,
     useWallet: Boolean(useWallet)
   });
 
@@ -4698,6 +5028,8 @@ exports.initCryptoCheckout = onCall(async (request) => {
     discount_amount: pricing.discountAmountNgn,
     discount_code: pricing.appliedCode,
     discount_id: pricing.discountDocId,
+    tuition_voucher_id: pricing.tuitionVoucherId,
+    tuition_voucher_code: pricing.tuitionVoucherCode,
     total_amount: pricing.netPaidNgn,
     wallet_applied: pricing.walletApplied,
     wallet_deducted_done: false,
@@ -4920,6 +5252,19 @@ exports.sofeCheckoutWebhook = onRequest({ region: 'europe-west1' }, async (req, 
           uses_count: admin.firestore.FieldValue.increment(1),
           updated_at: admin.firestore.FieldValue.serverTimestamp()
         });
+      }
+      if (payData.tuition_voucher_id) {
+        const tvRef = db.collection('tuition_vouchers').doc(String(payData.tuition_voucher_id));
+        const tvSnap = await tx.get(tvRef);
+        if (tvSnap.exists && tvSnap.data()?.status === 'active') {
+          tx.update(tvRef, {
+            status: 'used',
+            used_for_course_id: payData.course_id || '',
+            used_payment_id: paySnap.id,
+            used_at: admin.firestore.FieldValue.serverTimestamp(),
+            updated_at: admin.firestore.FieldValue.serverTimestamp(),
+          });
+        }
       }
 
       return { httpStatus: 200, body: { ok: true, confirmed: true } };

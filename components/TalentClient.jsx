@@ -302,12 +302,12 @@ export default function TalentClient() {
             <div className="section-tag" style={{ marginBottom: '1rem' }}>XP Tiers</div>
             <div className="xp-tiers">
               {[
-                { emoji: '🌱', name: 'Genesis Scout', sub: '0 – 499 XP — Earned on signup', pts: '0 XP' },
-                { emoji: '⚡', name: 'Validator', sub: '500 – 1,499 XP — Complete Foundation', pts: '500 XP' },
-                { emoji: '⚔️', name: 'Crypto Knight', sub: '1,500 – 3,999 XP', pts: '1,500 XP' },
-                { emoji: '🔥', name: 'Chain Architect', sub: '4,000 – 7,999 XP', pts: '4,000 XP' },
-                { emoji: '🏆', name: 'Protocol Master', sub: '8,000 – 14,999 XP', pts: '8,000 XP' },
-                { emoji: '👑', name: 'Node Sovereign', sub: '15,000+ XP — Top tier', pts: '15,000 XP' }
+                { emoji: <i className="fa-solid fa-seedling" style={{ color: '#34d399' }} aria-hidden="true" />, name: 'Genesis Scout', sub: '0 – 499 XP — Earned on signup', pts: '0 XP' },
+                { emoji: <i className="fa-solid fa-bolt" style={{ color: '#38bdf8' }} aria-hidden="true" />, name: 'Validator', sub: '500 – 1,499 XP — Complete Foundation', pts: '500 XP' },
+                { emoji: <i className="fa-solid fa-shield-halved" style={{ color: '#818cf8' }} aria-hidden="true" />, name: 'Crypto Knight', sub: '1,500 – 3,999 XP', pts: '1,500 XP' },
+                { emoji: <i className="fa-solid fa-fire" style={{ color: '#FF8A00' }} aria-hidden="true" />, name: 'Chain Architect', sub: '4,000 – 7,999 XP', pts: '4,000 XP' },
+                { emoji: <i className="fa-solid fa-trophy" style={{ color: '#fbbf24' }} aria-hidden="true" />, name: 'Protocol Master', sub: '8,000 – 14,999 XP', pts: '8,000 XP' },
+                { emoji: <i className="fa-solid fa-crown" style={{ color: '#f59e0b' }} aria-hidden="true" />, name: 'Node Sovereign', sub: '15,000+ XP — Top tier', pts: '15,000 XP' }
               ].map((tier, i) => (
                 <div className={`xp-tier-row${i === 0 ? ' current-tier' : ''}`} key={tier.name}>
                   <div className="xp-tier-emoji">{tier.emoji}</div>
@@ -331,25 +331,25 @@ export default function TalentClient() {
         <div className="steps-grid reveal" style={{ marginTop: '3rem' }}>
           <div className="step">
             <span className="step-number">01</span>
-            <div className="step-dot">&#128221;</div>
+            <div className="step-dot"><i className="fa-solid fa-pen-to-square" aria-hidden="true" /></div>
             <h4>Register Free</h4>
             <p>Sign up and get your unique referral link instantly. Choose your programme and secure your spot in the next cohort.</p>
           </div>
           <div className="step">
             <span className="step-number">02</span>
-            <div className="step-dot">&#128218;</div>
+            <div className="step-dot"><i className="fa-solid fa-book-open" aria-hidden="true" /></div>
             <h4>Learn &amp; Earn</h4>
             <p>Complete your modules at your pace. Share your referral link and earn 10% commission on every friend who joins.</p>
           </div>
           <div className="step">
             <span className="step-number">03</span>
-            <div className="step-dot">&#127891;</div>
+            <div className="step-dot"><i className="fa-solid fa-graduation-cap" aria-hidden="true" /></div>
             <h4>Get Certified</h4>
             <p>Pass your assessments and receive your Sofe Node certificate — verifiable on-chain and shareable directly to LinkedIn.</p>
           </div>
           <div className="step">
             <span className="step-number">04</span>
-            <div className="step-dot">&#128640;</div>
+            <div className="step-dot"><i className="fa-solid fa-rocket" aria-hidden="true" /></div>
             <h4>Launch Your Career</h4>
             <p>Access internship placements, the startup accelerator, and our partner ecosystem. Your Web3 career starts here.</p>
           </div>
@@ -364,12 +364,12 @@ export default function TalentClient() {
 
         <div className="badges-grid">
           {[
-            { emoji: '🌱', title: 'Genesis Scout', desc: 'Create your Sofe Node account. Welcome to the network — your journey begins here.', status: 'Earned on Signup', earned: true },
-            { emoji: '⚡', title: 'Validator', desc: 'Complete the Foundation Course & pass the exam. Earn 500 XP and unlock the full platform.', status: 'Unlockable', earned: false },
-            { emoji: '⚔️', title: 'Crypto Knight', desc: 'Complete 5 Academy modules across the platform. Requires Foundation cert.', status: 'Unlockable', earned: false },
-            { emoji: '🔥', title: 'Chain Architect', desc: 'Complete the full Career Track programme. Mastery recognised on-chain.', status: 'Unlockable', earned: false },
-            { emoji: '🏆', title: 'Node Operator', desc: 'Earn your Certified Blockchain Professional credential. The mark of a professional Sofian.', status: 'Unlockable', earned: false },
-            { emoji: '👑', title: 'Node Sovereign', desc: 'Reach 15,000+ Total XP. The highest rank in the Sofian ecosystem — earned, never given.', status: 'Unlockable', earned: false }
+            { emoji: <i className="fa-solid fa-seedling" style={{ color: '#34d399' }} aria-hidden="true" />, title: 'Genesis Scout', desc: 'Create your Sofe Node account. Welcome to the network — your journey begins here.', status: 'Earned on Signup', earned: true },
+            { emoji: <i className="fa-solid fa-bolt" style={{ color: '#38bdf8' }} aria-hidden="true" />, title: 'Validator', desc: 'Complete the Foundation Course & pass the exam. Earn 500 XP and unlock the full platform.', status: 'Unlockable', earned: false },
+            { emoji: <i className="fa-solid fa-shield-halved" style={{ color: '#818cf8' }} aria-hidden="true" />, title: 'Crypto Knight', desc: 'Complete 5 Academy modules across the platform. Requires Foundation cert.', status: 'Unlockable', earned: false },
+            { emoji: <i className="fa-solid fa-fire" style={{ color: '#FF8A00' }} aria-hidden="true" />, title: 'Chain Architect', desc: 'Complete the full Career Track programme. Mastery recognised on-chain.', status: 'Unlockable', earned: false },
+            { emoji: <i className="fa-solid fa-trophy" style={{ color: '#fbbf24' }} aria-hidden="true" />, title: 'Node Operator', desc: 'Earn your Certified Blockchain Professional credential. The mark of a professional Sofian.', status: 'Unlockable', earned: false },
+            { emoji: <i className="fa-solid fa-crown" style={{ color: '#f59e0b' }} aria-hidden="true" />, title: 'Node Sovereign', desc: 'Reach 15,000+ Total XP. The highest rank in the Sofian ecosystem — earned, never given.', status: 'Unlockable', earned: false }
           ].map((b) => (
             <div className={`badge-card reveal${!b.earned ? ' locked-badge' : ''}`} key={b.title}>
               <span className={`badge-status ${b.earned ? 'earned' : 'unlockable'}`}>{b.status}</span>

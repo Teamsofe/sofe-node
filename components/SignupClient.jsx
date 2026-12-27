@@ -25,21 +25,21 @@ const ACCOUNT_TYPES = [
   {
     key: 'sofian',
     label: 'User / Student',
-    icon: '🎓',
+    icon: <i className="fa-solid fa-graduation-cap" aria-hidden="true" />,
     desc: 'Learn Web3, earn commissions, and build your career.',
     role: 'student',
   },
   {
     key: 'partner_org',
     label: 'Partner',
-    icon: '🤝',
+    icon: <i className="fa-solid fa-handshake" aria-hidden="true" />,
     desc: 'Partner with Sofe Node to distribute services or collaborate.',
     role: 'partner',
   },
   {
     key: 'protocol',
     label: 'Web3 Brand / Protocol',
-    icon: '🌐',
+    icon: <i className="fa-solid fa-globe" aria-hidden="true" />,
     desc: 'Access our African node network for distribution and user acquisition.',
     role: 'partner',
   },
@@ -52,10 +52,10 @@ const BRAND_CONTENT = {
     heading: <>Learn, Earn &amp;<br />Build Your <em>Web3 Career.</em></>,
     subtitle: 'Join 5,000+ Africans who’ve used Sofe Node to break into blockchain. Your journey starts with one click.',
     benefits: [
-      { icon: '📚', color: 'blue', title: 'Subsidized Foundation Course', desc: 'Start with the Blockchain & Crypto Bootcamp — subsidized by our global partners.' },
-      { icon: '💰', color: 'orange', title: 'Earn While You Learn', desc: 'Unlock your referral link on graduation. Earn 10% direct & 5% indirect commission.' },
-      { icon: '🏆', color: 'green', title: 'Verified Certificates', desc: 'Download and share on-chain certificates to LinkedIn and your portfolio.' },
-      { icon: '🚀', color: 'blue', title: '6 Career Tracks', desc: 'Development, Data, Design, Management, Growth & AI — choose your specialisation.' },
+      { icon: <i className="fa-solid fa-book-open" aria-hidden="true" />, color: 'blue', title: 'Subsidized Foundation Course', desc: 'Start with the Blockchain & Crypto Bootcamp — subsidized by our global partners.' },
+      { icon: <i className="fa-solid fa-sack-dollar" aria-hidden="true" />, color: 'orange', title: 'Earn While You Learn', desc: 'Unlock your referral link on graduation. Earn 10% direct & 5% indirect commission.' },
+      { icon: <i className="fa-solid fa-trophy" aria-hidden="true" />, color: 'green', title: 'Verified Certificates', desc: 'Download and share on-chain certificates to LinkedIn and your portfolio.' },
+      { icon: <i className="fa-solid fa-rocket" aria-hidden="true" />, color: 'blue', title: '6 Career Tracks', desc: 'Development, Data, Design, Management, Growth & AI — choose your specialisation.' },
     ],
   },
   partner_org: {
@@ -63,9 +63,9 @@ const BRAND_CONTENT = {
     heading: <>Collaborate &amp;<br />Grow <em>Together.</em></>,
     subtitle: 'Become an official Sofe Node partner. Co-deliver services, share referral revenue, and expand your reach across African campuses.',
     benefits: [
-      { icon: '🤝', color: 'blue', title: 'Revenue Sharing', desc: 'Earn commissions through our 2-tier referral system as you bring users to the ecosystem.' },
-      { icon: '📡', color: 'orange', title: 'Node Network Access', desc: 'Plug into our university campus chapters across Nigeria for direct market reach.' },
-      { icon: '📊', color: 'green', title: 'Dashboard & Analytics', desc: 'Track your referrals, commissions, and partner metrics from a dedicated dashboard.' },
+      { icon: <i className="fa-solid fa-handshake" aria-hidden="true" />, color: 'blue', title: 'Revenue Sharing', desc: 'Earn commissions through our 2-tier referral system as you bring users to the ecosystem.' },
+      { icon: <i className="fa-solid fa-tower-broadcast" aria-hidden="true" />, color: 'orange', title: 'Node Network Access', desc: 'Plug into our university campus chapters across Nigeria for direct market reach.' },
+      { icon: <i className="fa-solid fa-chart-column" aria-hidden="true" />, color: 'green', title: 'Dashboard & Analytics', desc: 'Track your referrals, commissions, and partner metrics from a dedicated dashboard.' },
     ],
   },
   protocol: {
@@ -73,9 +73,9 @@ const BRAND_CONTENT = {
     heading: <>Distribute in<br />the <em>African Market.</em></>,
     subtitle: 'Get active users, on-chain volume, and deep market penetration through our university node network. We deliver outcomes, not impressions.',
     benefits: [
-      { icon: '🚀', color: 'blue', title: 'User Acquisition', desc: 'We activate verified student ambassadors who become your first power users across campuses.' },
-      { icon: '🎯', color: 'orange', title: 'Bounty Programmes', desc: 'Deploy bounties across our XP system and engage 5,000+ active Sofians.' },
-      { icon: '📈', color: 'green', title: 'Measurable Outcomes', desc: 'Every engagement is measured in active wallets, trading volume, and user retention.' },
+      { icon: <i className="fa-solid fa-rocket" aria-hidden="true" />, color: 'blue', title: 'User Acquisition', desc: 'We activate verified student ambassadors who become your first power users across campuses.' },
+      { icon: <i className="fa-solid fa-bullseye" aria-hidden="true" />, color: 'orange', title: 'Bounty Programmes', desc: 'Deploy bounties across our XP system and engage 5,000+ active Sofians.' },
+      { icon: <i className="fa-solid fa-chart-line" aria-hidden="true" />, color: 'green', title: 'Measurable Outcomes', desc: 'Every engagement is measured in active wallets, trading volume, and user retention.' },
     ],
   },
 };
@@ -462,7 +462,7 @@ export default function SignupClient() {
         <link rel="stylesheet" href="/css/signup.css" />
         <div className="auth-page" style={{ justifyContent: 'center', alignItems: 'center', minHeight: '85vh', padding: '2rem 5vw' }}>
           <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: '16px', padding: '3rem 2.5rem', maxWidth: '520px', width: '100%', textAlign: 'center' }}>
-            <div style={{ fontSize: '3.5rem', marginBottom: '1rem' }}>🎉</div>
+            <div style={{ fontSize: '3.5rem', marginBottom: '1rem', color: '#10b981' }}><i className="fa-solid fa-circle-check" aria-hidden="true" /></div>
             <h2 style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--white)', marginBottom: '.5rem' }}>Welcome to Sofe Group!</h2>
             <p style={{ color: 'var(--muted)', fontSize: '.9rem', lineHeight: 1.6, marginBottom: '1.5rem' }}>
               Your {successLabel} account has been successfully created. We&apos;ve sent a verification link to <strong style={{ color: 'var(--white)' }}>{createdUser.email}</strong>.
@@ -478,9 +478,9 @@ export default function SignupClient() {
               color: 'var(--white)',
               textAlign: 'left'
             }}>
-              <div>📍 <strong>Location:</strong> {createdUser.state ? `${createdUser.state}, ` : ''}{createdUser.country || 'Nigeria'}</div>
+              <div><i className="fa-solid fa-location-dot" style={{ color: '#FF8A00' }} aria-hidden="true" /> <strong>Location:</strong> {createdUser.state ? `${createdUser.state}, ` : ''}{createdUser.country || 'Nigeria'}</div>
               {createdUser.node_label && (
-                <div style={{ marginTop: '0.35rem' }}>🏛️ <strong>Campus Node:</strong> {createdUser.node_label}</div>
+                <div style={{ marginTop: '0.35rem' }}><i className="fa-solid fa-landmark" style={{ color: '#6b8cff' }} aria-hidden="true" /> <strong>Campus Node:</strong> {createdUser.node_label}</div>
               )}
             </div>
 
@@ -492,7 +492,7 @@ export default function SignupClient() {
                   rel="noopener noreferrer"
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '.6rem', background: '#25D366', color: '#062f1a', textDecoration: 'none', fontWeight: 800, fontSize: '.95rem', padding: '.9rem 1.8rem', borderRadius: '50px', boxShadow: '0 4px 15px rgba(37,211,102,0.3)' }}
                 >
-                  <span>💬</span> Join Your Campus WhatsApp Node
+                  <i className="fa-brands fa-whatsapp" aria-hidden="true" /> Join Your Campus WhatsApp Node
                 </a>
               </div>
             ) : null}
@@ -508,7 +508,7 @@ export default function SignupClient() {
             }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.4rem', flexWrap: 'wrap', gap: '0.4rem' }}>
                 <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#FF8A00', textTransform: 'uppercase' }}>
-                  ⚡ 24-Hour Limited Reward
+                  <i className="fa-solid fa-bolt" aria-hidden="true" /> 24-Hour Limited Reward
                 </span>
                 <span style={{
                   fontSize: '0.72rem',
@@ -519,7 +519,7 @@ export default function SignupClient() {
                   padding: '0.15rem 0.5rem',
                   borderRadius: 8
                 }}>
-                  ⏱ Expires in 24:00:00
+                  <i className="fa-regular fa-clock" aria-hidden="true" /> Expires in 24:00:00
                 </span>
               </div>
               <div style={{ fontSize: '1rem', fontWeight: 800, color: '#fff', marginBottom: '0.3rem' }}>
@@ -548,7 +548,7 @@ export default function SignupClient() {
                   marginBottom: '0.5rem'
                 }}
               >
-                <span>🎓</span> Enroll with 20% Discount (Become Validated) →
+                <i className="fa-solid fa-graduation-cap" aria-hidden="true" /> Enroll with 20% Discount (Become Validated) <i className="fa-solid fa-arrow-right" aria-hidden="true" />
               </Link>
             </div>
 
@@ -594,11 +594,11 @@ export default function SignupClient() {
             </div>
 
             <div className="xp-strip" style={{ marginTop: '2.5rem' }}>
-              <span className="xp-chip">🌱 Genesis Scout</span>
-              <span className="xp-chip">⚡ Validator</span>
-              <span className="xp-chip">⚔️ Crypto Knight</span>
-              <span className="xp-chip">🔥 Chain Architect</span>
-              <span className="xp-chip">👑 Node Sovereign</span>
+              <span className="xp-chip"><i className="fa-solid fa-seedling" style={{ color: '#34d399' }} aria-hidden="true" /> Genesis Scout</span>
+              <span className="xp-chip"><i className="fa-solid fa-bolt" style={{ color: '#38bdf8' }} aria-hidden="true" /> Validator</span>
+              <span className="xp-chip"><i className="fa-solid fa-shield-halved" style={{ color: '#818cf8' }} aria-hidden="true" /> Crypto Knight</span>
+              <span className="xp-chip"><i className="fa-solid fa-fire" style={{ color: '#FF8A00' }} aria-hidden="true" /> Chain Architect</span>
+              <span className="xp-chip"><i className="fa-solid fa-crown" style={{ color: '#fbbf24' }} aria-hidden="true" /> Node Sovereign</span>
             </div>
           </div>
         </div>
@@ -611,7 +611,7 @@ export default function SignupClient() {
                 <img src="/images/Nodes/SofeLogoHome.png" alt="Sofe Node" style={{ height: '38px', width: 'auto' }} />
               </Link>
             </div>
-            <h2 className="auth-form-title">Create your account 🚀</h2>
+            <h2 className="auth-form-title">Create your account <i className="fa-solid fa-rocket" style={{ color: '#FF8A00' }} aria-hidden="true" /></h2>
             <p className="auth-form-sub">Already have an account? <Link href="/login">Log in here</Link></p>
 
             {isChallengeVisitor && (
@@ -627,7 +627,7 @@ export default function SignupClient() {
                 alignItems: 'center',
                 gap: '0.6rem'
               }}>
-                <span style={{ fontSize: '1.1rem' }}>⚔️</span>
+                <span style={{ fontSize: '1.1rem' }}><i className="fa-solid fa-shield-halved" aria-hidden="true" /></span>
                 <span>
                   <strong>Peer Challenge Verified:</strong> Your <strong>+15 XP</strong> and <strong>24-hour 20% discount</strong> on the Foundational Web3 Course will activate immediately upon signup!
                 </span>
@@ -734,7 +734,7 @@ export default function SignupClient() {
 
             {errorMsg && (
               <div style={{ background: 'rgba(239,68,68,.12)', border: '1px solid rgba(239,68,68,.3)', borderRadius: '8px', padding: '.8rem 1rem', color: '#f87171', fontSize: '.85rem', marginBottom: '1.2rem', display: 'flex', alignItems: 'center', gap: '.6rem' }}>
-                <span>⚠️</span> <span>{errorMsg}</span>
+                <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> <span>{errorMsg}</span>
               </div>
             )}
 
@@ -822,7 +822,7 @@ export default function SignupClient() {
                         onClick={() => setShowPassword(!showPassword)}
                         style={{ position: 'absolute', right: '0.9rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: '1rem' }}
                       >
-                        {showPassword ? '🙈' : '👁️'}
+                        {showPassword ? <i className="fa-solid fa-eye-slash" aria-hidden="true" /> : <i className="fa-solid fa-eye" aria-hidden="true" />}
                       </button>
                     </div>
                   </div>
@@ -844,7 +844,7 @@ export default function SignupClient() {
                           onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                           style={{ position: 'absolute', right: '0.9rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: '1rem' }}
                         >
-                          {showConfirmPassword ? '🙈' : '👁️'}
+                          {showConfirmPassword ? <i className="fa-solid fa-eye-slash" aria-hidden="true" /> : <i className="fa-solid fa-eye" aria-hidden="true" />}
                         </button>
                       </div>
                     </div>
@@ -1083,7 +1083,7 @@ export default function SignupClient() {
                       disabled={loading}
                       style={{ flex: 1, background: 'linear-gradient(135deg, #FF8A00, #E07800)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer', padding: '.85rem', fontSize: '.95rem', boxShadow: '0 4px 16px rgba(255,138,0,0.35)' }}
                     >
-                      {loading ? 'Creating Account…' : 'Create Free Account 🚀'}
+                      {loading ? 'Creating Account…' : <>Create Free Account <i className="fa-solid fa-rocket" aria-hidden="true" /></>}
                     </button>
                   </div>
                 </div>

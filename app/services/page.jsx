@@ -33,7 +33,7 @@ export default function ServicesPage() {
             boxShadow: '0 12px 36px rgba(0,0,0,0.5)'
           }}>
             <div>
-              <div style={{ fontSize: '2.5rem', marginBottom: '1rem' }}>🎓</div>
+              <div style={{ fontSize: '2.5rem', marginBottom: '1rem', color: '#6b8cff' }}><i className="fa-solid fa-graduation-cap" aria-hidden="true" /></div>
               <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#fff', marginBottom: '0.8rem' }}>
                 For Emerging Talent
               </h2>
@@ -77,7 +77,7 @@ export default function ServicesPage() {
             boxShadow: '0 12px 36px rgba(0,0,0,0.5)'
           }}>
             <div>
-              <div style={{ fontSize: '2.5rem', marginBottom: '1rem' }}>🌐</div>
+              <div style={{ fontSize: '2.5rem', marginBottom: '1rem', color: '#FF8A00' }}><i className="fa-solid fa-globe" aria-hidden="true" /></div>
               <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#fff', marginBottom: '0.8rem' }}>
                 For Ecosystems & Protocols
               </h2>

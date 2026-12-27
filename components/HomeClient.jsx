@@ -220,9 +220,9 @@ export default function HomeClient() {
             <p className="body-text" style={{ marginBottom: '1.8rem' }}>High-quality blockchain education, heavily subsidized by our global partners.</p>
             <div className="feature-grid">
               {[
-                { icon: '🎓', title: 'Industry-Standard Skills', body: 'From DeFi trading to Smart Contract development. Learn skills that are actually in demand globally.' },
-                { icon: '💰', title: 'Subsidized Tuition', body: 'Our partners cover up to 80% of your fees. World-class training at a fraction of the real cost.' },
-                { icon: '🔗', title: 'Sofian Partner Program', body: 'Earn 10–20% cash commissions by referring friends. Fund your education while you study.' },
+                { icon: <i className="fa-solid fa-graduation-cap" aria-hidden="true" />, title: 'Industry-Standard Skills', body: 'From DeFi trading to Smart Contract development. Learn skills that are actually in demand globally.' },
+                { icon: <i className="fa-solid fa-sack-dollar" aria-hidden="true" />, title: 'Subsidized Tuition', body: 'Our partners cover up to 80% of your fees. World-class training at a fraction of the real cost.' },
+                { icon: <i className="fa-solid fa-link" aria-hidden="true" />, title: 'Sofian Partner Program', body: 'Earn 10–20% cash commissions by referring friends. Fund your education while you study.' },
               ].map(({ icon, title, body }) => (
                 <div className="feat-card" key={title}>
                   <div className="feat-icon">{icon}</div>
@@ -247,9 +247,9 @@ export default function HomeClient() {
             </p>
             <div className="feature-grid">
               {[
-                { icon: '🌍', title: 'Market Distribution Nodes', body: 'Plug your product into our campus node networks for instant market penetration, liquidity, and user adoption.' },
-                { icon: '✅', title: 'Verified Talent Pipeline', body: 'We process raw talent through our bootcamps, outputting verified developers and traders ready for your ecosystem.' },
-                { icon: '📊', title: 'Proven Track Record', body: '$12M+ trading volume, 800+ users, $30K+ liquidity delivered for CoinW in one activation cycle.' },
+                { icon: <i className="fa-solid fa-globe" aria-hidden="true" />, title: 'Market Distribution Nodes', body: 'Plug your product into our campus node networks for instant market penetration, liquidity, and user adoption.' },
+                { icon: <i className="fa-solid fa-circle-check" style={{ color: '#10b981' }} aria-hidden="true" />, title: 'Verified Talent Pipeline', body: 'We process raw talent through our bootcamps, outputting verified developers and traders ready for your ecosystem.' },
+                { icon: <i className="fa-solid fa-chart-column" aria-hidden="true" />, title: 'Proven Track Record', body: '$12M+ trading volume, 800+ users, $30K+ liquidity delivered for CoinW in one activation cycle.' },
               ].map(({ icon, title, body }) => (
                 <div className="feat-card" key={title}>
                   <div className="feat-icon">{icon}</div>
@@ -275,10 +275,10 @@ export default function HomeClient() {
               Africa&apos;s premier Web3 talent and partnership event. BCE brings together blockchain professionals, protocols, investors, and developers for a full day of panels, demos, and career opportunities.
             </p>
             {[
-              { icon: '🎙️', title: 'Industry Panels & Keynotes', body: 'Top voices in African and global Web3 on stage — live and streamed.' },
-              { icon: '🏢', title: 'Sponsor Exhibition Floor', body: 'Get your brand in front of a high-value, pre-qualified Web3 audience.' },
-              { icon: '💼', title: 'Career Fair & Hiring Booths', body: 'Connect directly with verified Sofian talent ready for internships and roles.' },
-              { icon: '🌍', title: 'Visibility Across All Node Networks', body: 'Amplified exposure across all campus nodes and our full digital community.' },
+              { icon: <i className="fa-solid fa-microphone-lines" aria-hidden="true" />, title: 'Industry Panels & Keynotes', body: 'Top voices in African and global Web3 on stage — live and streamed.' },
+              { icon: <i className="fa-solid fa-building" aria-hidden="true" />, title: 'Sponsor Exhibition Floor', body: 'Get your brand in front of a high-value, pre-qualified Web3 audience.' },
+              { icon: <i className="fa-solid fa-briefcase" aria-hidden="true" />, title: 'Career Fair & Hiring Booths', body: 'Connect directly with verified Sofian talent ready for internships and roles.' },
+              { icon: <i className="fa-solid fa-globe" aria-hidden="true" />, title: 'Visibility Across All Node Networks', body: 'Amplified exposure across all campus nodes and our full digital community.' },
             ].map(({ icon, title, body }) => (
               <div className="bce-feature" key={title}>
                 <div className="bce-icon">{icon}</div>
@@ -305,9 +305,9 @@ export default function HomeClient() {
                 </div>
                 <div className="bce-tiers">
                   <div className="bce-tier-label">Sponsorship Tiers</div>
-                  <div className="bce-tier gold"><span className="name">🥇 Title Sponsor</span><span className="desc">Full brand ownership</span></div>
-                  <div className="bce-tier silver"><span className="name">🥈 Gold Sponsor</span><span className="desc">Stage + exhibition</span></div>
-                  <div className="bce-tier bronze"><span className="name">🥉 Community Sponsor</span><span className="desc">Node network exposure</span></div>
+                  <div className="bce-tier gold"><span className="name"><i className="fa-solid fa-medal" style={{ color: '#fbbf24' }} aria-hidden="true" /> Title Sponsor</span><span className="desc">Full brand ownership</span></div>
+                  <div className="bce-tier silver"><span className="name"><i className="fa-solid fa-medal" style={{ color: '#94a3b8' }} aria-hidden="true" /> Gold Sponsor</span><span className="desc">Stage + exhibition</span></div>
+                  <div className="bce-tier bronze"><span className="name"><i className="fa-solid fa-medal" style={{ color: '#d97706' }} aria-hidden="true" /> Community Sponsor</span><span className="desc">Node network exposure</span></div>
                 </div>
                 <Link href="/bce" className="btn-primary orange" style={{ width: '100%', display: 'block', textAlign: 'center' }}>See Full Event Deck &rarr;</Link>
               </div>
@@ -342,8 +342,13 @@ export default function HomeClient() {
             </div>
             <div className="dash-body">
               <div className="dash-sidebar">
-                {['📚 Classroom', '💼 Business', '💳 Wallet', '🏆 Hall of Fame'].map((tab, i) => (
-                  <div key={tab} className={`dash-tab${i === 0 ? ' active' : ''}`}>{tab}</div>
+                {[
+                  { fa: 'fa-solid fa-book-open', text: 'Classroom' },
+                  { fa: 'fa-solid fa-briefcase', text: 'Business' },
+                  { fa: 'fa-solid fa-wallet', text: 'Wallet' },
+                  { fa: 'fa-solid fa-trophy', text: 'Hall of Fame' },
+                ].map((tab, i) => (
+                  <div key={tab.text} className={`dash-tab${i === 0 ? ' active' : ''}`}><i className={tab.fa} aria-hidden="true" /> {tab.text}</div>
                 ))}
               </div>
               <div className="dash-content">
@@ -355,7 +360,7 @@ export default function HomeClient() {
                 </div>
                 <div className="dash-prog-label">DeFi Fundamentals &middot; Module 4/6</div>
                 <div className="dash-prog-bar"><div className="dash-prog-fill" /></div>
-                <div className="dash-badge">🎗️ Next Badge: Crypto Knight — Complete 2 more modules</div>
+                <div className="dash-badge"><i className="fa-solid fa-award" style={{ color: '#FF8A00' }} aria-hidden="true" /> Next Badge: Crypto Knight — Complete 2 more modules</div>
               </div>
             </div>
           </div>
@@ -370,11 +375,11 @@ export default function HomeClient() {
         <div className="partners-slider reveal">
           <div className="partners-track">
             {[
-              { icon: '🏛️', name: 'Enugu Blockchain Week', type: 'Event Partner' },
-              { icon: '🦁', name: 'Lion Science Park', type: 'Innovation Hub' },
-              { icon: '🚀', name: 'Roar Hub Nigeria', type: 'Startup Hub' },
-              { icon: '🎪', name: 'All Crypto Event', type: 'Event Partner' },
-              { icon: '🌐', name: 'The Web3Tribe', type: 'Community Partner' },
+              { icon: <i className="fa-solid fa-landmark" aria-hidden="true" />, name: 'Enugu Blockchain Week', type: 'Event Partner' },
+              { icon: <i className="fa-solid fa-shield-halved" aria-hidden="true" />, name: 'Lion Science Park', type: 'Innovation Hub' },
+              { icon: <i className="fa-solid fa-rocket" aria-hidden="true" />, name: 'Roar Hub Nigeria', type: 'Startup Hub' },
+              { icon: <i className="fa-solid fa-calendar-check" aria-hidden="true" />, name: 'All Crypto Event', type: 'Event Partner' },
+              { icon: <i className="fa-solid fa-globe" aria-hidden="true" />, name: 'The Web3Tribe', type: 'Community Partner' },
             ].flatMap((p, i) => [
               <div className="partner-card" key={`${p.name}-a`}>
                 <div className="partner-logo-wrap">{p.icon}</div>

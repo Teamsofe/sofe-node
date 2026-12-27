@@ -20,10 +20,10 @@ export default function BceClient() {
   }, []);
 
   const tracks = [
-    { icon: '💻', title: 'Engineering & Dev', desc: 'Smart contracts, dApp security, architecture workshops with leading protocol core devs.' },
-    { icon: '📈', title: 'DeFi & Trading', desc: 'Market making, on-chain liquidity, derivatives trading, and algorithmic models.' },
-    { icon: '🤝', title: 'Community & Ecosystem', desc: 'Growth strategies, developer relations, campus node leadership in African markets.' },
-    { icon: '🏛', title: 'Governance & DAOs', desc: 'Decentralized decision-making, tokenomics, legal frameworks, and treasury management.' },
+    { icon: <i className="fa-solid fa-laptop-code" aria-hidden="true" />, title: 'Engineering & Dev', desc: 'Smart contracts, dApp security, architecture workshops with leading protocol core devs.' },
+    { icon: <i className="fa-solid fa-chart-line" aria-hidden="true" />, title: 'DeFi & Trading', desc: 'Market making, on-chain liquidity, derivatives trading, and algorithmic models.' },
+    { icon: <i className="fa-solid fa-handshake" aria-hidden="true" />, title: 'Community & Ecosystem', desc: 'Growth strategies, developer relations, campus node leadership in African markets.' },
+    { icon: <i className="fa-solid fa-landmark" aria-hidden="true" />, title: 'Governance & DAOs', desc: 'Decentralized decision-making, tokenomics, legal frameworks, and treasury management.' },
   ];
 
   const tickets = [
@@ -40,7 +40,7 @@ export default function BceClient() {
       <section className="bce-hero" id="bce-hero" style={{ padding: '8rem 5vw 4rem', textAlign: 'center' }}>
         <div style={{ maxWidth: '850px', margin: '0 auto' }}>
           <div className="bce-badge" style={{ display: 'inline-block', background: 'rgba(255,138,0,.15)', color: 'var(--orange)', border: '1px solid rgba(255,138,0,.3)', borderRadius: '20px', padding: '.4rem 1.2rem', fontSize: '.8rem', fontWeight: 700, marginBottom: '1.2rem' }}>
-            🔥 Annual Flagship Event &middot; 2026 Edition
+            <i className="fa-solid fa-fire" aria-hidden="true" /> Annual Flagship Event &middot; 2026 Edition
           </div>
           <h1 className="bce-h1" style={{ fontSize: 'clamp(2.5rem, 5vw, 4rem)', fontWeight: 800, lineHeight: 1.15 }}>
             Blockchain <br /><span style={{ color: 'var(--blue)' }}>Career</span> <span style={{ color: 'var(--orange)' }}>Expo 2026</span>
@@ -73,7 +73,7 @@ export default function BceClient() {
             <a href="#tickets" className="btn-primary" style={{ padding: '.8rem 1.8rem', background: 'var(--orange)', color: '#000', borderRadius: '8px', fontWeight: 700, textDecoration: 'none' }}>Get Your Ticket</a>
             <a href="#tracks" className="btn-outline" style={{ padding: '.8rem 1.8rem', border: '1px solid var(--border)', color: 'var(--white)', borderRadius: '8px', fontWeight: 600, textDecoration: 'none' }}>View Tracks</a>
           </div>
-          <p style={{ marginTop: '1.2rem', fontSize: '.78rem', color: 'var(--muted)' }}>📍 University of Nigeria, Nsukka &amp; Virtual &middot; November 2026</p>
+          <p style={{ marginTop: '1.2rem', fontSize: '.78rem', color: 'var(--muted)' }}><i className="fa-solid fa-location-dot" style={{ color: 'var(--orange)' }} aria-hidden="true" /> University of Nigeria, Nsukka &amp; Virtual &middot; November 2026</p>
         </div>
       </section>
 

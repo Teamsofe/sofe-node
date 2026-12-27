@@ -165,7 +165,7 @@ export default function ContactClient() {
           {/* CONTACT INFO */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', justifyContent: 'center' }}>
             <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: '10px', padding: '1.8rem' }}>
-              <div style={{ color: 'var(--orange)', fontSize: '1.5rem', marginBottom: '.6rem' }}>📍</div>
+              <div style={{ color: 'var(--orange)', fontSize: '1.5rem', marginBottom: '.6rem' }}><i className="fa-solid fa-location-dot" aria-hidden="true" /></div>
               <h4 style={{ color: 'var(--white)', fontSize: '1.1rem', marginBottom: '.4rem' }}>Headquarters &amp; Hub</h4>
               <p style={{ color: 'var(--muted)', fontSize: '.88rem', lineHeight: 1.6 }}>
                 Sofe Group &middot; Lion Science Park, University of Nigeria, Nsukka, Enugu State, Nigeria.
@@ -173,7 +173,7 @@ export default function ContactClient() {
             </div>
 
             <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: '10px', padding: '1.8rem' }}>
-              <div style={{ color: 'var(--blue)', fontSize: '1.5rem', marginBottom: '.6rem' }}>✉️</div>
+              <div style={{ color: 'var(--blue)', fontSize: '1.5rem', marginBottom: '.6rem' }}><i className="fa-solid fa-envelope" aria-hidden="true" /></div>
               <h4 style={{ color: 'var(--white)', fontSize: '1.1rem', marginBottom: '.4rem' }}>Direct Email</h4>
               <p style={{ color: 'var(--muted)', fontSize: '.88rem', lineHeight: 1.6 }}>
                 General inquiries: <a href="mailto:info@node.sofegroup.com" style={{ color: 'var(--blue)', textDecoration: 'none' }}>info@node.sofegroup.com</a><br />
@@ -182,7 +182,7 @@ export default function ContactClient() {
             </div>
 
             <div style={{ background: 'var(--panel)', border: '1px solid var(--border)', borderRadius: '10px', padding: '1.8rem' }}>
-              <div style={{ color: '#10b981', fontSize: '1.5rem', marginBottom: '.6rem' }}>💬</div>
+              <div style={{ color: '#10b981', fontSize: '1.5rem', marginBottom: '.6rem' }}><i className="fa-solid fa-comments" aria-hidden="true" /></div>
               <h4 style={{ color: 'var(--white)', fontSize: '1.1rem', marginBottom: '.4rem' }}>Community Channels</h4>
               <p style={{ color: 'var(--muted)', fontSize: '.88rem', lineHeight: 1.6 }}>
                 Join our regional Telegram &amp; WhatsApp campus nodes for daily announcements, bounties, and community sessions.

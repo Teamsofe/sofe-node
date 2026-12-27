@@ -42,7 +42,7 @@ export default function JoinRedirectClient({ slug }) {
   return (
     <div style={{ minHeight: '100vh', background: '#040810', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Poppins, sans-serif' }}>
       <div style={{ textAlign: 'center', padding: '2rem' }}>
-        <div style={{ fontSize: '2.5rem', marginBottom: '1rem', animation: 'spin 1.5s infinite linear' }}>🏛</div>
+        <div style={{ fontSize: '2.5rem', marginBottom: '1rem', color: '#FF8A00' }}><i className="fa-solid fa-landmark fa-pulse" aria-hidden="true" /></div>
         <h2 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '0.4rem' }}>{status}</h2>
         <p style={{ color: 'rgba(200,215,240,0.6)', fontSize: '0.8rem' }}>Please wait while we establish your node handshake.</p>
       </div>

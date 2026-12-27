@@ -7,57 +7,188 @@
 <link rel="icon" href="./images/favicon.ico" type="image/x-icon" />
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css"/>
 <link rel="stylesheet" href="./css/admin-dashboard-v2.css"/>
 <style>
-/* --- INJECTED MOBILE RESPONSIVENESS --- */
+/* --- MOBILE ADMIN LAUNCHER GRID (<= 768px) & RESPONSIVENESS --- */
+#mobileAdminHub { display: none; }
+#mobHubBackBtn {
+  display: none;
+  background: rgba(255,255,255,0.18);
+  border: none;
+  color: #fff;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
 @media (max-width: 768px) {
-  .sidebar {
-    position: fixed !important;
-    bottom: 0 !important;
-    top: auto !important;
-    left: 0 !important;
-    width: 100vw !important;
-    height: auto !important;
-    flex-direction: row !important;
-    overflow-x: auto !important;
-    border-right: none !important;
-    border-top: 1px solid var(--border) !important;
-    padding: 0.5rem !important;
-    z-index: 9999 !important;
-    background: #080E1A !important;
-  }
-  .sb-toggle, .sb-logo, .role-pill, .sb-bottom { display: none !important; }
-  .sb-nav {
-    display: flex !important;
-    flex-direction: row !important;
-    align-items: center !important;
-    gap: 1rem !important;
-    padding: 0 0.5rem !important;
-    overflow-y: hidden !important;
-    overflow-x: auto !important;
-  }
-  .sb-item {
-    display: flex !important;
-    flex-direction: column !important;
-    padding: 0.5rem !important;
-    min-width: 65px !important;
-    border-radius: 8px !important;
-    justify-content: center !important;
-    background: rgba(255,255,255,0.05) !important;
+  .sidebar { display: none !important; }
+  .main { margin-left: 0 !important; padding: 0 !important; padding-bottom: 32px !important; width: 100%; }
+  .topbar {
+    background: linear-gradient(135deg, #FF7300, #E05200) !important;
     border: none !important;
+    border-radius: 0 !important;
+    padding: 0.85rem 1rem !important;
+    margin-bottom: 0.9rem !important;
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 90 !important;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.35);
   }
-  .sb-item.active {
-    background: var(--blue) !important;
-  }
-  .sb-icon { font-size: 1.4rem !important; margin: 0 !important; }
-  .sb-label { display: none !important; }
-  .main { margin-left: 0 !important; padding: 0.5rem !important; padding-bottom: 90px !important; }
-  .topbar { border-radius: 12px !important; padding: 0.8rem 1rem !important; margin-bottom: 1rem !important; }
-  .stats-grid, .demo-grid, .analytics-grid { grid-template-columns: 1fr !important; }
+  .topbar-title { color: #fff !important; font-size: 1rem !important; font-weight: 700 !important; }
+  .topbar-role-badge, #adminAvatar { display: none !important; }
+  body:not(.mob-hub-active) #mobHubBackBtn { display: inline-flex !important; }
+  body.mob-hub-active .panel { display: none !important; }
+  body.mob-hub-active #mobileAdminHub { display: block !important; }
+  .panel { padding: 0.75rem 0.9rem 2rem !important; }
+  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 0.65rem !important; }
+  .stat-card { padding: 0.85rem 0.8rem !important; }
+  .stat-num { font-size: 1.15rem !important; }
+  .demo-grid, .analytics-grid { grid-template-columns: 1fr !important; }
   .table-wrap { padding: 0.5rem !important; border-radius: 12px !important; overflow-x: auto !important; }
   table th, table td { padding: 0.6rem !important; font-size: 0.75rem !important; }
   .modal { width: 95% !important; max-width: 95% !important; margin: 1rem !important; max-height: 90vh !important; }
-  .section-header { flex-direction: column !important; align-items: flex-start !important; gap: 1rem !important; }
+  .section-header { flex-direction: column !important; align-items: flex-start !important; gap: 0.8rem !important; }
+
+  #mobileAdminHub {
+    padding: 0.25rem 0.95rem 2rem;
+  }
+  .mob-banner-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 0.95rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+  }
+  .mob-banner-left { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+  .mob-banner-shield {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: rgba(255, 138, 0, 0.16);
+    border: 1px solid rgba(255, 138, 0, 0.35);
+    color: #FF8A00;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    flex-shrink: 0;
+  }
+  .mob-banner-title { font-size: 1rem; font-weight: 800; color: var(--white); line-height: 1.2; }
+  .mob-banner-sub { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+  .mob-role-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.7rem;
+    border-radius: 999px;
+    background: rgba(255, 138, 0, 0.15);
+    border: 1px solid rgba(255, 138, 0, 0.35);
+    color: #FF8A00;
+    font-size: 0.68rem;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .mob-search-wrap {
+    position: relative;
+    margin-bottom: 1.1rem;
+  }
+  .mob-search-wrap i {
+    position: absolute;
+    left: 0.9rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    font-size: 0.85rem;
+    pointer-events: none;
+  }
+  .mob-search-wrap input {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.75rem 0.95rem 0.75rem 2.4rem;
+    color: var(--white);
+    font-family: 'Poppins', sans-serif;
+    font-size: 0.82rem;
+    outline: none;
+  }
+  .mob-search-wrap input:focus {
+    border-color: var(--orange);
+  }
+  .mob-section-group { margin-bottom: 1.15rem; }
+  .mob-section-head {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.6rem;
+    padding-left: 0.15rem;
+  }
+  .mob-section-head i { color: var(--orange); font-size: 0.76rem; }
+  .mob-action-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem;
+  }
+  .mob-grid-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 0.9rem 0.85rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.55rem;
+    text-align: left;
+    cursor: pointer;
+    color: var(--white);
+    transition: transform 0.14s ease, border-color 0.14s ease;
+    text-decoration: none;
+  }
+  .mob-grid-card:active {
+    transform: scale(0.98);
+    border-color: var(--orange);
+  }
+  .mob-grid-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+  }
+  .mob-grid-title {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--white);
+    line-height: 1.2;
+  }
+  .mob-grid-desc {
+    font-size: 0.68rem;
+    color: var(--muted);
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
 }
 
 /* ── STUDENT LIFECYCLE DRAWER ── */
@@ -193,6 +324,254 @@
   color: #f87171;
 }
 
+/* ── X-Analytics Style Overview Metrics & Charts ── */
+.x-range-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.18rem;
+}
+.x-range-pill {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-family: 'Poppins', sans-serif;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.28rem 0.68rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.x-range-pill:hover { color: var(--white); }
+.x-range-pill.active {
+  background: #ffffff;
+  color: #080E1A;
+  box-shadow: 0 2px 8px rgba(255,255,255,0.18);
+}
+.stat-num-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+.x-kpi-delta {
+  font-size: 0.65rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.18rem;
+  white-space: nowrap;
+}
+.x-kpi-delta.up { color: #00ba7c; }
+.x-kpi-delta.down { color: #f4212e; }
+.x-kpi-delta.flat { color: var(--muted); }
+.x-charts-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.x-chart-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-width: 0;
+}
+.x-chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.x-chart-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--white);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.x-chart-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.64rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.x-legend-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  margin-right: 3px;
+}
+.x-chart-plot {
+  height: 140px;
+  display: flex;
+  align-items: stretch;
+  gap: 0.35rem;
+}
+.x-chart-yaxis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 0.58rem;
+  color: var(--muted);
+  padding-bottom: 18px;
+  min-width: 18px;
+  text-align: right;
+}
+.x-chart-bars-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.x-chart-bars {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  border-bottom: 1px solid rgba(200,215,240,0.14);
+  padding: 0 2px;
+  background-image: linear-gradient(to top, rgba(200,215,240,0.06) 1px, transparent 1px);
+  background-size: 100% 33.3%;
+}
+.x-bar-col {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+}
+.x-bar {
+  width: 100%;
+  max-width: 18px;
+  border-radius: 3px 3px 0 0;
+  transition: height 0.35s ease;
+  min-height: 2px;
+}
+.x-bar-primary { background: #1d9bf0; }
+.x-bar-secondary { background: #00ba7c; }
+.x-chart-xaxis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.56rem;
+  color: var(--muted);
+  padding-top: 4px;
+}
+.x-audience-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1.35rem;
+}
+.x-aud-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-width: 0;
+}
+.x-aud-title {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--white);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.x-bar-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.64rem;
+  color: var(--muted);
+}
+.x-hbar-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(200,215,240,0.09);
+  overflow: hidden;
+}
+.x-hbar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #1d9bf0;
+}
+.x-donut-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+}
+.x-donut-ring {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.x-donut-hole {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--panel);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: var(--white);
+}
+.x-heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+.x-hm-cell {
+  height: 12px;
+  border-radius: 2px;
+  background: rgba(29, 155, 240, 0.1);
+}
+.overview-bottom-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+@media (max-width: 1100px) {
+  .x-audience-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 768px) {
+  .x-charts-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
+  .x-chart-card { padding: 0.72rem 0.65rem; }
+  .x-chart-plot { height: 105px; }
+  .x-chart-title { font-size: 0.68rem; }
+  .x-chart-yaxis { min-width: 14px; font-size: 0.52rem; }
+  .x-audience-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
+  .x-aud-card { padding: 0.75rem 0.7rem; }
+  .overview-bottom-grid { grid-template-columns: 1fr; }
+}
+
 </style></head>
 <body>
 
@@ -200,7 +579,7 @@
 <aside class="sidebar" id="sidebar">
   <button class="sb-toggle" id="sbToggle" onclick="toggleSidebar()">›</button>
   <div class="sb-logo">
-    <div style="font-size:1.3rem;">⬡</div>
+    <div style="font-size:1.15rem;color:var(--orange);"><i class="fa-solid fa-cube"></i></div>
     <span class="sb-logo-text">Sofe Node</span>
     <span class="sb-logo-badge sb-label">ADMIN</span>
   </div>
@@ -217,10 +596,10 @@
 
   <div class="sb-bottom">
     <a href="/dashboard" class="sb-item" onclick="if(window.top){window.top.location.href='/dashboard';return false;}" style="color:#FFB800;text-decoration:none;display:flex;align-items:center;gap:0.6rem;padding:0.6rem 0.8rem;border-radius:6px;background:rgba(255,138,0,0.12);border:1px solid rgba(255,138,0,0.3);margin-bottom:0.5rem;" title="Return to User Dashboard">
-      <span class="sb-icon">🎓</span><span class="sb-label" style="font-weight:700;">User Dashboard</span>
+      <span class="sb-icon"><i class="fa-solid fa-graduation-cap"></i></span><span class="sb-label" style="font-weight:700;">User Dashboard</span>
     </a>
     <button class="sb-item" onclick="handleLogout()">
-      <span class="sb-icon">↩</span><span class="sb-label">Logout</span>
+      <span class="sb-icon"><i class="fa-solid fa-right-from-bracket"></i></span><span class="sb-label">Logout</span>
     </button>
   </div>
 </aside>
@@ -229,32 +608,151 @@
 <div class="main" id="main">
 
   <div class="topbar">
-    <span class="topbar-title" id="topbarTitle">Dashboard</span>
+    <div style="display:flex;align-items:center;gap:0.65rem;min-width:0;">
+      <button type="button" id="mobHubBackBtn" onclick="returnToMobileHub()" aria-label="Back to Admin Menu">
+        <i class="fa-solid fa-arrow-left"></i>
+      </button>
+      <span class="topbar-title" id="topbarTitle">Admin Dashboard</span>
+    </div>
     <div class="topbar-right">
-      <a href="/dashboard" class="btn btn-primary btn-sm" onclick="if(window.top){window.top.location.href='/dashboard';return false;}" style="background:linear-gradient(135deg,#FF8A00,#E07800);border:none;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:0.4rem;padding:0.4rem 0.85rem;border-radius:6px;text-decoration:none;font-size:0.75rem;box-shadow:0 2px 10px rgba(255,138,0,0.3);margin-right:0.6rem;cursor:pointer;">
-        <span>🎓</span> Return to User Dashboard →
+      <a href="/dashboard" class="btn btn-primary btn-sm" onclick="if(window.top){window.top.location.href='/dashboard';return false;}" style="background:linear-gradient(135deg,#FF8A00,#E07800);border:none;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:0.4rem;padding:0.4rem 0.85rem;border-radius:6px;text-decoration:none;font-size:0.75rem;box-shadow:0 2px 10px rgba(255,138,0,0.3);cursor:pointer;">
+        <i class="fa-solid fa-graduation-cap"></i> <span>User Dashboard</span> <i class="fa-solid fa-arrow-right"></i>
       </a>
       <span class="topbar-role-badge" id="topbarRoleBadge">—</span>
       <div class="topbar-avatar" id="adminAvatar">A</div>
     </div>
   </div>
 
+  <!-- MOBILE ADMIN GRID LAUNCHER (visible on <=768px when mob-hub-active is on body) -->
+  <section id="mobileAdminHub" aria-label="Mobile Admin Navigation">
+    <div class="mob-banner-card">
+      <div class="mob-banner-left">
+        <div class="mob-banner-shield"><i class="fa-solid fa-shield-halved"></i></div>
+        <div>
+          <div class="mob-banner-title">Admin Dashboard</div>
+          <div class="mob-banner-sub">Sofe Node Console</div>
+        </div>
+      </div>
+      <span class="mob-role-chip"><i class="fa-solid fa-crown"></i> <span id="mobRoleLabel">Admin</span></span>
+    </div>
+
+    <div class="mob-search-wrap">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <input id="mobAdminSearch" type="search" placeholder="Search actions..." oninput="filterMobileAdminCards(this.value)" />
+    </div>
+
+    <div id="mobileAdminGridContainer"></div>
+  </section>
+
   <!-- ═══ OVERVIEW ═══ -->
   <div class="panel" id="panel-overview">
     <div class="section-header">
       <div><div class="section-title">Overview</div><div class="section-sub" id="overviewDate"></div></div>
-      <button class="btn btn-ghost btn-sm" onclick="loadOverview()">↻ Refresh</button>
+      <div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;">
+        <div class="x-range-pills" id="overviewRangePills" role="group" aria-label="Growth window">
+          <button type="button" class="x-range-pill active" onclick="setOverviewRange('7d', this)">7D</button>
+          <button type="button" class="x-range-pill" onclick="setOverviewRange('28d', this)">28D</button>
+          <button type="button" class="x-range-pill" onclick="setOverviewRange('3m', this)">3M</button>
+          <button type="button" class="x-range-pill" onclick="setOverviewRange('all', this)">All</button>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="loadOverview()"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh</button>
+      </div>
     </div>
     <div class="stats-grid">
-      <div class="stat-card blue"><div class="stat-label">Total Users</div><div class="stat-num" id="statStudents">—</div><div class="stat-sub" id="statStudentsSub">Registered</div></div>
-      <div class="stat-card green"><div class="stat-label">Email Verified</div><div class="stat-num" id="statVerified">—</div><div class="stat-sub">Email confirmed</div></div>
-      <div class="stat-card purple"><div class="stat-label">Validated Sofians</div><div class="stat-num" id="statValidated">—</div><div class="stat-sub">Foundation completed</div></div>
-      <div class="stat-card orange"><div class="stat-label">Active Learners</div><div class="stat-num" id="statActive">—</div><div class="stat-sub">In a course</div></div>
-      <div class="stat-card"><div class="stat-label">CBIE Applications</div><div class="stat-num" id="statCbieApps">—</div><div class="stat-sub" id="statCbieAppsSub">awaiting review</div></div>
-      <div class="stat-card orange"><div class="stat-label">Revenue this month</div><div class="stat-num" id="statRevenue">—</div></div>
-      <div class="stat-card red"><div class="stat-label">Pending approvals</div><div class="stat-num" id="statPending">—</div></div>
-      <div class="stat-card purple"><div class="stat-label">Badges awarded</div><div class="stat-num" id="statBadges">—</div></div>
-      <div class="stat-card"><div class="stat-label">Blog posts</div><div class="stat-num" id="statPosts">—</div></div>
+      <div class="stat-card blue"><div class="stat-label">Total Users</div><div class="stat-num-row"><div class="stat-num" id="statStudents">—</div><span class="x-kpi-delta flat" id="deltaStudents"></span></div><div class="stat-sub" id="statStudentsSub">Registered</div></div>
+      <div class="stat-card green"><div class="stat-label">Email Verified</div><div class="stat-num-row"><div class="stat-num" id="statVerified">—</div><span class="x-kpi-delta flat" id="deltaVerified"></span></div><div class="stat-sub">Email confirmed</div></div>
+      <div class="stat-card purple"><div class="stat-label">Validated Sofians</div><div class="stat-num-row"><div class="stat-num" id="statValidated">—</div><span class="x-kpi-delta flat" id="deltaValidated"></span></div><div class="stat-sub">Foundation completed</div></div>
+      <div class="stat-card orange"><div class="stat-label">Active Learners</div><div class="stat-num-row"><div class="stat-num" id="statActive">—</div><span class="x-kpi-delta flat" id="deltaActive"></span></div><div class="stat-sub">In a course</div></div>
+      <div class="stat-card"><div class="stat-label">CBIE Applications</div><div class="stat-num-row"><div class="stat-num" id="statCbieApps">—</div><span class="x-kpi-delta flat" id="deltaCbieApps"></span></div><div class="stat-sub" id="statCbieAppsSub">awaiting review</div></div>
+      <div class="stat-card orange"><div class="stat-label">Revenue this month</div><div class="stat-num-row"><div class="stat-num" id="statRevenue">—</div><span class="x-kpi-delta flat" id="deltaRevenue"></span></div><div class="stat-sub">Confirmed inflow</div></div>
+      <div class="stat-card red"><div class="stat-label">Pending approvals</div><div class="stat-num-row"><div class="stat-num" id="statPending">—</div></div><div class="stat-sub">Transfer receipts</div></div>
+      <div class="stat-card blue"><div class="stat-label">Today&apos;s Visits</div><div class="stat-num-row"><div class="stat-num" id="statDailyVisits">—</div><span class="x-kpi-delta flat" id="deltaVisits"></span></div><div class="stat-sub"><span id="statUniqueToday">0</span> unique · <span id="statPeriodVisits">0</span> in window</div></div>
+      <div class="stat-card purple"><div class="stat-label">Badges &amp; Posts</div><div class="stat-num-row"><div class="stat-num" id="statBadges">—</div></div><div class="stat-sub"><span id="statPosts">—</span> published posts</div></div>
+    </div>
+
+    <!-- X-Style Growth Charts Row 1 (2 horizontally on mobile & desktop) -->
+    <div class="x-charts-row">
+      <div class="x-chart-card">
+        <div class="x-chart-head">
+          <div class="x-chart-title"><i class="fa-solid fa-user-plus" style="color:#1d9bf0;" aria-hidden="true"></i> Signups over time</div>
+          <div class="x-chart-legend"><span id="signupChartDelta" class="x-kpi-delta flat"></span></div>
+        </div>
+        <div class="x-chart-plot">
+          <div class="x-chart-yaxis" id="signupChartY"><span>—</span><span>0</span></div>
+          <div class="x-chart-bars-wrap">
+            <div class="x-chart-bars" id="signupChartBars"></div>
+            <div class="x-chart-xaxis" id="signupChartX"><span>—</span><span>Today</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="x-chart-card">
+        <div class="x-chart-head">
+          <div class="x-chart-title"><i class="fa-solid fa-chart-column" style="color:#00ba7c;" aria-hidden="true"></i> Enrols &amp; Paid</div>
+          <div class="x-chart-legend">
+            <span><i class="x-legend-dot" style="background:#1d9bf0;"></i>Enrols</span>
+            <span><i class="x-legend-dot" style="background:#00ba7c;"></i>Paid</span>
+          </div>
+        </div>
+        <div class="x-chart-plot">
+          <div class="x-chart-yaxis" id="activityChartY"><span>—</span><span>0</span></div>
+          <div class="x-chart-bars-wrap">
+            <div class="x-chart-bars" id="activityChartBars"></div>
+            <div class="x-chart-xaxis" id="activityChartX"><span>—</span><span>Today</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- X-Style Traffic & Top Pages Row 2 (2 horizontally on mobile & desktop) -->
+    <div class="x-charts-row">
+      <div class="x-chart-card">
+        <div class="x-chart-head">
+          <div class="x-chart-title"><i class="fa-solid fa-eye" style="color:#1d9bf0;" aria-hidden="true"></i> Daily Visits</div>
+          <div class="x-chart-legend">
+            <span><i class="x-legend-dot" style="background:#1d9bf0;"></i>Views</span>
+            <span><i class="x-legend-dot" style="background:#00ba7c;"></i>Unique</span>
+          </div>
+        </div>
+        <div class="x-chart-plot">
+          <div class="x-chart-yaxis" id="visitsChartY"><span>—</span><span>0</span></div>
+          <div class="x-chart-bars-wrap">
+            <div class="x-chart-bars" id="visitsChartBars"></div>
+            <div class="x-chart-xaxis" id="visitsChartX"><span>—</span><span>Today</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="x-chart-card">
+        <div class="x-chart-head">
+          <div class="x-chart-title"><i class="fa-solid fa-file-lines" style="color:#FF8A00;" aria-hidden="true"></i> Top Pages</div>
+          <div class="x-chart-legend" id="visitDeviceSummary"></div>
+        </div>
+        <div id="xTopPagesBars" style="display:flex;flex-direction:column;gap:0.45rem;flex:1;justify-content:center;"></div>
+      </div>
+    </div>
+
+    <!-- X-Audience Style Metrics Grid (2 horizontally on mobile, 4 on desktop) -->
+    <div class="x-audience-grid">
+      <div class="x-aud-card">
+        <div class="x-aud-title"><span>Learner Funnel</span><i class="fa-solid fa-chevron-right" style="font-size:.6rem;color:var(--muted);" aria-hidden="true"></i></div>
+        <div id="xFunnelBars" style="display:flex;flex-direction:column;gap:0.45rem;"></div>
+      </div>
+
+      <div class="x-aud-card">
+        <div class="x-aud-title"><span>Verification</span><i class="fa-solid fa-chevron-right" style="font-size:.6rem;color:var(--muted);" aria-hidden="true"></i></div>
+        <div id="xVerificationDonut" class="x-donut-wrap"></div>
+      </div>
+
+      <div class="x-aud-card">
+        <div class="x-aud-title"><span>Active Times</span><i class="fa-solid fa-chevron-right" style="font-size:.6rem;color:var(--muted);" aria-hidden="true"></i></div>
+        <div id="xActiveHeatmap"></div>
+      </div>
+
+      <div class="x-aud-card">
+        <div class="x-aud-title"><span>Country</span><i class="fa-solid fa-chevron-right" style="font-size:.6rem;color:var(--muted);" aria-hidden="true"></i></div>
+        <div id="xCountryBars" style="display:flex;flex-direction:column;gap:0.45rem;"></div>
+      </div>
     </div>
 
     <!-- Monthly Season Settlement & Rewards Podium Card -->
@@ -262,7 +760,7 @@
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.8rem; margin-bottom: 1.1rem;">
         <div>
           <div style="display: flex; align-items: center; gap: 0.5rem;">
-            <span style="font-size: 1.3rem;">🏆</span>
+            <span style="font-size: 1.3rem;"><i class="fa-solid fa-trophy" aria-hidden="true" style="color:#FFB800"></i></span>
             <span style="font-size: 1rem; font-weight: 800; color: #FFB800;">Monthly Season Leaderboard Settlement &amp; Rewards</span>
           </div>
           <div style="font-size: 0.73rem; color: var(--muted); margin-top: 0.25rem;">
@@ -272,17 +770,17 @@
         <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
           <!-- Month / Season Selector -->
           <div style="display: flex; align-items: center; gap: 0.4rem; background: rgba(8,14,26,0.8); border: 1px solid rgba(255,184,0,0.4); border-radius: 6px; padding: 0.25rem 0.6rem;">
-            <span style="font-size: 0.72rem; color: #FFB800; font-weight: 800;">📅 Month:</span>
+            <span style="font-size: 0.72rem; color: #FFB800; font-weight: 800;"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> Month:</span>
             <select id="podiumMonthSelect" onchange="renderPodiumWinners(this.value)" style="background: transparent; border: none; color: #fff; font-size: 0.74rem; font-weight: 700; cursor: pointer; outline: none;"></select>
           </div>
           <button class="btn btn-ghost btn-sm" onclick="if(window.showPanel) window.showPanel('payments', document.querySelector('[data-panel=\'payments\']')); if(window.switchPayTab) switchPayTab('rewards', document.getElementById('payTabBtnRewards'));" style="border: 1px solid rgba(16,185,129,0.4); color: #10b981;">
-            📜 Financial Rewards Log &rarr;
+            <i class="fa-solid fa-scroll" aria-hidden="true"></i> Financial Rewards Log &rarr;
           </button>
           <button class="btn btn-ghost btn-sm" onclick="switchSettingsTab('platform', document.querySelector('#settingsSubTabs button:first-child')); if(window.showPanel) window.showPanel('settings', document.querySelector('[data-panel=\'settings\']'));" style="border: 1px solid rgba(200,215,240,0.25);">
-            ⚙️ Modify Prize Rates
+            <i class="fa-solid fa-gear" aria-hidden="true"></i> Modify Prize Rates
           </button>
           <button class="btn btn-primary btn-sm" id="btnSettleLeaderboard" onclick="settleLeaderboardPodium()" style="background: linear-gradient(135deg, #FF8A00, #E07800); border: none; font-weight: 700; box-shadow: 0 4px 15px rgba(255,138,0,0.35);">
-            🏆 Settle Top 3 Podium &amp; Credit Rewards
+            <i class="fa-solid fa-trophy" aria-hidden="true" style="color:#FFB800"></i> Settle Top 3 Podium &amp; Credit Rewards
           </button>
         </div>
       </div>
@@ -302,7 +800,7 @@
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;" id="leaderboardPodiumCards">
         <div style="background: rgba(255,184,0,0.08); border: 1px solid rgba(255,184,0,0.3); border-radius: 8px; padding: 0.85rem 1rem;">
           <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span style="font-weight: 800; font-size: 0.82rem; color: #FFB800;">🥇 1st Place Winner</span>
+            <span style="font-weight: 800; font-size: 0.82rem; color: #FFB800;"><i class="fa-solid fa-medal" aria-hidden="true" style="color:#fbbf24"></i> 1st Place Winner</span>
             <span style="font-weight: 800; font-size: 0.82rem; color: #10b981;" id="podiumPrize1st">$5 (₦7,500)</span>
           </div>
           <div style="font-size: 0.72rem; color: var(--muted); margin-top: 0.35rem;" id="podiumWinner1st">
@@ -311,7 +809,7 @@
         </div>
         <div style="background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.3); border-radius: 8px; padding: 0.85rem 1rem;">
           <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span style="font-weight: 800; font-size: 0.82rem; color: #38bdf8;">🥈 2nd Place Winner</span>
+            <span style="font-weight: 800; font-size: 0.82rem; color: #38bdf8;"><i class="fa-solid fa-medal" aria-hidden="true" style="color:#38bdf8"></i> 2nd Place Winner</span>
             <span style="font-weight: 800; font-size: 0.82rem; color: #10b981;" id="podiumPrize2nd">$3 (₦4,500)</span>
           </div>
           <div style="font-size: 0.72rem; color: var(--muted); margin-top: 0.35rem;" id="podiumWinner2nd">
@@ -320,7 +818,7 @@
         </div>
         <div style="background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.3); border-radius: 8px; padding: 0.85rem 1rem;">
           <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span style="font-weight: 800; font-size: 0.82rem; color: #34d399;">🥉 3rd Place Winner</span>
+            <span style="font-weight: 800; font-size: 0.82rem; color: #34d399;"><i class="fa-solid fa-medal" aria-hidden="true" style="color:#34d399"></i> 3rd Place Winner</span>
             <span style="font-weight: 800; font-size: 0.82rem; color: #10b981;" id="podiumPrize3rd">$2 (₦3,000)</span>
           </div>
           <div style="font-size: 0.72rem; color: var(--muted); margin-top: 0.35rem;" id="podiumWinner3rd">
@@ -330,7 +828,7 @@
       </div>
     </div>
 
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+    <div class="overview-bottom-grid">
       <div class="card"><div class="card-title">Recent activity</div><div id="activityFeed"><div class="empty-state"><div class="empty-state-text">Connect Firebase to load activity</div></div></div></div>
       <div class="card"><div class="card-title">Pending bank transfers</div><div id="pendingOverview"><div class="empty-state"><div class="empty-state-text">No pending approvals</div></div></div></div>
     </div>
@@ -549,7 +1047,7 @@
   <div class="modal-overlay" id="paymentReviewModal" onclick="if(event.target===this)closePaymentReview()">
     <div class="modal" style="max-width:620px;">
       <div class="modal-head">
-        <div class="modal-title">💳 Payment Review</div>
+        <div class="modal-title"><i class="fa-solid fa-credit-card" aria-hidden="true"></i> Payment Review</div>
         <button class="modal-close" onclick="closePaymentReview()">×</button>
       </div>
       <div class="modal-body" style="padding:1.5rem;">
@@ -590,7 +1088,7 @@
             <div id="prReceiptLoading" style="color:var(--muted);font-size:.8rem;">Loading receipt…</div>
             <img id="prReceiptImg" src="" alt="Payment Receipt" style="display:none;max-width:100%;max-height:360px;object-fit:contain;cursor:zoom-in;" onclick="window.open(this.src,'_blank')" title="Click to open full size" />
             <div id="prReceiptNone" style="display:none;color:var(--muted);font-size:.8rem;text-align:center;padding:2rem;">
-              <div style="font-size:2rem;margin-bottom:.5rem;">🧾</div>
+              <div style="font-size:2rem;margin-bottom:.5rem;"><i class="fa-solid fa-receipt" aria-hidden="true"></i></div>
               No receipt uploaded
             </div>
           </div>
@@ -617,7 +1115,7 @@
   <div class="modal-overlay" id="fixCohortModal" onclick="if(event.target===this)closeFixCohortModal()">
     <div class="modal" style="max-width:460px;">
       <div class="modal-head">
-        <div class="modal-title">⚠ Fix Cohort Data</div>
+        <div class="modal-title"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true" style="color:#f59e0b"></i> Fix Cohort Data</div>
         <button class="modal-close" onclick="closeFixCohortModal()">×</button>
       </div>
       <div class="modal-body">
@@ -869,7 +1367,7 @@
       </div>
       <div class="modal-foot">
         <button class="btn btn-ghost" onclick="closeBountyApplicantsModal()">Close</button>
-        <button class="btn btn-primary" id="baDeclareWinnersBtn" onclick="declareBountyWinners()" style="background:linear-gradient(135deg,#FFD700,#FF8A00);color:#000;font-weight:800;">🏆 Declare Winners</button>
+        <button class="btn btn-primary" id="baDeclareWinnersBtn" onclick="declareBountyWinners()" style="background:linear-gradient(135deg,#FFD700,#FF8A00);color:#000;font-weight:800;"><i class="fa-solid fa-trophy" aria-hidden="true" style="color:#FFB800"></i> Declare Winners</button>
       </div>
     </div>
   </div>
@@ -900,11 +1398,11 @@
     <!-- Demographics Intelligence Grid -->
     <div class="demo-grid">
       <div class="demo-card">
-        <div class="demo-title"><span>🏛 Campus Node Distribution</span><span style="color:var(--orange);font-size:.65rem;" id="nodeTotalTracked">— nodes</span></div>
+        <div class="demo-title"><span><i class="fa-solid fa-landmark" aria-hidden="true"></i> Campus Node Distribution</span><span style="color:var(--orange);font-size:.65rem;" id="nodeTotalTracked">— nodes</span></div>
         <div id="demoNodeList"><div class="empty-state"><div class="empty-state-text">Calculating node distribution…</div></div></div>
       </div>
       <div class="demo-card">
-        <div class="demo-title"><span>🌍 Independent / Regional Network</span><span style="color:#6b8cff;font-size:.65rem;">Outside Campus Nodes</span></div>
+        <div class="demo-title"><span><i class="fa-solid fa-earth-africa" aria-hidden="true"></i> Independent / Regional Network</span><span style="color:#6b8cff;font-size:.65rem;">Outside Campus Nodes</span></div>
         <div id="demoGeoList"><div class="empty-state"><div class="empty-state-text">Calculating regional spread…</div></div></div>
       </div>
     </div>
@@ -930,26 +1428,26 @@
     <div class="section-header" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:1rem;margin-bottom:1.2rem;">
       <div>
         <div class="section-title" style="display:flex;align-items:center;gap:.5rem;">
-          <span>📚 Enrolments &amp; Progress Analytics</span>
+          <span><i class="fa-solid fa-book-open" aria-hidden="true"></i> Enrolments &amp; Progress Analytics</span>
         </div>
         <div class="section-sub">Track real-time course participation, student percentage progress, and completion cohorts.</div>
       </div>
       <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;">
         <button class="btn btn-secondary btn-sm" onclick="exportEnrolmentsCSV()" style="display:flex;align-items:center;gap:.35rem;background:rgba(20,40,255,0.12);border:1px solid rgba(20,40,255,0.3);color:#8ca5ff;font-weight:700;" title="Export current filtered view to CSV">
-          <span>📥</span> Export CSV
+          <span><i class="fa-solid fa-download" aria-hidden="true"></i></span> Export CSV
         </button>
         <button class="btn btn-secondary btn-sm" onclick="loadEnrolmentsHub(true)" style="display:flex;align-items:center;gap:.35rem;" title="Refresh enrolment records">
-          <span>🔄</span> Refresh
+          <span><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i></span> Refresh
         </button>
       </div>
     </div>
 
     <!-- Sub-tabs -->
     <div class="sub-tabs" id="enrolSubTabs" style="margin-bottom:1.2rem;display:flex;gap:.5rem;flex-wrap:wrap;">
-      <button class="sub-tab active" onclick="switchEnrolTab('analytics', this)">📊 Course Analytics &amp; Enrolments</button>
-      <button class="sub-tab" onclick="switchEnrolTab('stalled', this)">⚠️ Stalled Learners (0%)</button>
-      <button class="sub-tab" onclick="switchEnrolTab('attribution', this)">💰 Revenue &amp; Scholarship Attribution</button>
-      <button class="sub-tab" onclick="switchEnrolTab('query', this)">🔍 Cross-Collection Query Builder</button>
+      <button class="sub-tab active" onclick="switchEnrolTab('analytics', this)"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> Course Analytics &amp; Enrolments</button>
+      <button class="sub-tab" onclick="switchEnrolTab('stalled', this)"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true" style="color:#f59e0b"></i> Stalled Learners (0%)</button>
+      <button class="sub-tab" onclick="switchEnrolTab('attribution', this)"><i class="fa-solid fa-sack-dollar" aria-hidden="true"></i> Revenue &amp; Scholarship Attribution</button>
+      <button class="sub-tab" onclick="switchEnrolTab('query', this)"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Cross-Collection Query Builder</button>
       <button class="sub-tab" onclick="switchEnrolTab('pending', this)">⏳ Pending Approvals</button>
     </div>
 
@@ -960,7 +1458,7 @@
         <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:.75rem;margin-bottom:1rem;">
           <div>
             <div style="display:flex;align-items:center;gap:.6rem;">
-              <span style="font-size:1.15rem;">📊</span>
+              <span style="font-size:1.15rem;"><i class="fa-solid fa-chart-column" aria-hidden="true"></i></span>
               <span style="font-size:1.02rem;font-weight:800;color:var(--white);letter-spacing:-0.01em;">General Student Progress Distribution</span>
               <span class="badge" style="background:rgba(20,40,255,0.18);border:1px solid rgba(20,40,255,0.4);color:#8ca5ff;font-size:.65rem;font-weight:700;">Platform Overview</span>
             </div>
@@ -1034,7 +1532,7 @@
             <label class="form-label" style="font-size:.68rem;text-transform:uppercase;color:var(--muted);font-weight:700;">Search Enrolments</label>
             <div style="position:relative;">
               <input class="form-input" id="enrolSearchInput" placeholder="Name, email, Sofian ID, ref code…" oninput="onEnrolFilterChange()" style="padding-left:1.85rem;font-size:.82rem;" />
-              <span style="position:absolute;left:.65rem;top:50%;transform:translateY(-50%);font-size:.8rem;opacity:.5;">🔍</span>
+              <span style="position:absolute;left:.65rem;top:50%;transform:translateY(-50%);font-size:.8rem;opacity:.5;"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></span>
             </div>
           </div>
         </div>
@@ -1075,7 +1573,7 @@
         <div class="card" style="background:var(--deep);border:1px solid var(--border);border-radius:10px;padding:1.2rem;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
             <div>
-              <div style="font-size:.88rem;font-weight:700;color:var(--white);">📊 Student Progress Distribution</div>
+              <div style="font-size:.88rem;font-weight:700;color:var(--white);"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> Student Progress Distribution</div>
               <div style="font-size:.68rem;color:var(--muted);margin-top:2px;">Percentage completion breakdown across cohorts</div>
             </div>
             <span class="badge" id="enrolCohortCountBadge" style="background:rgba(20,40,255,.15);color:#8ca5ff;border:1px solid rgba(20,40,255,.3);font-size:.68rem;">0 Learners</span>
@@ -1090,7 +1588,7 @@
         <div class="card" style="background:var(--deep);border:1px solid var(--border);border-radius:10px;padding:1.2rem;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
             <div>
-              <div style="font-size:.88rem;font-weight:700;color:var(--white);">⚡ Enrolment Access &amp; Breakdown</div>
+              <div style="font-size:.88rem;font-weight:700;color:var(--white);"><i class="fa-solid fa-bolt" aria-hidden="true" style="color:#FF8A00"></i> Enrolment Access &amp; Breakdown</div>
               <div style="font-size:.68rem;color:var(--muted);margin-top:2px;">Access tier and completion status telemetry</div>
             </div>
           </div>
@@ -1105,7 +1603,7 @@
       <div class="card" style="background:var(--deep);border:1px solid var(--border);border-radius:10px;padding:1.2rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.5rem;">
           <div style="display:flex;align-items:center;gap:.6rem;">
-            <div style="font-size:.9rem;font-weight:700;color:var(--white);">📋 Enrolled Students</div>
+            <div style="font-size:.9rem;font-weight:700;color:var(--white);"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Enrolled Students</div>
             <span class="badge" id="enrolTableCountBadge" style="background:rgba(255,138,0,.12);color:var(--orange);border:1px solid rgba(255,138,0,.3);font-size:.7rem;font-weight:700;">0 Students</span>
           </div>
           <div style="font-size:.72rem;color:var(--muted);" id="enrolFilteredNote">
@@ -1136,7 +1634,7 @@
     <!-- SUB-TAB 2: PENDING APPROVALS -->
     <div id="enrol-tab-pending" style="display:none;">
       <div style="background:var(--orange-dim);border:1px solid rgba(255,138,0,.2);border-radius:8px;padding:.85rem 1.1rem;font-size:.76rem;color:var(--orange);margin-bottom:1rem;">
-        ⚠ Verify student payment reference and bank statement before approving course access.
+        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true" style="color:#f59e0b"></i> Verify student payment reference and bank statement before approving course access.
       </div>
       <div id="pendingApprovalList">
         <div class="empty-state"><div class="empty-state-text">No pending approvals</div></div>
@@ -1149,7 +1647,7 @@
       <div style="background:linear-gradient(135deg, rgba(239,68,68,0.12), rgba(20,40,255,0.06));border:1px solid rgba(239,68,68,0.28);border-radius:10px;padding:1.1rem 1.3rem;margin-bottom:1.2rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
         <div>
           <div style="display:flex;align-items:center;gap:.5rem;font-size:.95rem;font-weight:700;color:var(--white);">
-            <span>⚠️ Stalled Learner Intervention &amp; Re-Engagement Hub</span>
+            <span><i class="fa-solid fa-triangle-exclamation" aria-hidden="true" style="color:#f59e0b"></i> Stalled Learner Intervention &amp; Re-Engagement Hub</span>
             <span class="badge" style="background:rgba(239,68,68,0.2);border:1px solid #ef4444;color:#f87171;font-size:.65rem;">0% Progress Retention</span>
           </div>
           <div style="font-size:.75rem;color:var(--muted);margin-top:3px;max-width:680px;">
@@ -1158,7 +1656,7 @@
         </div>
         <div>
           <button id="btnBatchNudgeStalled" class="btn btn-primary btn-sm" onclick="batchNudgeFilteredStalled()" style="background:linear-gradient(135deg,#FF8A00,#E07800);border:none;color:#fff;font-weight:700;display:flex;align-items:center;gap:.4rem;padding:.45rem .95rem;border-radius:6px;box-shadow:0 2px 10px rgba(255,138,0,0.3);cursor:pointer;">
-            <span>🚀</span> Batch Nudge Filtered (<span id="stalledBatchCountBadge">0</span>)
+            <span><i class="fa-solid fa-rocket" aria-hidden="true"></i></span> Batch Nudge Filtered (<span id="stalledBatchCountBadge">0</span>)
           </button>
         </div>
       </div>
@@ -1232,7 +1730,7 @@
       <div style="background:linear-gradient(135deg, rgba(16,185,129,0.12), rgba(20,40,255,0.06));border:1px solid rgba(16,185,129,0.28);border-radius:10px;padding:1.1rem 1.3rem;margin-bottom:1.2rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
         <div>
           <div style="display:flex;align-items:center;gap:.5rem;font-size:.95rem;font-weight:700;color:var(--white);">
-            <span>💰 Course Revenue, Discount &amp; Scholarship Attribution</span>
+            <span><i class="fa-solid fa-sack-dollar" aria-hidden="true"></i> Course Revenue, Discount &amp; Scholarship Attribution</span>
             <span class="badge" style="background:rgba(16,185,129,0.2);border:1px solid #10b981;color:#34d399;font-size:.65rem;">Financial Intelligence</span>
           </div>
           <div style="font-size:.75rem;color:var(--muted);margin-top:3px;max-width:700px;">
@@ -1240,7 +1738,7 @@
           </div>
         </div>
         <div style="display:flex;gap:.5rem;align-items:center;">
-          <button class="btn btn-secondary btn-sm" onclick="exportAttributionCSV()" style="font-size:.72rem;">📥 Export Financial Ledger</button>
+          <button class="btn btn-secondary btn-sm" onclick="exportAttributionCSV()" style="font-size:.72rem;"><i class="fa-solid fa-download" aria-hidden="true"></i> Export Financial Ledger</button>
           <button class="btn btn-ghost btn-sm" onclick="loadRevenueAttribution(true)" style="font-size:.72rem;">↻ Refresh</button>
         </div>
       </div>
@@ -1302,7 +1800,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1rem;">
           <div>
             <div style="display:flex;align-items:center;gap:.5rem;font-size:.88rem;font-weight:700;color:var(--white);">
-              <span>🔒 Locked Subsidized Students Intervention</span>
+              <span><i class="fa-solid fa-lock" aria-hidden="true"></i> Locked Subsidized Students Intervention</span>
               <span class="badge" style="background:rgba(239,68,68,0.2);color:#f87171;font-weight:700;"><span id="attrLockedBadgeCount">5</span> Accounts Locked</span>
             </div>
             <div style="font-size:.72rem;color:var(--muted);margin-top:2px;">
@@ -1311,7 +1809,7 @@
           </div>
           <div>
             <button class="btn btn-primary btn-sm" onclick="unlockAllSubsidizedStudents()" style="background:linear-gradient(135deg,#10B981,#059669);border:none;color:#fff;font-weight:700;font-size:.72rem;padding:.4rem .85rem;box-shadow:0 2px 8px rgba(16,185,129,0.3);">
-              🔓 Grant Scholarship &amp; Unlock All (<span id="attrUnlockAllCount">5</span>)
+              <i class="fa-solid fa-unlock" aria-hidden="true"></i> Grant Scholarship &amp; Unlock All (<span id="attrUnlockAllCount">5</span>)
             </button>
           </div>
         </div>
@@ -1367,7 +1865,7 @@
       <div style="background:linear-gradient(135deg, rgba(20,40,255,0.12), rgba(168,85,247,0.06));border:1px solid rgba(20,40,255,0.28);border-radius:10px;padding:1.1rem 1.3rem;margin-bottom:1.2rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
         <div>
           <div style="display:flex;align-items:center;gap:.5rem;font-size:.95rem;font-weight:700;color:var(--white);">
-            <span>🔍 Cross-Collection Query Builder &amp; Data Explorer</span>
+            <span><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Cross-Collection Query Builder &amp; Data Explorer</span>
             <span class="badge badge-blue" style="font-size:.65rem;">Multi-Collection Intelligence</span>
           </div>
           <div style="font-size:.75rem;color:var(--muted);margin-top:3px;max-width:700px;">
@@ -1375,7 +1873,7 @@
           </div>
         </div>
         <div style="display:flex;gap:.5rem;align-items:center;">
-          <button class="btn btn-secondary btn-sm" onclick="exportQueryResultsCSV()" style="font-size:.72rem;">📥 Export Query CSV</button>
+          <button class="btn btn-secondary btn-sm" onclick="exportQueryResultsCSV()" style="font-size:.72rem;"><i class="fa-solid fa-download" aria-hidden="true"></i> Export Query CSV</button>
           <button class="btn btn-ghost btn-sm" onclick="resetQueryBuilder()" style="font-size:.72rem;">↻ Reset</button>
         </div>
       </div>
@@ -1383,12 +1881,12 @@
       <!-- Quick Preset Shortcuts -->
       <div style="margin-bottom:1rem;display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;">
         <span style="font-size:.72rem;color:var(--muted);font-weight:600;text-transform:uppercase;margin-right:.25rem;">Quick Presets:</span>
-        <button class="stalled-pill" onclick="applyQueryPreset('stalled_foundation')">⚡ Stalled Foundation (&gt;14d)</button>
-        <button class="stalled-pill" onclick="applyQueryPreset('cbie_paid')">⚡ CBIE Confirmed Paid</button>
-        <button class="stalled-pill" onclick="applyQueryPreset('scholarship_students')">⚡ 100% Scholarship Students</button>
-        <button class="stalled-pill" onclick="applyQueryPreset('locked_accounts')">⚡ Locked / Unpaid Accounts</button>
-        <button class="stalled-pill" onclick="applyQueryPreset('high_xp')">⚡ High XP Builders (&gt;20 XP)</button>
-        <button class="stalled-pill" onclick="applyQueryPreset('unverified')">⚡ Unverified Emails</button>
+        <button class="stalled-pill" onclick="applyQueryPreset('stalled_foundation')"><i class="fa-solid fa-bolt" aria-hidden="true" style="color:#FF8A00"></i> Stalled Foundation (&gt;14d)</button>
+        <button class="stalled-pill" onclick="applyQueryPreset('cbie_paid')"><i class="fa-solid fa-bolt" aria-hidden="true" style="color:#FF8A00"></i> CBIE Confirmed Paid</button>
+        <button class="stalled-pill" onclick="applyQueryPreset('scholarship_students')"><i class="fa-solid fa-bolt" aria-hidden="true" style="color:#FF8A00"></i> 100% Scholarship Students</button>
+        <button class="stalled-pill" onclick="applyQueryPreset('locked_accounts')"><i class="fa-solid fa-bolt" aria-hidden="true" style="color:#FF8A00"></i> Locked / Unpaid Accounts</button>
+        <button class="stalled-pill" onclick="applyQueryPreset('high_xp')"><i class="fa-solid fa-bolt" aria-hidden="true" style="color:#FF8A00"></i> High XP Builders (&gt;20 XP)</button>
+        <button class="stalled-pill" onclick="applyQueryPreset('unverified')"><i class="fa-solid fa-bolt" aria-hidden="true" style="color:#FF8A00"></i> Unverified Emails</button>
       </div>
 
       <!-- Query Configuration Card -->
@@ -1413,7 +1911,7 @@
           </div>
           <div>
             <button class="btn btn-secondary btn-sm" onclick="addQbConditionRow()" style="font-size:.72rem;">+ Add Condition</button>
-            <button class="btn btn-primary btn-sm" onclick="executeCurrentQuery()" style="background:linear-gradient(135deg,#1428FF,#8ca5ff);border:none;box-shadow:0 2px 10px rgba(20,40,255,0.4);font-weight:700;padding:.4rem 1rem;font-size:.75rem;margin-left:.4rem;">⚡ Run Query</button>
+            <button class="btn btn-primary btn-sm" onclick="executeCurrentQuery()" style="background:linear-gradient(135deg,#1428FF,#8ca5ff);border:none;box-shadow:0 2px 10px rgba(20,40,255,0.4);font-weight:700;padding:.4rem 1rem;font-size:.75rem;margin-left:.4rem;"><i class="fa-solid fa-bolt" aria-hidden="true" style="color:#FF8A00"></i> Run Query</button>
           </div>
         </div>
 
@@ -1431,7 +1929,7 @@
         </div>
         <div style="display:flex;gap:.5rem;align-items:center;">
           <button id="btnQbBatchNudge" class="btn btn-primary btn-sm" onclick="batchNudgeQueryResults()" style="background:linear-gradient(135deg,#FF8A00,#E07800);border:none;color:#fff;font-size:.7rem;padding:.35rem .75rem;display:none;">
-            🚀 Batch Nudge Filtered
+            <i class="fa-solid fa-rocket" aria-hidden="true"></i> Batch Nudge Filtered
           </button>
         </div>
       </div>
@@ -1449,7 +1947,7 @@
             </tr>
           </thead>
           <tbody id="qbResultsTbody">
-            <tr><td colspan="5" style="text-align:center;padding:2.5rem;color:var(--muted);">Click "⚡ Run Query" or pick a Quick Preset above to explore records.</td></tr>
+            <tr><td colspan="5" style="text-align:center;padding:2.5rem;color:var(--muted);">Click "<i class="fa-solid fa-bolt" aria-hidden="true" style="color:#FF8A00"></i> Run Query" or pick a Quick Preset above to explore records.</td></tr>
           </tbody>
         </table>
       </div>
@@ -1498,7 +1996,7 @@
       <div class="table-wrap" style="margin-bottom:1.25rem;border-color:rgba(255,138,0,.22);">
         <div class="table-head" style="flex-wrap:wrap;gap:.5rem;">
           <div>
-            <span class="table-title">🏦 User Payout &amp; Withdrawal Requests</span>
+            <span class="table-title"><i class="fa-solid fa-building-columns" aria-hidden="true"></i> User Payout &amp; Withdrawal Requests</span>
             <div style="font-size:.7rem;color:var(--muted);">Approve, mark paid with proof, reject, or remove duplicate withdrawal claims (28th–30th schedule)</div>
           </div>
           <div class="filter-row" id="payoutReqFilterRow" style="margin:0;">
@@ -1534,7 +2032,7 @@
         <button class="filter-btn" onclick="filterRewardsLog('commission',this)">Earned Commissions</button>
         <button class="filter-btn" onclick="filterRewardsLog('payout',this)">Paid Withdrawals</button>
         <input class="search-input" id="rewardsSearchInput" placeholder="Search recipient or description…" style="margin-left:auto;" oninput="renderFinancialRewardsTable()"/>
-        <button class="btn btn-ghost btn-sm" onclick="loadFinancialRewardsTab()" style="border:1px solid var(--border);">🔄 Refresh</button>
+        <button class="btn btn-ghost btn-sm" onclick="loadFinancialRewardsTab()" style="border:1px solid var(--border);"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Refresh</button>
       </div>
       <div class="table-wrap">
         <div class="table-head">
@@ -1563,7 +2061,7 @@
     <div class="modal-overlay" id="modal-mark-payout-paid">
       <div class="modal" style="max-width:520px;">
         <div class="modal-head">
-          <div class="modal-title">💸 Mark Withdrawal Paid &amp; Attach Proof</div>
+          <div class="modal-title"><i class="fa-solid fa-money-bill-transfer" aria-hidden="true"></i> Mark Withdrawal Paid &amp; Attach Proof</div>
           <button class="modal-close" onclick="closeModal('modal-mark-payout-paid')">✕</button>
         </div>
         <div class="modal-body" style="display:flex;flex-direction:column;gap:.9rem;">
@@ -1658,7 +2156,7 @@
 
         <!-- Temporal 30-Day Affiliate Boost Card (Community Manager & Super Admin) -->
         <div class="card" style="border: 1px solid rgba(255,138,0,0.35); background: rgba(255,138,0,0.04); margin-top: 1.2rem;">
-          <div class="card-title" style="color: #FFB800;">🔥 Grant 30-Day Temporal Affiliate Boost</div>
+          <div class="card-title" style="color: #FFB800;"><i class="fa-solid fa-fire" aria-hidden="true" style="color:#FF8A00"></i> Grant 30-Day Temporal Affiliate Boost</div>
           <div style="font-size: 0.7rem; color: var(--muted); margin-bottom: 0.85rem; line-height: 1.5;">
             Community Manager &amp; Super Admin privilege. Upgrades student's affiliate tier by 1 Level for 30 days. Level 1 Newbie (5%) upgrades to Level 2 Affiliate (10%). Level 2 Affiliate (10%) upgrades to Level 3 Ambassador (10% + 5%). Reverts automatically after 30 days.
           </div>
@@ -1669,7 +2167,7 @@
             <div id="boostSelectedStudent" style="display:none; background:rgba(255,138,0,0.12); border:1px solid rgba(255,138,0,0.3); border-radius:6px; padding:.6rem .85rem; margin-top:.3rem; font-size:.78rem; color:var(--white); align-items:center; justify-content:space-between;"></div>
           </div>
           <button class="btn btn-primary" id="btnGrantBoost" style="width:100%; background: linear-gradient(135deg, #FF8A00, #E07800); border:none; font-weight:700;" onclick="submitTemporalAffiliateBoost()">
-            🔥 Grant 30-Day Tier Upgrade
+            <i class="fa-solid fa-fire" aria-hidden="true" style="color:#FF8A00"></i> Grant 30-Day Tier Upgrade
           </button>
         </div>
 
@@ -1680,13 +2178,13 @@
           <table style="min-width:100%;">
             <thead><tr><th>Tier</th><th>Icon</th><th>XP range</th><th>Students on this tier</th><th>Perks</th></tr></thead>
             <tbody id="tierTable">
-              <tr><td>Genesis</td><td>🌱</td><td>0 – 499 XP</td><td id="tier0count">—</td><td style="color:var(--muted)">Dashboard access</td></tr>
-              <tr><td>Node Initiate</td><td>⚡</td><td>500 – 1,499 XP</td><td id="tier1count">—</td><td style="color:var(--muted)">Referral link active</td></tr>
-              <tr><td>Chain Scout</td><td>🔍</td><td>1,500 – 2,999 XP</td><td id="tier2count">—</td><td style="color:var(--muted)">Career track access</td></tr>
-              <tr><td>Block Builder</td><td>🧱</td><td>3,000 – 3,999 XP</td><td id="tier3count">—</td><td style="color:var(--muted)">Priority support</td></tr>
-              <tr><td>Chain Architect</td><td>🔥</td><td>4,000 – 7,999 XP</td><td id="tier4count">—</td><td style="color:var(--muted)">Exclusive events</td></tr>
-              <tr><td>Protocol Master</td><td>🏆</td><td>8,000 – 14,999 XP</td><td id="tier5count">—</td><td style="color:var(--muted)">Ambassador candidate</td></tr>
-              <tr><td>Web3 Sovereign</td><td>👑</td><td>15,000+ XP</td><td id="tier6count">—</td><td style="color:var(--muted)">Governance rights</td></tr>
+              <tr><td>Genesis</td><td><i class="fa-solid fa-seedling" aria-hidden="true" style="color:#34d399"></i></td><td>0 – 499 XP</td><td id="tier0count">—</td><td style="color:var(--muted)">Dashboard access</td></tr>
+              <tr><td>Node Initiate</td><td><i class="fa-solid fa-bolt" aria-hidden="true" style="color:#FF8A00"></i></td><td>500 – 1,499 XP</td><td id="tier1count">—</td><td style="color:var(--muted)">Referral link active</td></tr>
+              <tr><td>Chain Scout</td><td><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></td><td>1,500 – 2,999 XP</td><td id="tier2count">—</td><td style="color:var(--muted)">Career track access</td></tr>
+              <tr><td>Block Builder</td><td><i class="fa-solid fa-cubes" aria-hidden="true"></i></td><td>3,000 – 3,999 XP</td><td id="tier3count">—</td><td style="color:var(--muted)">Priority support</td></tr>
+              <tr><td>Chain Architect</td><td><i class="fa-solid fa-fire" aria-hidden="true" style="color:#FF8A00"></i></td><td>4,000 – 7,999 XP</td><td id="tier4count">—</td><td style="color:var(--muted)">Exclusive events</td></tr>
+              <tr><td>Protocol Master</td><td><i class="fa-solid fa-trophy" aria-hidden="true" style="color:#FFB800"></i></td><td>8,000 – 14,999 XP</td><td id="tier5count">—</td><td style="color:var(--muted)">Ambassador candidate</td></tr>
+              <tr><td>Web3 Sovereign</td><td><i class="fa-solid fa-crown" aria-hidden="true" style="color:#fbbf24"></i></td><td>15,000+ XP</td><td id="tier6count">—</td><td style="color:var(--muted)">Governance rights</td></tr>
             </tbody>
           </table>
         </div>
@@ -1706,12 +2204,12 @@
         <div class="table-head" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;">
           <span class="table-title">XP transaction log</span>
           <div style="display:flex;align-items:center;gap:.6rem;">
-            <span id="xpLogLiveBadge" style="font-size:.68rem;font-weight:700;color:#10b981;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.3);padding:.2rem .55rem;border-radius:999px;">🟢 Live Sync</span>
-            <button class="btn btn-ghost btn-sm" onclick="loadAdminXpLog(true)" style="border:1px solid var(--border);padding:.25rem .6rem;font-size:.7rem;">🔄 Refresh</button>
+            <span id="xpLogLiveBadge" style="font-size:.68rem;font-weight:700;color:#10b981;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.3);padding:.2rem .55rem;border-radius:999px;"><i class="fa-solid fa-circle" aria-hidden="true" style="color:#10b981;font-size:.65em;vertical-align:middle"></i> Live Sync</span>
+            <button class="btn btn-ghost btn-sm" onclick="loadAdminXpLog(true)" style="border:1px solid var(--border);padding:.25rem .6rem;font-size:.7rem;"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Refresh</button>
           </div>
         </div>
         <div id="xpLogList">
-          <div class="empty-state"><div class="empty-state-icon">⚡</div><div class="empty-state-text">Connect Firebase to load XP log</div></div>
+          <div class="empty-state"><div class="empty-state-icon"><i class="fa-solid fa-bolt" aria-hidden="true" style="color:#FF8A00"></i></div><div class="empty-state-text">Connect Firebase to load XP log</div></div>
         </div>
       </div>
     </div>
@@ -1730,7 +2228,7 @@
       <div class="badge-grid" id="badgeLibrary">
         <!-- Demo badges (replace with Firebase data) -->
         <div class="badge-def-card">
-          <div class="badge-def-icon">🌱</div>
+          <div class="badge-def-icon"><i class="fa-solid fa-seedling" aria-hidden="true" style="color:#34d399"></i></div>
           <div class="badge-def-name">Genesis Scout</div>
           <div class="badge-def-type" style="color:var(--muted);">Auto · Threshold</div>
           <div class="badge-threshold-tag">0 XP — awarded on signup</div>
@@ -1738,7 +2236,7 @@
           <div class="badge-def-actions"><button class="btn btn-ghost btn-sm">Edit</button><button class="btn btn-danger btn-sm">Remove</button></div>
         </div>
         <div class="badge-def-card">
-          <div class="badge-def-icon">⚡</div>
+          <div class="badge-def-icon"><i class="fa-solid fa-bolt" aria-hidden="true" style="color:#FF8A00"></i></div>
           <div class="badge-def-name">Validator</div>
           <div class="badge-def-type" style="color:var(--muted);">Auto · Threshold</div>
           <div class="badge-threshold-tag">500 XP threshold</div>
@@ -1746,14 +2244,14 @@
           <div class="badge-def-actions"><button class="btn btn-ghost btn-sm">Edit</button><button class="btn btn-danger btn-sm">Remove</button></div>
         </div>
         <div class="badge-def-card">
-          <div class="badge-def-icon">🏅</div>
+          <div class="badge-def-icon"><i class="fa-solid fa-award" aria-hidden="true"></i></div>
           <div class="badge-def-name">Foundation Graduate</div>
           <div class="badge-def-type" style="color:var(--green);">Auto · Course completion</div>
           <div class="badge-def-desc">Awarded on completing the Blockchain & Cryptocurrency Foundation Course.</div>
           <div class="badge-def-actions"><button class="btn btn-ghost btn-sm">Edit</button><button class="btn btn-danger btn-sm">Remove</button></div>
         </div>
         <div class="badge-def-card">
-          <div class="badge-def-icon">🌍</div>
+          <div class="badge-def-icon"><i class="fa-solid fa-earth-africa" aria-hidden="true"></i></div>
           <div class="badge-def-name">Community Leader</div>
           <div class="badge-def-type" style="color:var(--purple);">Manual · Admin award</div>
           <div class="badge-def-desc">Awarded by admin to students who show exceptional community contribution.</div>
@@ -1790,7 +2288,7 @@
               </div>
             </div>
             <div id="leaderboardList">
-              <div class="empty-state"><div class="empty-state-icon">🏆</div><div class="empty-state-text">Click "Refresh" to load leaderboard</div></div>
+              <div class="empty-state"><div class="empty-state-icon"><i class="fa-solid fa-trophy" aria-hidden="true" style="color:#FFB800"></i></div><div class="empty-state-text">Click "Refresh" to load leaderboard</div></div>
             </div>
           </div>
         </div>
@@ -1869,7 +2367,7 @@
     <div class="section-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
       <div><div class="section-title">Platform settings</div><div class="section-sub">Configure payments, commissions, and admin roles</div></div>
       <button class="btn btn-primary btn-sm" onclick="window.location.href='/dashboard'" style="background:linear-gradient(135deg,#FF8A00,#E07800);border:none;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:0.4rem;padding:0.5rem 1.1rem;box-shadow:0 2px 10px rgba(255,138,0,0.3);cursor:pointer;">
-        <span>🎓</span> Switch to User Dashboard →
+        <span><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i></span> Switch to User Dashboard →
       </button>
     </div>
     <div class="sub-tabs" id="settingsSubTabs">
@@ -1939,25 +2437,25 @@
 
       <!-- Leaderboard Season Rewards Config (Super Admin) -->
       <div class="card" style="margin-top:1.2rem; border: 1px solid rgba(255,184,0,0.3);">
-        <div class="card-title" style="color: #FFB800;">🏆 Monthly Leaderboard Season Rewards &amp; Prizes (Super Admin)</div>
+        <div class="card-title" style="color: #FFB800;"><i class="fa-solid fa-trophy" aria-hidden="true" style="color:#FFB800"></i> Monthly Leaderboard Season Rewards &amp; Prizes (Super Admin)</div>
         <div style="font-size:.7rem; color:var(--muted); margin-bottom:.85rem; line-height: 1.5;">
           Configure the baseline cash prizes awarded to the Top 3 winners at each monthly leaderboard settlement. These values are automatically converted to Naira using the active USD/NGN exchange rate.
         </div>
         <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.85rem;margin-bottom:.85rem;">
           <div class="form-group">
-            <label class="form-label">🥇 1st Place Prize ($ USD)</label>
+            <label class="form-label"><i class="fa-solid fa-medal" aria-hidden="true" style="color:#fbbf24"></i> 1st Place Prize ($ USD)</label>
             <input class="form-input" id="settingPrize1st" type="number" min="0" placeholder="5" value="5" />
           </div>
           <div class="form-group">
-            <label class="form-label">🥈 2nd Place Prize ($ USD)</label>
+            <label class="form-label"><i class="fa-solid fa-medal" aria-hidden="true" style="color:#38bdf8"></i> 2nd Place Prize ($ USD)</label>
             <input class="form-input" id="settingPrize2nd" type="number" min="0" placeholder="3" value="3" />
           </div>
           <div class="form-group">
-            <label class="form-label">🥉 3rd Place Prize ($ USD)</label>
+            <label class="form-label"><i class="fa-solid fa-medal" aria-hidden="true" style="color:#34d399"></i> 3rd Place Prize ($ USD)</label>
             <input class="form-input" id="settingPrize3rd" type="number" min="0" placeholder="2" value="2" />
           </div>
           <div class="form-group">
-            <label class="form-label">💱 USD to NGN Rate (₦)</label>
+            <label class="form-label"><i class="fa-solid fa-coins" aria-hidden="true"></i> USD to NGN Rate (₦)</label>
             <input class="form-input" id="settingUsdRate" type="number" min="1" placeholder="1500" value="1500" />
           </div>
         </div>
@@ -2016,7 +2514,7 @@
     <div id="settings-tab-roles" style="display:none;">
       <div id="rolesAccessDenied" style="display:none;">
         <div class="access-denied">
-          <div class="access-denied-icon">🔒</div>
+          <div class="access-denied-icon"><i class="fa-solid fa-lock" aria-hidden="true"></i></div>
           <div class="access-denied-title">Super Admin only</div>
           <div class="access-denied-sub">Only Super Admins can manage admin roles and permissions.</div>
         </div>
@@ -2032,14 +2530,14 @@
 
         <!-- Role definitions reference -->
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.75rem;margin-bottom:1.5rem;" id="roleDefsGrid">
-          <div class="role-card"><div class="role-card-icon" style="background:rgba(255,68,68,.1);">👑</div><div class="role-card-info"><div class="role-card-name">Super Admin</div><div class="role-card-perms">Full access to all panels and settings</div></div></div>
-          <div class="role-card"><div class="role-card-icon" style="background:rgba(0,180,216,.1);">💼</div><div class="role-card-info"><div class="role-card-name">Chief Operations</div><div class="role-card-perms">All platform operations except Payments · Commissions · Payouts</div></div></div>
-          <div class="role-card"><div class="role-card-icon" style="background:rgba(20,40,255,.1);">📚</div><div class="role-card-info"><div class="role-card-name">Course Manager</div><div class="role-card-perms">Courses · Modules · Sessions · Enrolments</div></div></div>
-          <div class="role-card"><div class="role-card-icon" style="background:rgba(20,40,255,.15);">👨‍🏫</div><div class="role-card-info"><div class="role-card-name">Tutor / Instructor</div><div class="role-card-perms">Grading · Submissions · Course Content</div></div></div>
-          <div class="role-card"><div class="role-card-icon" style="background:rgba(255,138,0,.15);">🏛</div><div class="role-card-info"><div class="role-card-name">Campus Node Lead</div><div class="role-card-perms">Campus Chapters · Activations · Community</div></div></div>
-          <div class="role-card"><div class="role-card-icon" style="background:rgba(0,200,100,.1);">💰</div><div class="role-card-info"><div class="role-card-name">Finance Admin</div><div class="role-card-perms">Payments · Commissions · Payouts</div></div></div>
-          <div class="role-card"><div class="role-card-icon" style="background:rgba(155,95,228,.1);">⚡</div><div class="role-card-info"><div class="role-card-name">Community Manager</div><div class="role-card-perms">Students · XP & Badges · Notifications</div></div></div>
-          <div class="role-card"><div class="role-card-icon" style="background:rgba(255,138,0,.1);">✍</div><div class="role-card-info"><div class="role-card-name">Social Media Manager</div><div class="role-card-perms">Blog only</div></div></div>
+          <div class="role-card"><div class="role-card-icon" style="background:rgba(255,68,68,.1);"><i class="fa-solid fa-crown" aria-hidden="true" style="color:#fbbf24"></i></div><div class="role-card-info"><div class="role-card-name">Super Admin</div><div class="role-card-perms">Full access to all panels and settings</div></div></div>
+          <div class="role-card"><div class="role-card-icon" style="background:rgba(0,180,216,.1);"><i class="fa-solid fa-briefcase" aria-hidden="true"></i></div><div class="role-card-info"><div class="role-card-name">Chief Operations</div><div class="role-card-perms">All platform operations except Payments · Commissions · Payouts</div></div></div>
+          <div class="role-card"><div class="role-card-icon" style="background:rgba(20,40,255,.1);"><i class="fa-solid fa-book-open" aria-hidden="true"></i></div><div class="role-card-info"><div class="role-card-name">Course Manager</div><div class="role-card-perms">Courses · Modules · Sessions · Enrolments</div></div></div>
+          <div class="role-card"><div class="role-card-icon" style="background:rgba(20,40,255,.15);"><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i></div><div class="role-card-info"><div class="role-card-name">Tutor / Instructor</div><div class="role-card-perms">Grading · Submissions · Course Content</div></div></div>
+          <div class="role-card"><div class="role-card-icon" style="background:rgba(255,138,0,.15);"><i class="fa-solid fa-landmark" aria-hidden="true"></i></div><div class="role-card-info"><div class="role-card-name">Campus Node Lead</div><div class="role-card-perms">Campus Chapters · Activations · Community</div></div></div>
+          <div class="role-card"><div class="role-card-icon" style="background:rgba(0,200,100,.1);"><i class="fa-solid fa-sack-dollar" aria-hidden="true"></i></div><div class="role-card-info"><div class="role-card-name">Finance Admin</div><div class="role-card-perms">Payments · Commissions · Payouts</div></div></div>
+          <div class="role-card"><div class="role-card-icon" style="background:rgba(155,95,228,.1);"><i class="fa-solid fa-bolt" aria-hidden="true" style="color:#FF8A00"></i></div><div class="role-card-info"><div class="role-card-name">Community Manager</div><div class="role-card-perms">Students · XP & Badges · Notifications</div></div></div>
+          <div class="role-card"><div class="role-card-icon" style="background:rgba(255,138,0,.1);"><i class="fa-solid fa-pen-nib" aria-hidden="true"></i></div><div class="role-card-info"><div class="role-card-name">Social Media Manager</div><div class="role-card-perms">Blog only</div></div></div>
         </div>
 
         <!-- Active admin list -->
@@ -2188,10 +2686,10 @@
           <label class="form-label">Delivery method</label>
           <div style="display:flex;gap:1.25rem;align-items:center;">
             <label style="display:flex;align-items:center;gap:.4rem;font-size:.8rem;cursor:pointer;">
-              <input type="checkbox" id="notifDeliverInApp" checked/> 🔔 In-app notification
+              <input type="checkbox" id="notifDeliverInApp" checked/> <i class="fa-solid fa-bell" aria-hidden="true"></i> In-app notification
             </label>
             <label style="display:flex;align-items:center;gap:.4rem;font-size:.8rem;cursor:pointer;">
-              <input type="checkbox" id="notifDeliverEmail"/> ✉️ Email
+              <input type="checkbox" id="notifDeliverEmail"/> <i class="fa-solid fa-envelope" aria-hidden="true"></i> Email
             </label>
           </div>
         </div>
@@ -2225,7 +2723,7 @@
             </div>
           </div>
           <div style="background:var(--blue-dim);border:1px solid rgba(20,40,255,.2);border-radius:7px;padding:.75rem;margin-top:1rem;font-size:.72rem;color:#6b8cff;line-height:1.6;">
-            ⚙ Auto-notifications are triggered by Firebase Cloud Functions. Manual notifications above are sent immediately to the selected audience.
+            <i class="fa-solid fa-gear" aria-hidden="true"></i> Auto-notifications are triggered by Firebase Cloud Functions. Manual notifications above are sent immediately to the selected audience.
           </div>
         </div>
 
@@ -2336,11 +2834,11 @@
     
     <!-- Tab Navigation -->
     <div class="modal-tabs">
-      <button class="modal-tab active" onclick="switchEditTab('basic')">📝 Basic Info</button>
-      <button class="modal-tab" onclick="switchEditTab('descriptions')">📄 Descriptions</button>
+      <button class="modal-tab active" onclick="switchEditTab('basic')"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Basic Info</button>
+      <button class="modal-tab" onclick="switchEditTab('descriptions')"><i class="fa-solid fa-file-lines" aria-hidden="true"></i> Descriptions</button>
       <button class="modal-tab" onclick="switchEditTab('includes')">✓ What's Included</button>
-      <button class="modal-tab" onclick="switchEditTab('careers')">💼 Career Paths</button>
-      <button class="modal-tab" onclick="switchEditTab('preview')">👁 Preview</button>
+      <button class="modal-tab" onclick="switchEditTab('careers')"><i class="fa-solid fa-briefcase" aria-hidden="true"></i> Career Paths</button>
+      <button class="modal-tab" onclick="switchEditTab('preview')"><i class="fa-solid fa-eye" aria-hidden="true"></i> Preview</button>
     </div>
     
     <div class="modal-body modal-body-large">
@@ -2407,7 +2905,7 @@
               <option value="archived">Archived</option>
             </select>
             <div class="form-hint" style="color:var(--orange);font-size:0.7rem;margin-top:0.25rem;">
-              ⚠️ Publishing makes course visible on academy page
+              <i class="fa-solid fa-triangle-exclamation" aria-hidden="true" style="color:#f59e0b"></i> Publishing makes course visible on academy page
             </div>
           </div>
         </div>
@@ -3087,7 +3585,7 @@
       <!-- ── PRIZE BREAKDOWN BUILDER — ranked rewards ── -->
       <div class="form-group" style="margin-bottom:1rem;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:1rem 1.2rem;">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.6rem;">
-          <label class="form-label" style="margin:0;">🏆 Prize Breakdown (optional — for ranked rewards)</label>
+          <label class="form-label" style="margin:0;"><i class="fa-solid fa-trophy" aria-hidden="true" style="color:#FFB800"></i> Prize Breakdown (optional — for ranked rewards)</label>
           <button type="button" class="btn btn-sm" onclick="addPrizeBreakdownRow()">+ Add Rank</button>
         </div>
         <p style="font-size:.68rem;color:var(--muted);margin-bottom:.75rem;">
@@ -3105,35 +3603,35 @@
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:0.5rem;margin-top:0.5rem;">
           <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
             <input type="checkbox" id="trackAll" onchange="toggleAllTracks(this)" checked style="width:16px;height:16px;cursor:pointer;"/>
-            <span style="font-size:0.8rem;font-weight:600;color:var(--orange);">🌐 Open to All</span>
+            <span style="font-size:0.8rem;font-weight:600;color:var(--orange);"><i class="fa-solid fa-globe" aria-hidden="true"></i> Open to All</span>
           </label>
           <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
             <input type="checkbox" class="track-checkbox" value="Development" disabled style="width:16px;height:16px;cursor:pointer;"/>
-            <span style="font-size:0.8rem;">💻 Development</span>
+            <span style="font-size:0.8rem;"><i class="fa-solid fa-laptop-code" aria-hidden="true"></i> Development</span>
           </label>
           <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
             <input type="checkbox" class="track-checkbox" value="Data & Security" disabled style="width:16px;height:16px;cursor:pointer;"/>
-            <span style="font-size:0.8rem;">📊 Data & Security</span>
+            <span style="font-size:0.8rem;"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> Data & Security</span>
           </label>
           <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
             <input type="checkbox" class="track-checkbox" value="AI & Automation" disabled style="width:16px;height:16px;cursor:pointer;"/>
-            <span style="font-size:0.8rem;">🤖 AI & Automation</span>
+            <span style="font-size:0.8rem;"><i class="fa-solid fa-robot" aria-hidden="true"></i> AI & Automation</span>
           </label>
           <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
             <input type="checkbox" class="track-checkbox" value="Design" disabled style="width:16px;height:16px;cursor:pointer;"/>
-            <span style="font-size:0.8rem;">🎨 Design</span>
+            <span style="font-size:0.8rem;"><i class="fa-solid fa-palette" aria-hidden="true"></i> Design</span>
           </label>
           <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
             <input type="checkbox" class="track-checkbox" value="Management" disabled style="width:16px;height:16px;cursor:pointer;"/>
-            <span style="font-size:0.8rem;">📋 Management</span>
+            <span style="font-size:0.8rem;"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Management</span>
           </label>
           <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
             <input type="checkbox" class="track-checkbox" value="Growth & Media" disabled style="width:16px;height:16px;cursor:pointer;"/>
-            <span style="font-size:0.8rem;">📈 Growth & Media</span>
+            <span style="font-size:0.8rem;"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Growth & Media</span>
           </label>
           <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
             <input type="checkbox" class="track-checkbox" value="Trading" disabled style="width:16px;height:16px;cursor:pointer;"/>
-            <span style="font-size:0.8rem;">📈 Trading</span>
+            <span style="font-size:0.8rem;"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Trading</span>
           </label>
         </div>
       </div>
@@ -3203,7 +3701,7 @@
 
       <!-- Tutor Delegation Scope -->
       <div id="srTutorScopeWrap" style="display:none;background:rgba(20,40,255,.06);border:1px solid rgba(20,40,255,.2);border-radius:8px;padding:1rem;margin-bottom:1rem;">
-        <div style="font-size:.72rem;font-weight:700;color:#6b8cff;text-transform:uppercase;margin-bottom:.6rem;">🎓 Tutor Course & Module Delegation</div>
+        <div style="font-size:.72rem;font-weight:700;color:#6b8cff;text-transform:uppercase;margin-bottom:.6rem;"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> Tutor Course & Module Delegation</div>
         <div class="form-group" style="margin-bottom:.75rem;">
           <label class="form-label">Assigned Course IDs (comma-separated)</label>
           <input class="form-input" id="srTutorCourses" placeholder="e.g. foundation, cbie" />
@@ -3227,7 +3725,7 @@
 <div class="modal-overlay" id="modalSofianXpLog" style="z-index:99999;" onclick="if(event.target===this)closeModal('modalSofianXpLog')">
   <div class="modal" style="max-width:760px;width:95%;">
     <div class="modal-head">
-      <span class="modal-title" id="xpLogModalTitle">📜 Sofian XP Transaction History &amp; Claims</span>
+      <span class="modal-title" id="xpLogModalTitle"><i class="fa-solid fa-scroll" aria-hidden="true"></i> Sofian XP Transaction History &amp; Claims</span>
       <button class="modal-close" onclick="closeModal('modalSofianXpLog')">✕</button>
     </div>
     <div class="modal-body">
@@ -3244,7 +3742,7 @@
       <!-- Controls & Refresh -->
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem;">
         <span style="font-size:.75rem;color:var(--muted);font-weight:600;" id="xpLogCountLabel">Itemized Ledger</span>
-        <button class="btn btn-sm btn-secondary" onclick="reloadCurrentXpLog()">🔄 Refresh Ledger</button>
+        <button class="btn btn-sm btn-secondary" onclick="reloadCurrentXpLog()"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Refresh Ledger</button>
       </div>
 
       <!-- Table Container -->
@@ -3291,7 +3789,7 @@
   <div class="sld-header">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;margin-bottom:.85rem;">
       <div style="display:flex;align-items:center;gap:.35rem;font-size:.65rem;font-weight:700;color:var(--orange);letter-spacing:.08em;text-transform:uppercase;">
-        <span>👤</span> <span>STUDENT LIFECYCLE &amp; AUDIT TRAIL</span>
+        <span><i class="fa-solid fa-user" aria-hidden="true"></i></span> <span>STUDENT LIFECYCLE &amp; AUDIT TRAIL</span>
       </div>
       <button onclick="closeStudentLifecycleDrawer()" style="background:rgba(255,255,255,0.08);border:1px solid var(--border);color:var(--muted);width:28px;height:28px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:1rem;line-height:1;transition:all .15s ease;" onmouseover="this.style.color='#fff';this.style.background='rgba(255,255,255,0.15)'" onmouseout="this.style.color='var(--muted)';this.style.background='rgba(255,255,255,0.08)'">✕</button>
     </div>
@@ -3317,7 +3815,7 @@
       </div>
       <div style="display:flex;gap:.4rem;flex-shrink:0;">
         <button class="btn btn-sm btn-secondary" id="sldCopyUidBtn" onclick="copyDrawerStudentUid()" title="Copy User Firebase UID" style="padding:.3rem .55rem;font-size:.68rem;">📋 UID</button>
-        <button class="btn btn-sm" id="sldManageRolesBtn" onclick="openDrawerStudentRoles()" style="background:rgba(20,40,255,0.2);border:1px solid rgba(20,40,255,0.45);color:#8ca5ff;padding:.3rem .6rem;font-size:.68rem;font-weight:700;">⚙️ Roles</button>
+        <button class="btn btn-sm" id="sldManageRolesBtn" onclick="openDrawerStudentRoles()" style="background:rgba(20,40,255,0.2);border:1px solid rgba(20,40,255,0.45);color:#8ca5ff;padding:.3rem .6rem;font-size:.68rem;font-weight:700;"><i class="fa-solid fa-gear" aria-hidden="true"></i> Roles</button>
       </div>
     </div>
   </div>
@@ -3332,7 +3830,7 @@
       </div>
       <div class="sld-kpi-card">
         <div class="sld-kpi-label">Daily Streak</div>
-        <div class="sld-kpi-val" id="sldKpiStreak" style="color:#FF8A00;">0 Days 🔥</div>
+        <div class="sld-kpi-val" id="sldKpiStreak" style="color:#FF8A00;">0 Days <i class="fa-solid fa-fire" aria-hidden="true" style="color:#FF8A00"></i></div>
         <div style="font-size:.65rem;color:var(--muted);margin-top:2px;">Consecutive</div>
       </div>
       <div class="sld-kpi-card">
@@ -3350,10 +3848,10 @@
 
   <!-- Sub-Tabs Navigation -->
   <div class="sld-tabs">
-    <button class="sld-tab-btn active" id="sldTabBtn-courses" onclick="switchDrawerTab('courses')">📚 Enrolled Courses (<span id="sldTabCountCourses">0</span>)</button>
-    <button class="sld-tab-btn" id="sldTabBtn-activity" onclick="switchDrawerTab('activity')">🎯 Module Activity &amp; Sessions</button>
-    <button class="sld-tab-btn" id="sldTabBtn-xp" onclick="switchDrawerTab('xp')">⚡ XP Ledger &amp; Manual Award</button>
-    <button class="sld-tab-btn" id="sldTabBtn-audit" onclick="switchDrawerTab('audit')">🔍 Account Audit &amp; Metadata</button>
+    <button class="sld-tab-btn active" id="sldTabBtn-courses" onclick="switchDrawerTab('courses')"><i class="fa-solid fa-book-open" aria-hidden="true"></i> Enrolled Courses (<span id="sldTabCountCourses">0</span>)</button>
+    <button class="sld-tab-btn" id="sldTabBtn-activity" onclick="switchDrawerTab('activity')"><i class="fa-solid fa-bullseye" aria-hidden="true"></i> Module Activity &amp; Sessions</button>
+    <button class="sld-tab-btn" id="sldTabBtn-xp" onclick="switchDrawerTab('xp')"><i class="fa-solid fa-bolt" aria-hidden="true" style="color:#FF8A00"></i> XP Ledger &amp; Manual Award</button>
+    <button class="sld-tab-btn" id="sldTabBtn-audit" onclick="switchDrawerTab('audit')"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Account Audit &amp; Metadata</button>
   </div>
 
   <!-- Drawer Body -->
@@ -3377,7 +3875,7 @@
       <!-- Inline Award Manual XP Form -->
       <div style="background:rgba(20,40,255,0.06);border:1px solid rgba(20,40,255,0.22);border-radius:8px;padding:1rem;margin-bottom:1.2rem;">
         <div style="font-size:.78rem;font-weight:700;color:var(--white);margin-bottom:.5rem;display:flex;align-items:center;gap:.4rem;">
-          <span>⚡</span> <span>Award / Adjust Sofian XP Balance</span>
+          <span><i class="fa-solid fa-bolt" aria-hidden="true" style="color:#FF8A00"></i></span> <span>Award / Adjust Sofian XP Balance</span>
         </div>
         <div style="display:grid;grid-template-columns:120px 1fr auto;gap:.6rem;align-items:center;">
           <input type="number" id="sldManualXpAmount" class="form-input" placeholder="Amount (e.g. 50)" style="font-size:.75rem;padding:.4rem .6rem;" />
@@ -3436,20 +3934,20 @@ const ROLES = {
 };
 
 const PANEL_META = {
-  overview:     { icon: '◈', label: 'Overview',     section: null },
-  courses:      { icon: '◧', label: 'Courses',      section: 'Manage' },
-  cohorts:      { icon: '👥', label: 'Cohorts',      section: 'Manage' },
-  applications: { icon: '📋', label: 'Applications', section: 'Manage' },
-  students:     { icon: '◎', label: 'Sofians',     section: 'Manage' },
-  enrolments:   { icon: '◐', label: 'Enrolments',   section: 'Manage' },
-  payments:     { icon: '◈', label: 'Payments',     section: 'Manage' },
-  discounts:    { icon: '🏷', label: 'Discounts',    section: 'Manage' },
-  xp:           { icon: '⚡', label: 'XP & Badges', section: 'Community' },
-  bounties:     { icon: '🎯', label: 'Bounties',     section: 'Community' },
-  notifications:{ icon: '🔔', label: 'Notifications', section: 'Community' },
-  chapters:     { icon: '📍', label: 'Chapters',     section: 'Community' },
-  blog:         { icon: '✍', label: 'Blog',         section: 'Content' },
-  settings:     { icon: '◫', label: 'Settings',     section: 'System' },
+  overview:      { icon: '<i class="fa-solid fa-chart-line"></i>', label: 'Overview',      desc: 'Live KPIs, XP podium & alerts',     color: '#5B8CFF', bg: 'rgba(91,140,255,0.16)',  section: 'Overview' },
+  courses:       { icon: '<i class="fa-solid fa-book-open"></i>', label: 'Courses',       desc: 'Curriculum, modules & exams',       color: '#3B82F6', bg: 'rgba(59,130,246,0.16)',  section: 'Manage' },
+  cohorts:       { icon: '<i class="fa-solid fa-layer-group"></i>', label: 'Cohorts',     desc: 'Schedules, seats & scholarships',   color: '#818CF8', bg: 'rgba(129,140,248,0.16)', section: 'Manage' },
+  applications:  { icon: '<i class="fa-solid fa-file-signature"></i>', label: 'Applications', desc: 'Review cohort & CBIE requests',  color: '#A78BFA', bg: 'rgba(167,139,250,0.16)', section: 'Manage' },
+  students:      { icon: '<i class="fa-solid fa-user-graduate"></i>', label: 'Sofians',   desc: 'Student roster, roles & audit',     color: '#10B981', bg: 'rgba(16,185,129,0.16)',  section: 'Manage' },
+  enrolments:    { icon: '<i class="fa-solid fa-id-card-clip"></i>', label: 'Enrolments', desc: 'Track access & stalled learners',   color: '#06B6D4', bg: 'rgba(6,182,212,0.16)',   section: 'Manage' },
+  payments:      { icon: '<i class="fa-solid fa-credit-card"></i>', label: 'Payments',    desc: 'Approvals, payouts & rewards',      color: '#F59E0B', bg: 'rgba(245,158,11,0.16)',  section: 'Manage' },
+  discounts:     { icon: '<i class="fa-solid fa-tags"></i>', label: 'Discounts',          desc: 'Promo & scholarship coupons',       color: '#EC4899', bg: 'rgba(236,72,153,0.16)',  section: 'Manage' },
+  xp:            { icon: '<i class="fa-solid fa-bolt"></i>', label: 'XP & Badges',        desc: 'Streaks, ledger sync & badges',     color: '#FF8A00', bg: 'rgba(255,138,0,0.16)',   section: 'Community' },
+  bounties:      { icon: '<i class="fa-solid fa-bullseye"></i>', label: 'Bounties',       desc: 'Protocol tasks & winner prizes',    color: '#14B8A6', bg: 'rgba(20,184,166,0.16)',  section: 'Community' },
+  notifications: { icon: '<i class="fa-solid fa-bell"></i>', label: 'Notifications',      desc: 'Broadcast updates to learners',     color: '#FB923C', bg: 'rgba(251,146,60,0.16)',  section: 'Community' },
+  chapters:      { icon: '<i class="fa-solid fa-location-dot"></i>', label: 'Chapters',   desc: 'Campus nodes & chapter leads',      color: '#22C55E', bg: 'rgba(34,197,94,0.16)',   section: 'Community' },
+  blog:          { icon: '<i class="fa-solid fa-pen-nib"></i>', label: 'Blog',            desc: 'Write & publish Web3 stories',      color: '#C084FC', bg: 'rgba(192,132,252,0.16)', section: 'Content' },
+  settings:      { icon: '<i class="fa-solid fa-sliders"></i>', label: 'Settings',        desc: 'Rates, bank info & team roles',     color: '#94A3B8', bg: 'rgba(148,163,184,0.16)', section: 'System' },
 };
 
 // ════════════════════════════════════════════════════
@@ -3483,21 +3981,37 @@ function initDashboard(role) {
   // Set role labels
   document.getElementById('rolePillText').textContent = roleConfig.label;
   document.getElementById('topbarRoleBadge').textContent = roleConfig.label.toUpperCase();
+  const mobRoleEl = document.getElementById('mobRoleLabel');
+  if (mobRoleEl) mobRoleEl.textContent = roleConfig.label;
 
-  // Build sidebar nav based on permitted panels
+  // Build desktop sidebar nav and mobile 2-col card grid launcher
   buildSidebar(roleConfig.panels);
+  buildMobileGrid(roleConfig.panels);
   const paymentSubTabBtn = document.querySelector("#settingsSubTabs button[onclick*='payment']");
   if (paymentSubTabBtn) paymentSubTabBtn.style.display = (role === 'chief_operations') ? 'none' : '';
 
-  // Show the first permitted panel
   const firstPanel = roleConfig.panels[0];
   const firstBtn = document.querySelector(`[data-panel="${firstPanel}"]`);
-  showPanel(firstPanel, firstBtn);
+  if (window.innerWidth <= 768) {
+    document.body.classList.add('mob-hub-active');
+    document.getElementById('topbarTitle').textContent = 'Admin Dashboard';
+    if (firstPanel === 'overview' && typeof window.loadOverview === 'function') window.loadOverview();
+  } else {
+    showPanel(firstPanel, firstBtn);
+  }
 }
 
 // ════════════════════════════════════════════════════
-// SIDEBAR BUILDER
+// SIDEBAR & MOBILE GRID LAUNCHER BUILDERS
 // ════════════════════════════════════════════════════
+const SECTION_ICONS = {
+  Overview: '<i class="fa-solid fa-gauge-high"></i>',
+  Manage: '<i class="fa-solid fa-briefcase"></i>',
+  Community: '<i class="fa-solid fa-people-group"></i>',
+  Content: '<i class="fa-solid fa-newspaper"></i>',
+  System: '<i class="fa-solid fa-screwdriver-wrench"></i>',
+};
+
 function buildSidebar(allowedPanels) {
   const nav = document.getElementById('sidebarNav');
   let lastSection = null;
@@ -3506,9 +4020,10 @@ function buildSidebar(allowedPanels) {
   allowedPanels.forEach(panelId => {
     const meta = PANEL_META[panelId];
     if (!meta) return;
-    if (meta.section && meta.section !== lastSection) {
-      html += `<div class="sb-section sb-label">${meta.section}</div>`;
-      lastSection = meta.section;
+    const secLabel = meta.section === 'Overview' ? null : meta.section;
+    if (secLabel && secLabel !== lastSection) {
+      html += `<div class="sb-section sb-label">${secLabel}</div>`;
+      lastSection = secLabel;
     }
     html += `<button class="sb-item" data-panel="${panelId}" onclick="showPanel('${panelId}',this)">
       <span class="sb-icon">${meta.icon}</span>
@@ -3518,6 +4033,86 @@ function buildSidebar(allowedPanels) {
 
   nav.innerHTML = html;
 }
+
+function buildMobileGrid(allowedPanels, searchQuery = '') {
+  const container = document.getElementById('mobileAdminGridContainer');
+  if (!container) return;
+  const q = String(searchQuery || '').trim().toLowerCase();
+
+  const groups = {};
+  allowedPanels.forEach((panelId) => {
+    const meta = PANEL_META[panelId];
+    if (!meta) return;
+    if (q && !meta.label.toLowerCase().includes(q) && !meta.desc.toLowerCase().includes(q)) return;
+    const sec = meta.section || 'Manage';
+    if (!groups[sec]) groups[sec] = [];
+    groups[sec].push({ panelId, ...meta });
+  });
+
+  let html = '';
+  Object.entries(groups).forEach(([secName, items]) => {
+    html += `<div class="mob-section-group">
+      <div class="mob-section-head">${SECTION_ICONS[secName] || '<i class="fa-solid fa-layer-group"></i>'}<span>${secName}</span></div>
+      <div class="mob-action-grid">
+        ${items.map((item) => `
+          <button type="button" class="mob-grid-card" onclick="openMobilePanel('${item.panelId}')">
+            <div class="mob-grid-icon" style="background:${item.bg};color:${item.color};">${item.icon}</div>
+            <div>
+              <div class="mob-grid-title">${item.label}</div>
+              <div class="mob-grid-desc">${item.desc}</div>
+            </div>
+          </button>
+        `).join('')}
+      </div>
+    </div>`;
+  });
+
+  if (!q || 'user dashboard logout portal'.includes(q)) {
+    html += `<div class="mob-section-group">
+      <div class="mob-section-head"><i class="fa-solid fa-compass"></i><span>Portal &amp; Account</span></div>
+      <div class="mob-action-grid">
+        <a href="/dashboard" class="mob-grid-card" onclick="if(window.top){window.top.location.href='/dashboard';return false;}">
+          <div class="mob-grid-icon" style="background:rgba(255,138,0,0.16);color:#FF8A00;"><i class="fa-solid fa-graduation-cap"></i></div>
+          <div>
+            <div class="mob-grid-title">User Dashboard</div>
+            <div class="mob-grid-desc">Switch back to learner portal</div>
+          </div>
+        </a>
+        <button type="button" class="mob-grid-card" onclick="handleLogout()">
+          <div class="mob-grid-icon" style="background:rgba(239,68,68,0.16);color:#EF4444;"><i class="fa-solid fa-right-from-bracket"></i></div>
+          <div>
+            <div class="mob-grid-title">Logout</div>
+            <div class="mob-grid-desc">End current admin session</div>
+          </div>
+        </button>
+      </div>
+    </div>`;
+  }
+
+  if (!html) {
+    html = `<div style="text-align:center;padding:2rem 1rem;color:var(--muted);font-size:0.82rem;">No admin actions matched &ldquo;${q.replace(/</g, '&lt;')}&rdquo;.</div>`;
+  }
+
+  container.innerHTML = html;
+}
+
+window.filterMobileAdminCards = function(val) {
+  const allowed = ROLES[currentRole]?.panels || [];
+  buildMobileGrid(allowed, val);
+};
+
+window.openMobilePanel = function(panelId) {
+  document.body.classList.remove('mob-hub-active');
+  const btn = document.querySelector(`[data-panel="${panelId}"]`);
+  showPanel(panelId, btn);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+window.returnToMobileHub = function() {
+  document.body.classList.add('mob-hub-active');
+  document.getElementById('topbarTitle').textContent = 'Admin Dashboard';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
 
 // ════════════════════════════════════════════════════
 // PANEL NAVIGATION
@@ -3529,7 +4124,7 @@ window.showPanel = function(id, el) {
     document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
     const denied = document.getElementById('panel-' + id);
     if (denied) {
-      denied.innerHTML = `<div class="access-denied"><div class="access-denied-icon">🔒</div><div class="access-denied-title">Access restricted</div><div class="access-denied-sub">Your role (${ROLES[currentRole]?.label}) does not have permission to view this panel.</div></div>`;
+      denied.innerHTML = `<div class="access-denied"><div class="access-denied-icon"><i class="fa-solid fa-lock" aria-hidden="true"></i></div><div class="access-denied-title">Access restricted</div><div class="access-denied-sub">Your role (${ROLES[currentRole]?.label}) does not have permission to view this panel.</div></div>`;
       denied.classList.add('active');
     }
     return;
@@ -3572,26 +4167,337 @@ function toggleSidebar() {
 // ════════════════════════════════════════════════════
 // DATA LOADERS (stub — wire to Firebase)
 // ════════════════════════════════════════════════════
+let overviewRange = '7d';
+let overviewCache = null;
+
+function toDateSafe(v) {
+  if (!v) return null;
+  if (typeof v.toDate === 'function') return v.toDate();
+  if (typeof v === 'object' && v.seconds) return new Date(v.seconds * 1000);
+  const d = new Date(v);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+function setDeltaEl(id, cur, prev) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (prev === 0 && cur === 0) {
+    el.className = 'x-kpi-delta flat';
+    el.textContent = '0%';
+    return;
+  }
+  const pct = prev === 0 ? 100 : Math.round(((cur - prev) / prev) * 100);
+  const isUp = pct >= 0;
+  el.className = 'x-kpi-delta ' + (pct === 0 ? 'flat' : isUp ? 'up' : 'down');
+  el.innerHTML = pct === 0
+    ? '0%'
+    : `<i class="fa-solid ${isUp ? 'fa-arrow-up' : 'fa-arrow-down'}" aria-hidden="true"></i> ${pct > 0 ? '+' : ''}${pct}%`;
+}
+
+function renderOverviewAnalytics(range) {
+  if (!overviewCache) return;
+  overviewRange = range || overviewRange || '7d';
+  const { students, enrols, allPayments, apps, xpLogDates, dailyAnalytics = [], verifiedCount, validatedCount, activeUidsSize } = overviewCache;
+  const now = new Date();
+  const days = overviewRange === '7d' ? 7 : overviewRange === '28d' ? 28 : overviewRange === '3m' ? 84 : 180;
+  const buckets = overviewRange === '7d' ? 7 : overviewRange === '28d' ? 7 : overviewRange === '3m' ? 12 : 6;
+  const bucketMs = (days * 86400000) / buckets;
+  const winEnd = now.getTime();
+  const winStart = winEnd - days * 86400000;
+  const prevStart = winStart - days * 86400000;
+
+  const countInWindow = (arr, getDate, startMs, endMs) =>
+    arr.reduce((n, item) => {
+      const d = getDate(item);
+      if (!d) return n;
+      const t = d.getTime();
+      return t >= startMs && t < endMs ? n + 1 : n;
+    }, 0);
+
+  const signCur = countInWindow(students, s => toDateSafe(s.created_at), winStart, winEnd);
+  const signPrev = countInWindow(students, s => toDateSafe(s.created_at), prevStart, winStart);
+  setDeltaEl('deltaStudents', signCur, signPrev);
+  setDeltaEl('signupChartDelta', signCur, signPrev);
+
+  const verCur = countInWindow(students.filter(s => !!s.email_verified), s => toDateSafe(s.created_at), winStart, winEnd);
+  const verPrev = countInWindow(students.filter(s => !!s.email_verified), s => toDateSafe(s.created_at), prevStart, winStart);
+  setDeltaEl('deltaVerified', verCur, verPrev);
+
+  const valCur = countInWindow(students.filter(s => s.foundation_complete === true), s => toDateSafe(s.created_at), winStart, winEnd);
+  const valPrev = countInWindow(students.filter(s => s.foundation_complete === true), s => toDateSafe(s.created_at), prevStart, winStart);
+  setDeltaEl('deltaValidated', valCur, valPrev);
+
+  const enrCur = countInWindow(enrols, e => toDateSafe(e.enrolled_at || e.created_at), winStart, winEnd);
+  const enrPrev = countInWindow(enrols, e => toDateSafe(e.enrolled_at || e.created_at), prevStart, winStart);
+  setDeltaEl('deltaActive', enrCur, enrPrev);
+
+  const appCur = countInWindow(apps, a => toDateSafe(a.created_at), winStart, winEnd);
+  const appPrev = countInWindow(apps, a => toDateSafe(a.created_at), prevStart, winStart);
+  setDeltaEl('deltaCbieApps', appCur, appPrev);
+
+  const sumRev = (startMs, endMs) => allPayments
+    .filter(p => p.status === 'confirmed')
+    .reduce((sum, p) => {
+      const d = toDateSafe(p.confirmed_at || p.created_at);
+      if (!d) return sum;
+      const t = d.getTime();
+      return t >= startMs && t < endMs ? sum + (Number(p.amount) || 0) : sum;
+    }, 0);
+  setDeltaEl('deltaRevenue', sumRev(winStart, winEnd), sumRev(prevStart, winStart));
+
+  const signSeries = Array(buckets).fill(0);
+  const enrSeries = Array(buckets).fill(0);
+  const paySeries = Array(buckets).fill(0);
+
+  students.forEach(s => {
+    const d = toDateSafe(s.created_at);
+    if (!d) return;
+    const idx = Math.floor((d.getTime() - winStart) / bucketMs);
+    if (idx >= 0 && idx < buckets) signSeries[idx]++;
+  });
+  enrols.forEach(e => {
+    const d = toDateSafe(e.enrolled_at || e.created_at);
+    if (!d) return;
+    const idx = Math.floor((d.getTime() - winStart) / bucketMs);
+    if (idx >= 0 && idx < buckets) enrSeries[idx]++;
+  });
+  allPayments.filter(p => p.status === 'confirmed').forEach(p => {
+    const d = toDateSafe(p.confirmed_at || p.created_at);
+    if (!d) return;
+    const idx = Math.floor((d.getTime() - winStart) / bucketMs);
+    if (idx >= 0 && idx < buckets) paySeries[idx]++;
+  });
+
+  const fmtAxisDate = (ms) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const maxSign = Math.max(1, ...signSeries);
+  const signYEl = document.getElementById('signupChartY');
+  const signXEl = document.getElementById('signupChartX');
+  const signBarsEl = document.getElementById('signupChartBars');
+  if (signYEl) signYEl.innerHTML = `<span>${maxSign}</span><span>${Math.round(maxSign / 2)}</span><span>0</span>`;
+  if (signXEl) signXEl.innerHTML = `<span>${fmtAxisDate(winStart)}</span><span>${fmtAxisDate((winStart + winEnd) / 2)}</span><span>${fmtAxisDate(winEnd)}</span>`;
+  if (signBarsEl) {
+    signBarsEl.innerHTML = signSeries.map((val, i) => {
+      const h = val === 0 ? 3 : Math.max(10, Math.round((val / maxSign) * 100));
+      const label = `${fmtAxisDate(winStart + i * bucketMs)}: ${val} signups`;
+      return `<div class="x-bar-col" title="${label}"><div class="x-bar x-bar-primary" style="height:${h}%;opacity:${val === 0 ? 0.18 : 1};"></div></div>`;
+    }).join('');
+  }
+
+  const maxAct = Math.max(1, ...enrSeries, ...paySeries);
+  const actYEl = document.getElementById('activityChartY');
+  const actXEl = document.getElementById('activityChartX');
+  const actBarsEl = document.getElementById('activityChartBars');
+  if (actYEl) actYEl.innerHTML = `<span>${maxAct}</span><span>${Math.round(maxAct / 2)}</span><span>0</span>`;
+  if (actXEl) actXEl.innerHTML = `<span>${fmtAxisDate(winStart)}</span><span>${fmtAxisDate((winStart + winEnd) / 2)}</span><span>${fmtAxisDate(winEnd)}</span>`;
+  if (actBarsEl) {
+    actBarsEl.innerHTML = enrSeries.map((eVal, i) => {
+      const pVal = paySeries[i];
+      const eH = eVal === 0 ? 3 : Math.max(10, Math.round((eVal / maxAct) * 100));
+      const pH = pVal === 0 ? 3 : Math.max(10, Math.round((pVal / maxAct) * 100));
+      const label = `${fmtAxisDate(winStart + i * bucketMs)} — ${eVal} enrols, ${pVal} paid`;
+      return `<div class="x-bar-col" title="${label}">
+        <div class="x-bar x-bar-primary" style="height:${eH}%;opacity:${eVal === 0 ? 0.18 : 1};"></div>
+        <div class="x-bar x-bar-secondary" style="height:${pH}%;opacity:${pVal === 0 ? 0.18 : 1};"></div>
+      </div>`;
+    }).join('');
+  }
+
+  const totalU = Math.max(1, students.length);
+  const funnelEl = document.getElementById('xFunnelBars');
+  if (funnelEl) {
+    const rows = [
+      { label: 'Verified', count: verifiedCount, color: '#1d9bf0' },
+      { label: 'Active', count: activeUidsSize, color: '#FF8A00' },
+      { label: 'Validated', count: validatedCount, color: '#00ba7c' },
+      { label: 'New', count: signCur, color: '#a855f7' },
+    ];
+    funnelEl.innerHTML = rows.map(r => {
+      const pct = Math.min(100, Math.round((r.count / totalU) * 100));
+      return `<div class="x-bar-row">
+        <span>${r.label}</span>
+        <div class="x-hbar-track"><div class="x-hbar-fill" style="width:${pct}%;background:${r.color};"></div></div>
+        <span style="color:var(--white);font-weight:700;">${pct}%</span>
+      </div>`;
+    }).join('');
+  }
+
+  const donutEl = document.getElementById('xVerificationDonut');
+  if (donutEl) {
+    const verPct = Math.round((verifiedCount / totalU) * 100);
+    const unvPct = Math.max(0, 100 - verPct);
+    donutEl.innerHTML = `
+      <div class="x-donut-ring" style="background:conic-gradient(#1d9bf0 0% ${verPct}%, #d946ef ${verPct}% 100%);">
+        <div class="x-donut-hole">${verPct}%</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:0.2rem;font-size:0.62rem;width:100%;">
+        <div style="display:flex;justify-content:space-between;"><span style="color:#1d9bf0;font-weight:700;">● Verified</span><strong>${verifiedCount}</strong></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:#d946ef;font-weight:700;">● Pending</span><strong>${Math.max(0, students.length - verifiedCount)} (${unvPct}%)</strong></div>
+      </div>`;
+  }
+
+  const hmEl = document.getElementById('xActiveHeatmap');
+  if (hmEl) {
+    const matrix = Array.from({ length: 6 }, () => Array(7).fill(0));
+    const stamps = xpLogDates.length > 0 ? xpLogDates : students.map(s => toDateSafe(s.created_at)).filter(Boolean);
+    stamps.forEach(dt => {
+      const wat = new Date(dt.getTime() + 3600000);
+      const day = wat.getUTCDay();
+      const slot = Math.min(5, Math.floor(wat.getUTCHours() / 4));
+      matrix[slot][day]++;
+    });
+    const maxCell = Math.max(1, ...matrix.flat());
+    const cellsHtml = matrix.flatMap((row, slotIdx) =>
+      row.map((val, dayIdx) => {
+        const alpha = val === 0 ? 0.1 : (0.25 + (val / maxCell) * 0.75).toFixed(2);
+        return `<div class="x-hm-cell" style="background:rgba(29,155,240,${alpha});" title="${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][dayIdx]} ${slotIdx*4}:00 WAT · ${val} events"></div>`;
+      })
+    ).join('');
+    hmEl.innerHTML = `<div class="x-heatmap-grid">${cellsHtml}</div>
+      <div style="display:flex;justify-content:space-between;font-size:0.54rem;color:var(--muted);margin-top:4px;"><span>Sun</span><span>Wed</span><span>Sat</span></div>`;
+  }
+
+  const countryEl = document.getElementById('xCountryBars');
+  if (countryEl) {
+    const cMap = {};
+    students.forEach(s => {
+      const c = (s.country || 'Nigeria').trim() || 'Nigeria';
+      cMap[c] = (cMap[c] || 0) + 1;
+    });
+    const topC = Object.entries(cMap).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    countryEl.innerHTML = topC.map(([name, cnt]) => {
+      const pct = Math.max(2, Math.round((cnt / totalU) * 100));
+      return `<div class="x-bar-row">
+        <span style="max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</span>
+        <div class="x-hbar-track"><div class="x-hbar-fill" style="width:${pct}%;"></div></div>
+        <span style="color:var(--white);font-weight:700;">${pct}%</span>
+      </div>`;
+    }).join('');
+  }
+
+  // Daily Page Visits Chart + Top Pages Breakdown (from daily_analytics collection)
+  const watToday = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
+  const todayDoc = dailyAnalytics.find(d => d.date === watToday) || {};
+  const todayViews = Number(todayDoc.total_views || 0);
+  const todayUnique = Number(todayDoc.unique_visitors || 0);
+  const visitsTodayEl = document.getElementById('statDailyVisits');
+  const uniqueTodayEl = document.getElementById('statUniqueToday');
+  if (visitsTodayEl) visitsTodayEl.textContent = todayViews.toLocaleString('en-NG');
+  if (uniqueTodayEl) uniqueTodayEl.textContent = todayUnique.toLocaleString('en-NG');
+
+  const viewsSeries = Array(buckets).fill(0);
+  const uniqSeries = Array(buckets).fill(0);
+  const pageTotals = {};
+  const pageLabels = {};
+  let periodViews = 0;
+  let prevPeriodViews = 0;
+  let mobViews = 0;
+  let deskViews = 0;
+
+  dailyAnalytics.forEach(doc => {
+    const dtStr = doc.date || doc.id;
+    if (!dtStr) return;
+    const ms = new Date(dtStr + 'T12:00:00Z').getTime();
+    if (isNaN(ms)) return;
+    const tv = Number(doc.total_views || 0);
+    const uv = Number(doc.unique_visitors || 0);
+    if (ms >= prevStart && ms < winStart) prevPeriodViews += tv;
+    if (ms >= winStart && ms <= winEnd) {
+      periodViews += tv;
+      mobViews += Number(doc.devices?.mobile || 0);
+      deskViews += Number(doc.devices?.desktop || 0);
+      const idx = Math.min(buckets - 1, Math.max(0, Math.floor((ms - winStart) / bucketMs)));
+      viewsSeries[idx] += tv;
+      uniqSeries[idx] += uv;
+      const pMap = doc.pages || {};
+      const lblMap = doc.page_paths || {};
+      Object.entries(pMap).forEach(([k, v]) => {
+        pageTotals[k] = (pageTotals[k] || 0) + Number(v || 0);
+        if (!pageLabels[k]) pageLabels[k] = lblMap[k] || (k === 'home' ? '/' : '/' + k.replace(/__/g, '/'));
+      });
+    }
+  });
+
+  const periodVisitsEl = document.getElementById('statPeriodVisits');
+  if (periodVisitsEl) periodVisitsEl.textContent = periodViews.toLocaleString('en-NG');
+  setDeltaEl('deltaVisits', periodViews, prevPeriodViews);
+
+  const maxVis = Math.max(1, ...viewsSeries, ...uniqSeries);
+  const visYEl = document.getElementById('visitsChartY');
+  const visXEl = document.getElementById('visitsChartX');
+  const visBarsEl = document.getElementById('visitsChartBars');
+  if (visYEl) visYEl.innerHTML = `<span>${maxVis}</span><span>${Math.round(maxVis / 2)}</span><span>0</span>`;
+  if (visXEl) visXEl.innerHTML = `<span>${fmtAxisDate(winStart)}</span><span>${fmtAxisDate((winStart + winEnd) / 2)}</span><span>${fmtAxisDate(winEnd)}</span>`;
+  if (visBarsEl) {
+    visBarsEl.innerHTML = viewsSeries.map((vVal, i) => {
+      const uVal = uniqSeries[i];
+      const vH = vVal === 0 ? 3 : Math.max(10, Math.round((vVal / maxVis) * 100));
+      const uH = uVal === 0 ? 3 : Math.max(10, Math.round((uVal / maxVis) * 100));
+      const label = `${fmtAxisDate(winStart + i * bucketMs)} — ${vVal} views, ${uVal} unique`;
+      return `<div class="x-bar-col" title="${label}">
+        <div class="x-bar x-bar-primary" style="height:${vH}%;opacity:${vVal === 0 ? 0.18 : 1};"></div>
+        <div class="x-bar x-bar-secondary" style="height:${uH}%;opacity:${uVal === 0 ? 0.18 : 1};"></div>
+      </div>`;
+    }).join('');
+  }
+
+  const devSumEl = document.getElementById('visitDeviceSummary');
+  const totDev = mobViews + deskViews;
+  if (devSumEl) {
+    devSumEl.innerHTML = totDev > 0
+      ? `<span><i class="fa-solid fa-mobile-screen" style="color:#1d9bf0;"></i> ${Math.round((mobViews / totDev) * 100)}%</span>
+         <span><i class="fa-solid fa-desktop" style="color:#00ba7c;"></i> ${Math.round((deskViews / totDev) * 100)}%</span>`
+      : `<span>No visits yet</span>`;
+  }
+
+  const topPagesEl = document.getElementById('xTopPagesBars');
+  if (topPagesEl) {
+    const sortedPages = Object.entries(pageTotals).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const totalPageHits = Math.max(1, periodViews);
+    if (sortedPages.length === 0) {
+      topPagesEl.innerHTML = '<div style="font-size:0.7rem;color:var(--muted);text-align:center;">Collecting live page views — check back shortly.</div>';
+    } else {
+      topPagesEl.innerHTML = sortedPages.map(([k, cnt]) => {
+        const label = pageLabels[k] || k;
+        const pct = Math.max(1, Math.round((cnt / totalPageHits) * 100));
+        return `<div class="x-bar-row">
+          <span style="max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--white);font-weight:600;" title="${label}">${label}</span>
+          <div class="x-hbar-track"><div class="x-hbar-fill" style="width:${pct}%;background:#FF8A00;"></div></div>
+          <span style="color:var(--white);font-weight:700;">${cnt}</span>
+        </div>`;
+      }).join('');
+    }
+  }
+}
+
+window.setOverviewRange = function(range, btn) {
+  document.querySelectorAll('#overviewRangePills .x-range-pill').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  renderOverviewAnalytics(range);
+};
+
 async function loadOverview() {
   if (typeof window.renderPodiumWinners === "function") window.renderPodiumWinners();
   try {
-    const [usersSnap, enrolSnap, paymentsSnap, appsSnap, postsSnap] = await Promise.all([
+    const [usersSnap, enrolSnap, paymentsSnap, appsSnap, postsSnap, xpLogsSnap, analyticsSnap] = await Promise.all([
       getDocs(collection(db, 'users')),
       getDocs(collection(db, 'enrolments')),
       getDocs(collection(db, 'payments')),
       getDocs(collection(db, 'applications')),
       getDocs(collection(db, 'blog')),
+      getDocs(query(collection(db, 'xp_logs'), orderBy('claimed_at', 'desc'), limit(400))).catch(() => null),
+      getDocs(query(collection(db, 'daily_analytics'), orderBy('date', 'desc'), limit(120))).catch(() => null),
     ]);
 
     const setStat = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
 
     const students = usersSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(u => u.role === 'student' || !u.role);
-    const activeEnrols = enrolSnap.docs.filter(d => d.data().status === 'active');
-    const activeUids = new Set(activeEnrols.map(d => d.data().user_id));
+    const allEnrols = enrolSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const activeEnrols = allEnrols.filter(e => e.status === 'active');
+    const activeUids = new Set(activeEnrols.map(e => e.user_id));
     const foundationDoneUids = new Set(
-      enrolSnap.docs
-        .filter(d => d.data().course_id === 'foundation' && Number(d.data().progress_pct ?? 0) >= 100)
-        .map(d => d.data().user_id)
+      allEnrols
+        .filter(e => e.course_id === 'foundation' && Number(e.progress_pct ?? 0) >= 100)
+        .map(e => e.user_id)
     );
 
     const verifiedCount = students.filter(s => !!s.email_verified).length;
@@ -3604,8 +4510,9 @@ async function loadOverview() {
     setStat('statBadges', validatedCount);
     setStat('statPosts', postsSnap.size);
 
+    const allApps = appsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
     // CBIE Applications awaiting review
-    const pendingApps = appsSnap.docs.filter(d => ['submitted', 'under_review'].includes(d.data().status));
+    const pendingApps = allApps.filter(a => ['submitted', 'under_review'].includes(a.status));
     setStat('statCbieApps', pendingApps.length);
 
     // Payments & Revenue this month
@@ -3622,6 +4529,27 @@ async function loadOverview() {
 
     setStat('statRevenue', '₦' + monthRevenue.toLocaleString('en-NG'));
     setStat('statPending', pendingPayments.length + pendingAppPayments.length);
+
+    const xpLogDates = xpLogsSnap
+      ? xpLogsSnap.docs.map(d => toDateSafe(d.data()?.claimed_at || d.data()?.created_at)).filter(Boolean)
+      : [];
+
+    const dailyAnalytics = analyticsSnap
+      ? analyticsSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+      : [];
+
+    overviewCache = {
+      students,
+      enrols: allEnrols,
+      allPayments,
+      apps: allApps,
+      xpLogDates,
+      dailyAnalytics,
+      verifiedCount,
+      validatedCount,
+      activeUidsSize: activeUids.size,
+    };
+    renderOverviewAnalytics(overviewRange);
 
     // 1. Render Pending Bank Transfers Card
     const pendingEl = document.getElementById('pendingOverview');
@@ -3733,7 +4661,7 @@ async function _processXpLogSnapshot(xpSnap) {
 
   if (xpSnap.empty) {
     _xpLogDocs = [];
-    listEl.innerHTML = '<div class="empty-state"><div class="empty-state-icon">⚡</div><div class="empty-state-text">No XP events yet</div></div>';
+    listEl.innerHTML = '<div class="empty-state"><div class="empty-state-icon"><i class="fa-solid fa-bolt" aria-hidden="true" style="color:#FF8A00"></i></div><div class="empty-state-text">No XP events yet</div></div>';
     return;
   }
 
@@ -3837,7 +4765,7 @@ function renderXpLogTable() {
   });
 
   if (filtered.length === 0) {
-    listEl.innerHTML = '<div class="empty-state"><div class="empty-state-icon">⚡</div><div class="empty-state-text">No matching XP events</div></div>';
+    listEl.innerHTML = '<div class="empty-state"><div class="empty-state-icon"><i class="fa-solid fa-bolt" aria-hidden="true" style="color:#FF8A00"></i></div><div class="empty-state-text">No matching XP events</div></div>';
     return;
   }
 
@@ -3877,7 +4805,7 @@ function renderXpLogTable() {
     html += '<tr style="background:rgba(20,40,255,.08);border-top:1px solid var(--border);border-bottom:1px solid var(--border);">' +
       '<td colspan="5" style="padding:.55rem .75rem;font-size:.74rem;font-weight:800;letter-spacing:.03em;color:#fff;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;">' +
-          '<span>📅 ' + grp.label + '</span>' +
+          '<span><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> ' + grp.label + '</span>' +
           '<span style="font-size:.68rem;font-weight:700;color:var(--orange);">' + grp.docs.length + ' event' + (grp.docs.length === 1 ? '' : 's') + ' · Net ' + (grp.netXp >= 0 ? '+' : '') + grp.netXp.toLocaleString('en-NG') + ' XP</span>' +
         '</div>' +
       '</td>' +
@@ -3905,7 +4833,7 @@ function renderXpLogTable() {
           typeLabel += '<br/><span style="font-size:.62rem;color:var(--muted);">Issued by ' + adminName + '</span>';
         }
       } else {
-        typeLabel = r.source === 'session_completion' ? '📘 Session completed'
+        typeLabel = r.source === 'session_completion' ? '<i class="fa-solid fa-book" aria-hidden="true"></i> Session completed'
                   : r.source === 'course_completion' ? '🎓 Course completed'
                   : r.source === 'referral_bonus' ? '🤝 Referral bonus'
                   : r.source === 'bounty_winner' ? '🏆 Bounty winner'
@@ -3989,15 +4917,15 @@ async function loadAdminLeaderboard() {
     entries = entries.slice(0, 20);
 
     if (entries.length === 0) {
-      listEl.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🏆</div><div class="empty-state-text">No leaderboard data for this period yet.</div></div>';
+      listEl.innerHTML = '<div class="empty-state"><div class="empty-state-icon"><i class="fa-solid fa-trophy" aria-hidden="true" style="color:#FFB800"></i></div><div class="empty-state-text">No leaderboard data for this period yet.</div></div>';
       if (tierEl) tierEl.innerHTML = '<div class="empty-state"><div class="empty-state-text">No data</div></div>';
       return;
     }
 
     var XP_TIERS_ADMIN = [
-      {name:'Genesis Scout',min:0,icon:'🌱'},{name:'Validator',min:500,icon:'⚡'},
-      {name:'Crypto Knight',min:1500,icon:'⚔️'},{name:'Chain Architect',min:4000,icon:'🔥'},
-      {name:'Node Operator',min:8000,icon:'🏆'},{name:'Node Sovereign',min:15000,icon:'👑'}
+      {name:'Genesis Scout',min:0,icon:'<i class="fa-solid fa-seedling" aria-hidden="true" style="color:#34d399"></i>'},{name:'Validator',min:500,icon:'<i class="fa-solid fa-bolt" aria-hidden="true" style="color:#FF8A00"></i>'},
+      {name:'Crypto Knight',min:1500,icon:'<i class="fa-solid fa-shield" aria-hidden="true"></i>'},{name:'Chain Architect',min:4000,icon:'<i class="fa-solid fa-fire" aria-hidden="true" style="color:#FF8A00"></i>'},
+      {name:'Node Operator',min:8000,icon:'<i class="fa-solid fa-trophy" aria-hidden="true" style="color:#FFB800"></i>'},{name:'Node Sovereign',min:15000,icon:'<i class="fa-solid fa-crown" aria-hidden="true" style="color:#fbbf24"></i>'}
     ];
     function tierFor(xp){ return XP_TIERS_ADMIN.slice().reverse().find(function(t){return xp>=t.min;})||XP_TIERS_ADMIN[0]; }
 
@@ -4020,7 +4948,7 @@ async function loadAdminLeaderboard() {
       var tier = tierFor(xpTotal);
       tierCounts[tier.name] = (tierCounts[tier.name]||0) + 1;
       var rank     = i + 1;
-      var rankIcon = rank===1?'🥇':rank===2?'🥈':rank===3?'🥉':rank;
+      var rankIcon = rank===1?'<i class="fa-solid fa-medal" aria-hidden="true" style="color:#fbbf24"></i>':rank===2?'<i class="fa-solid fa-medal" aria-hidden="true" style="color:#38bdf8"></i>':rank===3?'<i class="fa-solid fa-medal" aria-hidden="true" style="color:#34d399"></i>':rank;
       var name     = ((s.first_name||'') + ' ' + (s.last_initial||'')).trim() || 'Sofian';
       html += '<tr style="border-bottom:1px solid rgba(200,215,240,.04);">' +
         '<td style="padding:.6rem .75rem;font-weight:800;color:' + (rank<=3?'#FFD700':'var(--muted)') + ';">' + rankIcon + '</td>' +
@@ -4028,7 +4956,7 @@ async function loadAdminLeaderboard() {
         '<td style="padding:.6rem .75rem;"><span style="font-size:.6rem;font-weight:700;background:rgba(20,40,255,.1);color:#6b8cff;border:1px solid rgba(20,40,255,.2);border-radius:4px;padding:.2rem .45rem;">' + tier.icon + ' ' + tier.name + '</span></td>' +
         '<td style="padding:.6rem .75rem;text-align:right;font-weight:800;color:var(--orange);">' + xpPeriod.toLocaleString() + '</td>' +
         '<td style="padding:.6rem .75rem;text-align:right;' + (comm>0?'font-weight:700;color:#10b981;':'color:var(--muted);') + '">₦' + comm.toLocaleString('en-NG') + '</td>' +
-        '<td style="padding:.6rem .75rem;text-align:right;' + (refs>0?'font-weight:700;color:#10b981;':'color:var(--muted);') + '">' + (refs>0 ? '🤝 ' + refs : '—') + '</td>' +
+        '<td style="padding:.6rem .75rem;text-align:right;' + (refs>0?'font-weight:700;color:#10b981;':'color:var(--muted);') + '">' + (refs>0 ? '<i class="fa-solid fa-handshake" aria-hidden="true"></i> ' + refs : '—') + '</td>' +
       '</tr>';
     });
     html += '</tbody></table>';
@@ -4311,15 +5239,15 @@ function saveBadgeDefinition() {
 window._allAdminUsers = [];
 
 const ADMIN_ROLE_META = {
-  super_admin: { label: 'Super Admin', color: '#ef4444', icon: '👑' },
-  chief_operations: { label: 'Chief Operations', color: '#00b4d8', icon: '💼' },
-  course_manager: { label: 'Course Manager', color: '#3b82f6', icon: '📚' },
-  tutor: { label: 'Tutor / Instructor', color: '#6366f1', icon: '👨‍🏫' },
-  node_lead: { label: 'Campus Node Lead', color: '#f59e0b', icon: '🏛' },
-  finance_admin: { label: 'Finance Admin', color: '#10b981', icon: '💰' },
-  community_manager: { label: 'Community Manager', color: '#8b5cf6', icon: '⚡' },
-  social_media_manager: { label: 'Social Media Manager', color: '#ec4899', icon: '✍' },
-  admin: { label: 'Super Admin', color: '#ef4444', icon: '👑' }
+  super_admin: { label: 'Super Admin', color: '#ef4444', icon: '<i class="fa-solid fa-crown" aria-hidden="true" style="color:#fbbf24"></i>' },
+  chief_operations: { label: 'Chief Operations', color: '#00b4d8', icon: '<i class="fa-solid fa-briefcase" aria-hidden="true"></i>' },
+  course_manager: { label: 'Course Manager', color: '#3b82f6', icon: '<i class="fa-solid fa-book-open" aria-hidden="true"></i>' },
+  tutor: { label: 'Tutor / Instructor', color: '#6366f1', icon: '<i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i>' },
+  node_lead: { label: 'Campus Node Lead', color: '#f59e0b', icon: '<i class="fa-solid fa-landmark" aria-hidden="true"></i>' },
+  finance_admin: { label: 'Finance Admin', color: '#10b981', icon: '<i class="fa-solid fa-sack-dollar" aria-hidden="true"></i>' },
+  community_manager: { label: 'Community Manager', color: '#8b5cf6', icon: '<i class="fa-solid fa-bolt" aria-hidden="true" style="color:#FF8A00"></i>' },
+  social_media_manager: { label: 'Social Media Manager', color: '#ec4899', icon: '<i class="fa-solid fa-pen-nib" aria-hidden="true"></i>' },
+  admin: { label: 'Super Admin', color: '#ef4444', icon: '<i class="fa-solid fa-crown" aria-hidden="true" style="color:#fbbf24"></i>' }
 };
 
 window.openAssignAdminModal = function() {
@@ -4450,7 +5378,7 @@ window.loadAdminUsers = async function() {
       const effectiveRole = superEmails.includes(emailLower) 
         ? 'super_admin' 
         : (admin.admin_role || (admin.role === 'admin' ? 'super_admin' : (admin.role || 'admin')));
-      const meta = ADMIN_ROLE_META[effectiveRole] || { label: effectiveRole, color: '#6b8cff', icon: '🛡' };
+      const meta = ADMIN_ROLE_META[effectiveRole] || { label: effectiveRole, color: '#6b8cff', icon: '<i class="fa-solid fa-shield-halved" aria-hidden="true"></i>' };
 
       const isSelf = uid === currentUid || emailLower === currentEmail;
       const isSuper = superEmails.includes(emailLower);
@@ -4812,9 +5740,9 @@ async function loadPayments() {
       if (isConfirmed) {
         actionHtml = '<span style="color:#10b981;font-size:.75rem;">✓ Confirmed</span>';
       } else if (p._source === 'application') {
-        actionHtml = '<button class="btn btn-sm" style="background:#3b82f6;padding:0.3rem 0.8rem;font-size:.75rem;" onclick="openPaymentReview(\'application\', \'\', \'' + p._appId + '\')">👁 Review</button>';
+        actionHtml = '<button class="btn btn-sm" style="background:#3b82f6;padding:0.3rem 0.8rem;font-size:.75rem;" onclick="openPaymentReview(\'application\', \'\', \'' + p._appId + '\')"><i class="fa-solid fa-eye" aria-hidden="true"></i> Review</button>';
       } else if (p._source === 'payments') {
-        actionHtml = '<button class="btn btn-sm" style="background:#3b82f6;padding:0.3rem 0.8rem;font-size:.75rem;" onclick="openPaymentReview(\'payments\', \'' + p.id + '\', \'' + (p.application_id || p.app_id || '') + '\')">👁 Review</button>';
+        actionHtml = '<button class="btn btn-sm" style="background:#3b82f6;padding:0.3rem 0.8rem;font-size:.75rem;" onclick="openPaymentReview(\'payments\', \'' + p.id + '\', \'' + (p.application_id || p.app_id || '') + '\')"><i class="fa-solid fa-eye" aria-hidden="true"></i> Review</button>';
       }
 
       const studentName  = p.student_name  || p.user_name   || p.applicant_name  || '—';
@@ -4854,9 +5782,9 @@ async function loadPayments() {
             if (isConfirmed) {
               actionHtml = '<span style="color:#10b981;font-size:.75rem;">✓ Confirmed</span>';
             } else if (p._source === 'application') {
-              actionHtml = '<button class="btn btn-sm" style="background:#3b82f6;padding:0.3rem 0.8rem;font-size:.75rem;" onclick="openPaymentReview(\'application\', \'\', \'' + p._appId + '\')">👁 Review</button>';
+              actionHtml = '<button class="btn btn-sm" style="background:#3b82f6;padding:0.3rem 0.8rem;font-size:.75rem;" onclick="openPaymentReview(\'application\', \'\', \'' + p._appId + '\')"><i class="fa-solid fa-eye" aria-hidden="true"></i> Review</button>';
             } else if (p._source === 'payments') {
-              actionHtml = '<button class="btn btn-sm" style="background:#3b82f6;padding:0.3rem 0.8rem;font-size:.75rem;" onclick="openPaymentReview(\'payments\', \'' + p.id + '\', \'' + (p.application_id || p.app_id || '') + '\')">👁 Review</button>';
+              actionHtml = '<button class="btn btn-sm" style="background:#3b82f6;padding:0.3rem 0.8rem;font-size:.75rem;" onclick="openPaymentReview(\'payments\', \'' + p.id + '\', \'' + (p.application_id || p.app_id || '') + '\')"><i class="fa-solid fa-eye" aria-hidden="true"></i> Review</button>';
             }
 
             const studentName = p.student_name || p.user_name || p.applicant_name || '—';
@@ -4925,9 +5853,9 @@ function _renderPaymentRow(p) {
   if (isConfirmed) {
     actionHtml = '<span style="color:#10b981;font-size:.75rem;">✓ Confirmed</span>';
   } else if (p._source === 'application') {
-    actionHtml = '<button class="btn btn-sm" style="background:#3b82f6;padding:0.3rem 0.8rem;font-size:.75rem;" onclick="openPaymentReview(\'application\', \'\', \'' + p._appId + '\')">👁 Review</button>';
+    actionHtml = '<button class="btn btn-sm" style="background:#3b82f6;padding:0.3rem 0.8rem;font-size:.75rem;" onclick="openPaymentReview(\'application\', \'\', \'' + p._appId + '\')"><i class="fa-solid fa-eye" aria-hidden="true"></i> Review</button>';
   } else {
-    actionHtml = '<button class="btn btn-sm" style="background:#3b82f6;padding:0.3rem 0.8rem;font-size:.75rem;" onclick="openPaymentReview(\'payments\', \'' + p.id + '\', \'' + (p.application_id || p.app_id || '') + '\')">👁 Review</button>';
+    actionHtml = '<button class="btn btn-sm" style="background:#3b82f6;padding:0.3rem 0.8rem;font-size:.75rem;" onclick="openPaymentReview(\'payments\', \'' + p.id + '\', \'' + (p.application_id || p.app_id || '') + '\')"><i class="fa-solid fa-eye" aria-hidden="true"></i> Review</button>';
   }
 
   const studentName  = p.student_name  || p.user_name  || '—';
@@ -5241,7 +6169,7 @@ window._payoutReqFilter = window._payoutReqFilter || 'all';
       const uMap = window._payoutUserMap || {};
       const items = (window._payoutRequestList || []).filter(r => filt === 'all' || (r.status || 'pending').toLowerCase() === filt);
       if (items.length === 0) {
-        tbodyEl.innerHTML = '<tr><td colspan="7"><div class="empty-state"><div class="empty-state-icon">🏦</div><div class="empty-state-text">No withdrawal requests match this filter</div></div></td></tr>';
+        tbodyEl.innerHTML = '<tr><td colspan="7"><div class="empty-state"><div class="empty-state-icon"><i class="fa-solid fa-building-columns" aria-hidden="true"></i></div><div class="empty-state-text">No withdrawal requests match this filter</div></div></td></tr>';
         return;
       }
       tbodyEl.innerHTML = items.map(r => {
@@ -5254,10 +6182,10 @@ window._payoutReqFilter = window._payoutReqFilter || 'all';
 
         const foundOk = u.foundation_completed === true || r.foundation_completed === true;
         const eligBadge = r.type === 'node_treasury'
-          ? `<span class="badge badge-blue">🏛 ${_escHtml(r.chapter_name || 'Node Grant')}</span>`
+          ? `<span class="badge badge-blue"><i class="fa-solid fa-landmark" aria-hidden="true"></i> ${_escHtml(r.chapter_name || 'Node Grant')}</span>`
           : foundOk
             ? '<span class="badge badge-green">✓ Foundation Verified</span>'
-            : '<span class="badge badge-orange">⚠ Foundation Incomplete</span>';
+            : '<span class="badge badge-orange"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true" style="color:#f59e0b"></i> Foundation Incomplete</span>';
 
         const pd = r.payout_details || {};
         const isCrypto = pd.type === 'crypto' || r.method === 'crypto_usdt';
@@ -5292,7 +6220,7 @@ window._payoutReqFilter = window._payoutReqFilter || 'all';
             <button class="btn btn-ghost btn-sm" style="padding:.25rem .45rem;font-size:.7rem;border:1px solid var(--border);" title="Delete duplicate or invalid request" onclick="deletePayoutRequest('${safeReqId}')">🗑</button>
           </div>`;
         } else if (status === 'rejected') {
-          actionHtml = `<button class="btn btn-ghost btn-sm" style="padding:.25rem .55rem;font-size:.7rem;border:1px solid var(--border);" onclick="deletePayoutRequest('${safeReqId}')">🗑 Remove</button>`;
+          actionHtml = `<button class="btn btn-ghost btn-sm" style="padding:.25rem .55rem;font-size:.7rem;border:1px solid var(--border);" onclick="deletePayoutRequest('${safeReqId}')"><i class="fa-solid fa-trash" aria-hidden="true"></i> Remove</button>`;
         } else {
           actionHtml = `<div style="display:flex;gap:.35rem;justify-content:flex-end;flex-wrap:wrap;">
             <button class="btn btn-sm" style="background:rgba(16,185,129,.18);border:1px solid rgba(16,185,129,.45);color:#10b981;font-weight:700;padding:.25rem .55rem;font-size:.7rem;" onclick="approvePayoutRequest('${safeReqId}')">✓ Approve</button>
@@ -5633,7 +6561,7 @@ function renderFinancialRewardsTable() {
   });
 
   if (filtered.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state"><div class="empty-state-icon">💸</div><div class="empty-state-text">No financial reward transactions match this filter</div></div></td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state"><div class="empty-state-icon"><i class="fa-solid fa-money-bill-transfer" aria-hidden="true"></i></div><div class="empty-state-text">No financial reward transactions match this filter</div></div></td></tr>';
     return;
   }
 
@@ -5645,14 +6573,14 @@ function renderFinancialRewardsTable() {
 
   tbody.innerHTML = filtered.map(r => {
     const catBadge = r.category === 'leaderboard_prize'
-      ? '<span class="badge badge-orange">🏆 Leaderboard Prize</span>'
+      ? '<span class="badge badge-orange"><i class="fa-solid fa-trophy" aria-hidden="true" style="color:#FFB800"></i> Leaderboard Prize</span>'
       : r.category === 'bounty_prize'
-        ? '<span class="badge badge-blue">🎯 Bounty Prize</span>'
+        ? '<span class="badge badge-blue"><i class="fa-solid fa-bullseye" aria-hidden="true"></i> Bounty Prize</span>'
         : r.category === 'commission'
-          ? '<span class="badge badge-green">🤝 Commission</span>'
+          ? '<span class="badge badge-green"><i class="fa-solid fa-handshake" aria-hidden="true"></i> Commission</span>'
           : r.category === 'payout' || r.category === 'withdrawal'
-            ? '<span class="badge badge-green">💸 Paid Out</span>'
-            : '<span class="badge badge-gray">💸 Wallet Tx</span>';
+            ? '<span class="badge badge-green"><i class="fa-solid fa-money-bill-transfer" aria-hidden="true"></i> Paid Out</span>'
+            : '<span class="badge badge-gray"><i class="fa-solid fa-money-bill-transfer" aria-hidden="true"></i> Wallet Tx</span>';
 
     const statusBadge = r.status.includes('Legacy') || r.status.includes('Unlogged')
       ? `<span class="badge badge-orange" title="Credited directly to user wallet before ledger logging">${r.status}</span>`
@@ -5911,7 +6839,7 @@ async function populateCourseFilterOptions(enrolments) {
   let opts = `<option value="all">🌐 All Courses &amp; Cohorts (${enrolments.length} Enrolled)</option>`;
 
   // Optgroup: Published Courses
-  opts += `<optgroup label="🎓 Published Courses (${courseKeys.length})">`;
+  opts += `<optgroup label="<i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> Published Courses (${courseKeys.length})">`;
   courseKeys.forEach(cId => {
     const title = allCoursesMap[cId];
     const count = enrolsCountForCourse(enrolments, cId);
@@ -5933,7 +6861,7 @@ async function populateCourseFilterOptions(enrolments) {
   // Optgroup: Active Cohorts
   const cohortsList = window._cachedCohorts || [];
   if (cohortsList.length > 0) {
-    opts += `<optgroup label="👥 Active Cohorts (${cohortsList.length})">`;
+    opts += `<optgroup label="<i class="fa-solid fa-users" aria-hidden="true"></i> Active Cohorts (${cohortsList.length})">`;
     cohortsList.forEach(ch => {
       const count = enrolments.filter(e => e.cohort_id === ch.id || e.cohort === ch.id || (ch.course_id && e.course_id === ch.course_id)).length;
       opts += `<option value="cohort:${ch.id}">👥 ${ch.name} (${count} enrolled)</option>`;
@@ -6274,11 +7202,11 @@ function renderEnrolmentsTable(list) {
 
     let statusBadge = '<span class="badge badge-green">Active</span>';
     if (prog === 100 || e.status === 'completed') {
-      statusBadge = '<span class="badge" style="background:rgba(16,185,129,0.18);border:1px solid #10b981;color:#34d399;font-weight:700;">🏆 Completed</span>';
+      statusBadge = '<span class="badge" style="background:rgba(16,185,129,0.18);border:1px solid #10b981;color:#34d399;font-weight:700;"><i class="fa-solid fa-trophy" aria-hidden="true" style="color:#FFB800"></i> Completed</span>';
     } else if (e.isScholarship) {
-      statusBadge = '<span class="badge" style="background:rgba(168,85,247,0.18);border:1px solid #a855f7;color:#c084fc;font-weight:700;">🎉 Scholarship</span>';
+      statusBadge = '<span class="badge" style="background:rgba(168,85,247,0.18);border:1px solid #a855f7;color:#c084fc;font-weight:700;"><i class="fa-solid fa-sparkles" aria-hidden="true"></i> Scholarship</span>';
     } else if (e.status === 'locked' || e.status === 'locked_pending_foundation') {
-      statusBadge = '<span class="badge" style="background:rgba(239,68,68,0.18);border:1px solid #ef4444;color:#f87171;font-weight:700;">🔒 Locked</span>';
+      statusBadge = '<span class="badge" style="background:rgba(239,68,68,0.18);border:1px solid #ef4444;color:#f87171;font-weight:700;"><i class="fa-solid fa-lock" aria-hidden="true"></i> Locked</span>';
     } else if (e.status === 'pending') {
       statusBadge = '<span class="badge badge-yellow">Pending Bank</span>';
     }
@@ -6458,7 +7386,7 @@ window.applyStalledFilters = function() {
 
   if (filtered.length === 0) {
     tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:3rem;color:var(--muted);">' +
-      '<div style="font-size:1.8rem;margin-bottom:.5rem;">🎉</div>' +
+      '<div style="font-size:1.8rem;margin-bottom:.5rem;"><i class="fa-solid fa-sparkles" aria-hidden="true"></i></div>' +
       '<div style="font-weight:600;color:var(--white);">No stalled learners match the selected criteria!</div>' +
       '<div style="font-size:.75rem;margin-top:.25rem;">Try adjusting the inactivity threshold, course filter, or search term.</div>' +
     '</td></tr>';
@@ -6470,9 +7398,9 @@ window.applyStalledFilters = function() {
     const days = e._daysInactive || 0;
     let inactBadge = '';
     if (days >= 30) {
-      inactBadge = '<span class="badge" style="background:rgba(239,68,68,0.2);border:1px solid #ef4444;color:#f87171;font-weight:700;">🚨 ' + days + 'd Inactive</span>';
+      inactBadge = '<span class="badge" style="background:rgba(239,68,68,0.2);border:1px solid #ef4444;color:#f87171;font-weight:700;"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true" style="color:#ef4444"></i> ' + days + 'd Inactive</span>';
     } else if (days >= 14) {
-      inactBadge = '<span class="badge" style="background:rgba(255,138,0,0.2);border:1px solid #ff8a00;color:#ffaa40;font-weight:700;">⚠️ ' + days + 'd Inactive</span>';
+      inactBadge = '<span class="badge" style="background:rgba(255,138,0,0.2);border:1px solid #ff8a00;color:#ffaa40;font-weight:700;"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true" style="color:#f59e0b"></i> ' + days + 'd Inactive</span>';
     } else if (days >= 7) {
       inactBadge = '<span class="badge" style="background:rgba(255,184,0,0.18);border:1px solid #ffb800;color:#fcd34d;font-weight:600;">⏱️ ' + days + 'd Inactive</span>';
     } else {
@@ -6486,7 +7414,7 @@ window.applyStalledFilters = function() {
       const daysSinceNudge = Math.max(0, Math.floor((now - lastNudge.getTime()) / (1000 * 60 * 60 * 24)));
       const timeStr = daysSinceNudge === 0 ? 'Today' : (daysSinceNudge + 'd ago');
       const countStr = (e.nudge_count || 1) > 1 ? (' (' + e.nudge_count + 'x)') : '';
-      nudgeHtml = '<span class="badge" style="background:rgba(20,40,255,0.18);border:1px solid rgba(20,40,255,0.35);color:#8ca5ff;font-size:.68rem;font-weight:600;">📢 Nudged ' + timeStr + countStr + '</span>';
+      nudgeHtml = '<span class="badge" style="background:rgba(20,40,255,0.18);border:1px solid rgba(20,40,255,0.35);color:#8ca5ff;font-size:.68rem;font-weight:600;"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Nudged ' + timeStr + countStr + '</span>';
     }
 
     const initials = (e.user_name || 'SB').split(' ').filter(Boolean).map(x => x[0]).slice(0, 2).join('').toUpperCase();
@@ -6589,7 +7517,7 @@ window.nudgeSingleLearner = async function(enrolDocId, userId, courseId, courseT
     console.error('nudgeSingleLearner error:', err);
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = '🚀 Nudge';
+      btn.innerHTML = '<i class="fa-solid fa-rocket" aria-hidden="true"></i> Nudge';
     }
     showToast('Failed to send nudge: ' + err.message, 'error');
   }
@@ -6645,7 +7573,7 @@ window.batchNudgeFilteredStalled = async function() {
 
   if (btn) {
     btn.disabled = false;
-    btn.innerHTML = '<span>🚀</span> Batch Nudge Filtered (' + filtered.length + ')';
+    btn.innerHTML = '<span><i class="fa-solid fa-rocket" aria-hidden="true"></i></span> Batch Nudge Filtered (' + filtered.length + ')';
   }
 
   showToast('✓ Successfully sent study reminders to ' + successCount + ' learners!', 'success');
@@ -6809,7 +7737,7 @@ function renderDrawerCourses(enrols, student) {
 
   if (enrols.length === 0) {
     container.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--muted);">' +
-      '<div style="font-size:2rem;margin-bottom:.5rem;">📚</div>' +
+      '<div style="font-size:2rem;margin-bottom:.5rem;"><i class="fa-solid fa-book-open" aria-hidden="true"></i></div>' +
       '<div style="font-weight:600;color:var(--white);">No Course Enrolments Found</div>' +
       '<div style="font-size:.75rem;margin-top:.25rem;">This student is registered on Sofe Node but has not enrolled in any courses yet.</div>' +
     '</div>';
@@ -6826,11 +7754,11 @@ function renderDrawerCourses(enrols, student) {
 
     let statusBadge = '<span class="badge badge-green">Active</span>';
     if (prog >= 100 || e.status === 'completed') {
-      statusBadge = '<span class="badge" style="background:rgba(16,185,129,0.18);border:1px solid #10b981;color:#34d399;font-weight:700;">🏆 Completed</span>';
+      statusBadge = '<span class="badge" style="background:rgba(16,185,129,0.18);border:1px solid #10b981;color:#34d399;font-weight:700;"><i class="fa-solid fa-trophy" aria-hidden="true" style="color:#FFB800"></i> Completed</span>';
     } else if (prog === 0) {
-      statusBadge = '<span class="badge" style="background:rgba(239,68,68,0.18);border:1px solid #ef4444;color:#f87171;font-weight:700;">⚠️ Stalled (0%)</span>';
+      statusBadge = '<span class="badge" style="background:rgba(239,68,68,0.18);border:1px solid #ef4444;color:#f87171;font-weight:700;"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true" style="color:#f59e0b"></i> Stalled (0%)</span>';
     } else if (e.status === 'locked') {
-      statusBadge = '<span class="badge" style="background:rgba(239,68,68,0.18);border:1px solid #ef4444;color:#f87171;">🔒 Locked</span>';
+      statusBadge = '<span class="badge" style="background:rgba(239,68,68,0.18);border:1px solid #ef4444;color:#f87171;"><i class="fa-solid fa-lock" aria-hidden="true"></i> Locked</span>';
     }
 
     let courseIcon = '📚';
@@ -6972,7 +7900,7 @@ window.saveDrawerCourseProgress = async function(enrolDocId, userId, courseId, b
     alert('Failed to update progress: ' + err.message);
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = '💾 Save &amp; Recalculate';
+      btn.innerHTML = '<i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Save &amp; Recalculate';
     }
   }
 };
@@ -7009,7 +7937,7 @@ window.sendDrawerCourseNudge = async function(userId, courseId, courseTitle, btn
     console.error('sendDrawerCourseNudge error:', err);
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = '🚀 Nudge';
+      btn.innerHTML = '<i class="fa-solid fa-rocket" aria-hidden="true"></i> Nudge';
     }
     showToast('Error: ' + err.message, 'error');
   }
@@ -7034,7 +7962,7 @@ async function loadDrawerActivity() {
 
     if (list.length === 0) {
       container.innerHTML = '<div style="text-align:center;padding:2.5rem;color:var(--muted);">' +
-        '<div style="font-size:1.8rem;margin-bottom:.5rem;">🎯</div>' +
+        '<div style="font-size:1.8rem;margin-bottom:.5rem;"><i class="fa-solid fa-bullseye" aria-hidden="true"></i></div>' +
         '<div style="font-weight:600;color:var(--white);">No Module Sessions Started Yet</div>' +
         '<div style="font-size:.75rem;margin-top:.25rem;">This student has not yet recorded lesson reads or session completions in module_progress.</div>' +
       '</div>';
@@ -7355,7 +8283,7 @@ function renderSofianDemographics() {
   if (geoList) {
     geoList.innerHTML = sortedGeo.length ? sortedGeo.map(([loc, count]) => {
       const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-      return `<div class="demo-item"><span style="font-weight:600;">📍 ${loc}</span><div class="demo-bar-wrap"><div class="demo-bar-fill" style="width:${pct}%;background:linear-gradient(90deg,var(--orange),#ffb347);"></div></div><strong style="color:#6b8cff;">${count} (${pct}%)</strong></div>`;
+      return `<div class="demo-item"><span style="font-weight:600;"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${loc}</span><div class="demo-bar-wrap"><div class="demo-bar-fill" style="width:${pct}%;background:linear-gradient(90deg,var(--orange),#ffb347);"></div></div><strong style="color:#6b8cff;">${count} (${pct}%)</strong></div>`;
     }).join('') : '<div class="empty-state"><div class="empty-state-text">All members in campus nodes.</div></div>';
   }
 }
@@ -7396,25 +8324,25 @@ window.renderStudents = function() {
     const tier = s.xp_tier || 'Genesis';
 
     const badges = [];
-    if (s.is_premium) badges.push('<span class="badge" style="background:rgba(255,215,0,.15);color:#FFD700;border:1px solid rgba(255,215,0,.3);">💎 Premium</span>');
-    if (s.account_type === 'partner_org') badges.push('<span class="badge badge-blue">🤝 Partner</span>');
-    if (s.account_type === 'protocol') badges.push('<span class="badge badge-purple">⚡ Protocol</span>');
-    if (s.role === 'tutor' || s.admin_role === 'tutor') badges.push('<span class="badge badge-green">🎓 Tutor</span>');
-    if (s.node_lead_for) badges.push(`<span class="badge badge-orange">🏛 Lead (${s.node_lead_for})</span>`);
+    if (s.is_premium) badges.push('<span class="badge" style="background:rgba(255,215,0,.15);color:#FFD700;border:1px solid rgba(255,215,0,.3);"><i class="fa-solid fa-gem" aria-hidden="true" style="color:#38bdf8"></i> Premium</span>');
+    if (s.account_type === 'partner_org') badges.push('<span class="badge badge-blue"><i class="fa-solid fa-handshake" aria-hidden="true"></i> Partner</span>');
+    if (s.account_type === 'protocol') badges.push('<span class="badge badge-purple"><i class="fa-solid fa-bolt" aria-hidden="true" style="color:#FF8A00"></i> Protocol</span>');
+    if (s.role === 'tutor' || s.admin_role === 'tutor') badges.push('<span class="badge badge-green"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> Tutor</span>');
+    if (s.node_lead_for) badges.push(`<span class="badge badge-orange"><i class="fa-solid fa-landmark" aria-hidden="true"></i> Lead (${s.node_lead_for})</span>`);
     if (s._isValidated) badges.push('<span class="badge badge-purple" title="Foundation Graduate">✓ Validated</span>');
     if (s._isVerified) badges.push('<span class="badge badge-green" title="Email Verified">Verified</span>');
     else badges.push('<span class="badge badge-orange" title="Email Unverified">Unverified</span>');
     if (s._isActive) badges.push('<span class="badge badge-blue">Active</span>');
     if (s.leaderboardWinsCount || s.leaderboard_wins_count) {
       const lWins = s.leaderboardWinsCount || s.leaderboard_wins_count;
-      badges.push(`<span class="badge" style="background:rgba(255,184,0,0.18);color:#FFB800;border:1px solid rgba(255,184,0,0.45);font-weight:700;">🏆 ${lWins}X Top Winner</span>`);
+      badges.push(`<span class="badge" style="background:rgba(255,184,0,0.18);color:#FFB800;border:1px solid rgba(255,184,0,0.45);font-weight:700;"><i class="fa-solid fa-trophy" aria-hidden="true" style="color:#FFB800"></i> ${lWins}X Top Winner</span>`);
     }
     if (s.bountyWinsCount || s.bounty_wins_count) {
       const bWins = s.bountyWinsCount || s.bounty_wins_count;
-      badges.push(`<span class="badge" style="background:rgba(52,211,153,0.18);color:#34d399;border:1px solid rgba(52,211,153,0.45);font-weight:700;">🎯 ${bWins}X Bounty Winner</span>`);
+      badges.push(`<span class="badge" style="background:rgba(52,211,153,0.18);color:#34d399;border:1px solid rgba(52,211,153,0.45);font-weight:700;"><i class="fa-solid fa-bullseye" aria-hidden="true"></i> ${bWins}X Bounty Winner</span>`);
     }
     if (s.affiliateBoostExpiresAt && new Date(s.affiliateBoostExpiresAt.toDate ? s.affiliateBoostExpiresAt.toDate() : s.affiliateBoostExpiresAt) > new Date()) {
-      badges.push('<span class="badge" style="background:rgba(255,138,0,0.22);color:#FF8A00;border:1px solid #FF8A00;font-weight:700;">🔥 Boost Active</span>');
+      badges.push('<span class="badge" style="background:rgba(255,138,0,0.22);color:#FF8A00;border:1px solid #FF8A00;font-weight:700;"><i class="fa-solid fa-fire" aria-hidden="true" style="color:#FF8A00"></i> Boost Active</span>');
     }
 
     return `<tr>
@@ -7795,7 +8723,7 @@ function _showReceiptMedia(url, storagePath) {
     const wrap = document.getElementById('prReceiptWrap');
     wrap.innerHTML =
       '<div style="width:100%;text-align:center;padding:1.5rem;">' +
-        '<div style="font-size:2.5rem;margin-bottom:.5rem;">📄</div>' +
+        '<div style="font-size:2.5rem;margin-bottom:.5rem;"><i class="fa-solid fa-file-lines" aria-hidden="true"></i></div>' +
         '<div style="font-size:.85rem;color:var(--muted);margin-bottom:1rem;">PDF Receipt</div>' +
         '<a href="' + url + '" target="_blank" style="display:inline-block;background:#3b82f6;color:#fff;padding:.6rem 1.4rem;border-radius:50px;text-decoration:none;font-size:.8rem;">Open PDF ↗</a>' +
       '</div>';
@@ -7829,7 +8757,7 @@ function switchSettingsTab(id, el) {
   if (id === 'payment' && currentRole === 'chief_operations') {
     if (targetTab) {
       targetTab.style.display = '';
-      targetTab.innerHTML = '<div class="access-denied"><div class="access-denied-icon">🔒</div><div class="access-denied-title">Access restricted</div><div class="access-denied-sub">Chief Operations does not have permission to view or manage financial payment, commission, and payout configurations.</div></div>';
+      targetTab.innerHTML = '<div class="access-denied"><div class="access-denied-icon"><i class="fa-solid fa-lock" aria-hidden="true"></i></div><div class="access-denied-title">Access restricted</div><div class="access-denied-sub">Chief Operations does not have permission to view or manage financial payment, commission, and payout configurations.</div></div>';
     }
     return;
   }
@@ -8180,8 +9108,8 @@ async function loadCBIEEnrolments() {
                 : '<span class="badge badge-green">Payment Confirmed</span>';
                 
               const actions = data.status === 'payment_submitted'
-                ? `<button class="btn btn-sm" style="background:#3b82f6;padding:0.3rem 0.8rem;font-size:.75rem;" onclick="openPaymentReview('application', '', '${doc.id}')">👁 Review Payment</button>`
-                : `<button class="btn btn-sm" style="background:#FF8A00;color:#000;padding:0.5rem 1rem;" onclick="enrollStudentInCBIE('${doc.id}')">📚 Enroll</button>`;
+                ? `<button class="btn btn-sm" style="background:#3b82f6;padding:0.3rem 0.8rem;font-size:.75rem;" onclick="openPaymentReview('application', '', '${doc.id}')"><i class="fa-solid fa-eye" aria-hidden="true"></i> Review Payment</button>`
+                : `<button class="btn btn-sm" style="background:#FF8A00;color:#000;padding:0.5rem 1rem;" onclick="enrollStudentInCBIE('${doc.id}')"><i class="fa-solid fa-book-open" aria-hidden="true"></i> Enroll</button>`;
                 
               const submittedDate = data.submitted_at?.toDate ? data.submitted_at.toDate().toLocaleDateString('en-NG', {day:'numeric',month:'short',year:'numeric'}) : '—';
                 
@@ -8603,7 +9531,7 @@ window.loadBountiesData = async function() {
         tbody.innerHTML = bounties.map(b => {
           const eligibleTracks = b.eligible_tracks || ['ALL'];
           const trackBadge = eligibleTracks.includes('ALL') 
-            ? '<span style="font-size:0.7rem;background:rgba(255,138,0,0.15);color:var(--orange);padding:0.2rem 0.5rem;border-radius:4px;">🌐 ALL</span>'
+            ? '<span style="font-size:0.7rem;background:rgba(255,138,0,0.15);color:var(--orange);padding:0.2rem 0.5rem;border-radius:4px;"><i class="fa-solid fa-globe" aria-hidden="true"></i> ALL</span>'
             : eligibleTracks.map(t => `<span style="font-size:0.7rem;background:rgba(20,40,255,0.15);color:var(--blue);padding:0.2rem 0.5rem;border-radius:4px;margin-right:0.2rem;">${t}</span>`).join('');
           
           const validatedBadge = b.validated_users_only 
@@ -8826,7 +9754,7 @@ window.viewBountySubmissions = async function(bountyId) {
     document.getElementById('baRejectedCount').textContent = apps.filter(a => a.status === 'not_selected').length;
 
     if (apps.length === 0) {
-      list.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📭</div><div class="empty-state-text">No applications yet</div></div>';
+      list.innerHTML = '<div class="empty-state"><div class="empty-state-icon"><i class="fa-solid fa-inbox" aria-hidden="true"></i></div><div class="empty-state-text">No applications yet</div></div>';
       document.getElementById('baDeclareWinnersBtn').style.display = 'none';
       return;
     }
@@ -9300,7 +10228,7 @@ window.viewUserXpLog = async function(uid) {
           <tr style="border-bottom:1px solid var(--border);">
             <td style="padding:.55rem .65rem;color:var(--muted);white-space:nowrap;">${dStr}</td>
             <td style="padding:.55rem .65rem;font-weight:600;color:var(--white);">
-              <span style="margin-right:.3rem;">${isMilestone ? '🎉' : '⚡'}</span>
+              <span style="margin-right:.3rem;">${isMilestone ? '<i class="fa-solid fa-sparkles" aria-hidden="true"></i>' : '<i class="fa-solid fa-bolt" aria-hidden="true" style="color:#FF8A00"></i>'}</span>
               ${l.bonus_label || 'Daily Claim'}
               ${l.streak_day ? '<span style="font-size:.65rem;color:var(--muted);margin-left:.35rem;">(Day ' + l.streak_day + ')</span>' : ''}
             </td>
@@ -9679,7 +10607,7 @@ window.selectStudentForBoost = function(uid) {
       <div><strong>${student.first_name || 'Sofian'} ${student.last_name || ''}</strong> (${student.email || '—'})</div>
       <div style="font-size:0.68rem;color:var(--muted);margin-top:0.2rem;">
         Base Tier: <span style="color:#FFB800;font-weight:700;">${baseName}</span> · 
-        Status: <span style="color:${boostActive ? '#10b981' : 'var(--muted)'};font-weight:700;">${boostActive ? `🔥 Active (${daysLeft}d left)` : 'Standard'}</span>
+        Status: <span style="color:${boostActive ? '#10b981' : 'var(--muted)'};font-weight:700;">${boostActive ? `<i class="fa-solid fa-fire" aria-hidden="true" style="color:#FF8A00"></i> Active (${daysLeft}d left)` : 'Standard'}</span>
       </div>
     </div>
     <button class="btn btn-ghost btn-sm" onclick="document.getElementById('boostSelectedStudent').style.display='none';window._selectedBoostStudent=null;">✕</button>
@@ -10133,7 +11061,7 @@ function renderIncludesList() {
 // Career Paths Management
 window.addCareerPath = function() {
   const newCareer = {
-    icon: '💼',
+    icon: '<i class="fa-solid fa-briefcase" aria-hidden="true"></i>',
     title: '',
     salary: '',
     description: ''
@@ -10512,12 +11440,12 @@ function renderSessionsList(sessions) {
           <div style="flex:1;">
             <div style="display:flex;align-items:center;gap:.4rem;margin-bottom:.2rem;">
               <span style="font-size:.65rem;background:rgba(100,150,255,.15);color:#6b8cff;padding:.15rem .4rem;border-radius:4px;font-weight:700;">Session ${i+1}</span>
-              ${isLive ? '<span style="font-size:.65rem;color:#10b981;">📡 Live</span>' : '<span style="font-size:.65rem;color:var(--muted);">📹 Self-paced</span>'}
+              ${isLive ? '<span style="font-size:.65rem;color:#10b981;"><i class="fa-solid fa-tower-broadcast" aria-hidden="true"></i> Live</span>' : '<span style="font-size:.65rem;color:var(--muted);"><i class="fa-solid fa-video" aria-hidden="true"></i> Self-paced</span>'}
               ${hasRecording ? '<span style="font-size:.65rem;color:#FF8A00;">▶ Recording</span>' : ''}
             </div>
             <div style="font-weight:600;font-size:.85rem;">${s.title || 'Untitled'}</div>
-            ${dateStr ? `<div style="font-size:.72rem;color:var(--muted);margin-top:.2rem;">📅 ${dateStr}${timeStr ? ' · ' + timeStr + ' WAT' : ''}</div>` : ''}
-            ${s.class_link ? `<div style="font-size:.7rem;margin-top:.2rem;"><a href="${s.class_link}" target="_blank" style="color:#6b8cff;">🔗 Class link</a></div>` : ''}
+            ${dateStr ? `<div style="font-size:.72rem;color:var(--muted);margin-top:.2rem;"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> ${dateStr}${timeStr ? ' · ' + timeStr + ' WAT' : ''}</div>` : ''}
+            ${s.class_link ? `<div style="font-size:.7rem;margin-top:.2rem;"><a href="${s.class_link}" target="_blank" style="color:#6b8cff;"><i class="fa-solid fa-link" aria-hidden="true"></i> Class link</a></div>` : ''}
             ${s.video_link || s.recording_link ? `<div style="font-size:.7rem;margin-top:.2rem;"><a href="${s.video_link || s.recording_link}" target="_blank" style="color:#FF8A00;">▶ Recording</a></div>` : ''}
           </div>
           <div style="display:flex;gap:.3rem;flex-shrink:0;">
@@ -10661,7 +11589,7 @@ async function loadAssignmentsForModule(moduleId) {
           <div style="flex:1;">
             <div style="font-weight:600;font-size:.85rem;margin-bottom:.2rem;">${a.title || 'Untitled'}</div>
             <div style="font-size:.72rem;color:var(--muted);">${a.submission_type || 'file'} · Max: ${a.max_score || 100} pts${a.due_date ? ' · Due: ' + a.due_date : ''}</div>
-            ${a.resource_link ? `<div style="font-size:.7rem;margin-top:.2rem;"><a href="${a.resource_link}" target="_blank" style="color:#6b8cff;">📎 Resource</a></div>` : ''}
+            ${a.resource_link ? `<div style="font-size:.7rem;margin-top:.2rem;"><a href="${a.resource_link}" target="_blank" style="color:#6b8cff;"><i class="fa-solid fa-paperclip" aria-hidden="true"></i> Resource</a></div>` : ''}
           </div>
           <div style="display:flex;gap:.3rem;">
             <button class="btn btn-sm btn-secondary" onclick="openGradeSubmissions('${a.id}', '${(a.title||'Assignment').replace(/'/g,"\\'")}', ${a.max_score||100})" style="padding:.2rem .55rem;font-size:.7rem;">📋 Grade</button>
@@ -10811,7 +11739,7 @@ window.openGradeSubmissions = async function(sessionId, title, maxScore) {
           <div style="background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.05);border-radius:6px;padding:.7rem;margin-bottom:.8rem;font-size:.8rem;">
             <div style="font-size:.68rem;font-weight:600;color:var(--muted);text-transform:uppercase;margin-bottom:.3rem;">Student Submission</div>
             ${isUrl
-              ? `<a href="${sub.submission_url}" target="_blank" rel="noopener noreferrer" style="color:#6b8cff;text-decoration:underline;word-break:break-all;">🔗 ${sub.submission_url}</a>`
+              ? `<a href="${sub.submission_url}" target="_blank" rel="noopener noreferrer" style="color:#6b8cff;text-decoration:underline;word-break:break-all;"><i class="fa-solid fa-link" aria-hidden="true"></i> ${sub.submission_url}</a>`
               : `<div style="white-space:pre-wrap;color:var(--text);font-family:monospace;font-size:.75rem;">${sub.submission_url || '(Empty submission)'}</div>`
             }
           </div>
@@ -11133,17 +12061,17 @@ function renderAppsTable() {
     // Determine action buttons based on status
     let actions = '';
     if (a.status === 'submitted' || a.status === 'under_review') {
-      actions = '<button class="btn btn-sm" style="background:#3b82f6;padding:0.5rem 1rem;" onclick="openAppReview(\'' + a.id + '\')">📋 Review</button>';
+      actions = '<button class="btn btn-sm" style="background:#3b82f6;padding:0.5rem 1rem;" onclick="openAppReview(\'' + a.id + '\')"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Review</button>';
     } else if (a.status === 'payment_submitted') {
-      actions = '<button class="btn btn-sm" style="background:#3b82f6;padding:0.5rem 1rem;" onclick="openPaymentReview(\'application\', \'\', \'' + a.id + '\')">👁 Review Payment</button>';
+      actions = '<button class="btn btn-sm" style="background:#3b82f6;padding:0.5rem 1rem;" onclick="openPaymentReview(\'application\', \'\', \'' + a.id + '\')"><i class="fa-solid fa-eye" aria-hidden="true"></i> Review Payment</button>';
     } else if (a.status === 'payment_confirmed') {
-      actions = '<button class="btn btn-sm" style="background:#FF8A00;color:#000;padding:0.5rem 1rem;" onclick="enrollStudentInCBIE(\'' + a.id + '\')">📚 Enroll</button>';
+      actions = '<button class="btn btn-sm" style="background:#FF8A00;color:#000;padding:0.5rem 1rem;" onclick="enrollStudentInCBIE(\'' + a.id + '\')"><i class="fa-solid fa-book-open" aria-hidden="true"></i> Enroll</button>';
     } else if (a.status === 'enrolled') {
       actions = '<span style="color:#10b981;font-size:0.75rem;">✓ Enrolled</span>';
     } else if (a.status === 'awaiting_balance') {
       const hasBadCohort = a.cohort_id?.includes('{') || a.cohort_name?.includes('(');
       actions = hasBadCohort
-        ? '<button class="btn btn-sm" style="background:#ef4444;padding:0.4rem 0.8rem;font-size:.7rem;" onclick="openFixCohortModal(\'' + a.id + '\')">⚠ Fix Cohort</button>'
+        ? '<button class="btn btn-sm" style="background:#ef4444;padding:0.4rem 0.8rem;font-size:.7rem;" onclick="openFixCohortModal(\'' + a.id + '\')"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true" style="color:#f59e0b"></i> Fix Cohort</button>'
         : '<span style="color:#fbbf24;font-size:0.75rem;">⏳ Awaiting payment</span>';
     } else if (a.status === 'declined') {
       actions = '<span style="color:#ef4444;font-size:0.75rem;">✗ Declined</span>';
@@ -11157,7 +12085,7 @@ function renderAppsTable() {
         const cname = a.cohort_name || a.cohort_id || '—';
         const isBad = a.cohort_id?.includes('{') || a.cohort_name?.includes('(');
         return isBad
-          ? '<span style="color:#ff7070;font-size:.7rem;">⚠ Fix cohort</span>'
+          ? '<span style="color:#ff7070;font-size:.7rem;"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true" style="color:#f59e0b"></i> Fix cohort</span>'
           : cname;
       })() + '</td>' +
       '<td>' + (a.industry || '—') + '</td>' +
@@ -11225,7 +12153,7 @@ window.openAppReview = function(appId) {
     '</div>' +
     (app.scholarship_requested
       ? '<div style="background:rgba(255,138,0,.08);border:1px solid rgba(255,138,0,.25);border-radius:8px;padding:1rem;margin-bottom:1rem;">' +
-        '<div style="font-size:.65rem;font-weight:700;color:var(--orange);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.4rem;">🎓 Scholarship Requested</div>' +
+        '<div style="font-size:.65rem;font-weight:700;color:var(--orange);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.4rem;"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> Scholarship Requested</div>' +
         '<div style="font-size:.78rem;color:var(--muted);">' + (app.scholarship_reason || '—') + '</div>' +
       '</div>'
       : '<div style="font-size:.72rem;color:var(--muted);margin-bottom:1rem;">No scholarship requested</div>'
@@ -11239,7 +12167,7 @@ window.openAppReview = function(appId) {
         ).join('') +
       '</select>' +
       (app.cohort_id && (app.cohort_id.includes('{') || app.cohort_name?.includes('('))
-        ? '<div style="margin-top:.4rem;font-size:.7rem;color:#ff7070;">⚠ Cohort data was saved incorrectly — please select the correct cohort above to fix it.</div>'
+        ? '<div style="margin-top:.4rem;font-size:.7rem;color:#ff7070;"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true" style="color:#f59e0b"></i> Cohort data was saved incorrectly — please select the correct cohort above to fix it.</div>'
         : '') +
     '</div>' +
     '<div class="form-group">' +
@@ -11501,7 +12429,7 @@ function renderCohorts() {
     return '<div class="stat-card" style="text-align:left;">' +
       '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:.5rem;margin-bottom:.4rem;">' +
         '<div style="font-size:.85rem;font-weight:700;color:var(--white);">' + displayName + 
-          (hasBadName ? ' <span style="font-size:.6rem;color:#fbbf24;">⚠ Name has formatting issue</span>' : '') +
+          (hasBadName ? ' <span style="font-size:.6rem;color:#fbbf24;"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true" style="color:#f59e0b"></i> Name has formatting issue</span>' : '') +
         '</div>' +
         '<span class="badge" style="background:' + statusColor + '20;color:' + statusColor + ';">' + (c.status || 'unknown').toUpperCase() + '</span>' +
       '</div>' +
@@ -12337,7 +13265,7 @@ window.viewUserXpLog = async function(uid) {
           <tr style="border-bottom:1px solid var(--border);">
             <td style="padding:.55rem .65rem;color:var(--muted);white-space:nowrap;">${dStr}</td>
             <td style="padding:.55rem .65rem;font-weight:600;color:var(--white);">
-              <span style="margin-right:.3rem;">${isMilestone ? '🎉' : '⚡'}</span>
+              <span style="margin-right:.3rem;">${isMilestone ? '<i class="fa-solid fa-sparkles" aria-hidden="true"></i>' : '<i class="fa-solid fa-bolt" aria-hidden="true" style="color:#FF8A00"></i>'}</span>
               ${l.bonus_label || 'Daily Claim'}
               ${l.streak_day ? `<span style="font-size:.65rem;color:var(--muted);margin-left:.35rem;">(Day ${l.streak_day})</span>` : ''}
             </td>
@@ -12719,7 +13647,7 @@ window.loadRevenueAttribution = async function(forceRefresh = false) {
           <td style="font-size:.78rem;color:#34d399;font-weight:600;">${s.paid} Paid</td>
           <td><span class="badge" style="background:rgba(168,85,247,0.18);border:1px solid #a855f7;color:#c084fc;font-weight:700;">${s.scholarship} Full Waiver</span></td>
           <td><span class="badge" style="background:rgba(255,138,0,0.18);border:1px solid #ff8a00;color:#ffaa40;">${s.subsidized} Subsidized</span></td>
-          <td>${s.locked > 0 ? `<span class="badge" style="background:rgba(239,68,68,0.2);border:1px solid #ef4444;color:#f87171;font-weight:700;">🔒 ${s.locked} Locked</span>` : '<span style="color:var(--muted);font-size:.75rem;">0</span>'}</td>
+          <td>${s.locked > 0 ? `<span class="badge" style="background:rgba(239,68,68,0.2);border:1px solid #ef4444;color:#f87171;font-weight:700;"><i class="fa-solid fa-lock" aria-hidden="true"></i> ${s.locked} Locked</span>` : '<span style="color:var(--muted);font-size:.75rem;">0</span>'}</td>
           <td style="text-align:right;font-weight:700;color:#34d399;font-size:.85rem;">₦${s.cash.toLocaleString()}</td>
           <td style="text-align:right;font-weight:700;color:#c084fc;font-size:.85rem;">₦${s.waived.toLocaleString()}</td>
         </tr>
@@ -12729,7 +13657,7 @@ window.loadRevenueAttribution = async function(forceRefresh = false) {
     // 7. Render Locked Subsidized Students Intervention Table
     if (lockedTbody) {
       if (lockedList.length === 0) {
-        lockedTbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:1.5rem;color:#34d399;font-weight:600;">🎉 No locked accounts! All enrolled students have full active course access.</td></tr>';
+        lockedTbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:1.5rem;color:#34d399;font-weight:600;"><i class="fa-solid fa-sparkles" aria-hidden="true"></i> No locked accounts! All enrolled students have full active course access.</td></tr>';
       } else {
         lockedTbody.innerHTML = lockedList.map(e => {
           const safeName = (e.user_name || 'Sofian').replace(/'/g, "\'");
@@ -12862,7 +13790,7 @@ window.unlockSubsidizedStudent = async function(enrolDocId, userId, courseId, us
     alert('Failed to unlock student: ' + err.message);
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = '🔓 Grant Waiver & Unlock';
+      btn.innerHTML = '<i class="fa-solid fa-unlock" aria-hidden="true"></i> Grant Waiver & Unlock';
     }
   }
 };
@@ -13178,7 +14106,7 @@ window.executeCurrentQuery = function() {
 
   if (results.length === 0) {
     tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:3rem;color:var(--muted);">' +
-      '<div style="font-size:1.8rem;margin-bottom:.5rem;">🔍</div>' +
+      '<div style="font-size:1.8rem;margin-bottom:.5rem;"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></div>' +
       '<div style="font-weight:600;color:var(--white);">No records match these compound query conditions</div>' +
       '<div style="font-size:.75rem;margin-top:.25rem;">Try relaxing operators, switching AND/OR, or clearing some conditions.</div>' +
     '</td></tr>';

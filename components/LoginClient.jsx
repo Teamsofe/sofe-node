@@ -138,12 +138,12 @@ export default function LoginClient() {
                 <img src="/images/Nodes/SofeLogoHome.png" alt="Sofe Node" style={{ height: '38px', width: 'auto' }} />
               </Link>
             </div>
-            <h2 className="auth-form-title">Welcome back 👋</h2>
+            <h2 className="auth-form-title">Welcome back</h2>
             <p className="auth-form-sub">Don&apos;t have an account? <Link href="/signup">Sign up free</Link></p>
 
             {errorMsg && (
               <div style={{ background: 'rgba(239,68,68,.12)', border: '1px solid rgba(239,68,68,.3)', borderRadius: '8px', padding: '.8rem 1rem', color: '#f87171', fontSize: '.85rem', marginBottom: '1.2rem', display: 'flex', alignItems: 'center', gap: '.6rem' }}>
-                <span>⚠️</span> <span>{errorMsg}</span>
+                <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> <span>{errorMsg}</span>
               </div>
             )}
 
@@ -184,7 +184,7 @@ export default function LoginClient() {
                     onClick={() => setShowPassword(!showPassword)}
                     style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: '1rem' }}
                   >
-                    {showPassword ? '🙈' : '👁'}
+                    {showPassword ? <i className="fa-solid fa-eye-slash" aria-hidden="true" /> : <i className="fa-solid fa-eye" aria-hidden="true" />}
                   </button>
                 </div>
               </div>
@@ -213,7 +213,7 @@ export default function LoginClient() {
                 disabled={loading}
                 style={{ width: '100%', padding: '.8rem', background: 'var(--panel)', border: '1px solid var(--border)', color: 'var(--white)', borderRadius: '8px', fontWeight: 600, cursor: 'pointer', fontSize: '.85rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '.6rem' }}
               >
-                <span>🌐</span> Continue with Google
+                <i className="fa-brands fa-google" aria-hidden="true" /> Continue with Google
               </button>
             </form>
           </div>

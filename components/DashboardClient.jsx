@@ -33,14 +33,18 @@ import {
 } from '@/lib/firebase';
 import WinnerMultiplierBadge from '@/components/WinnerMultiplierBadge';
 import { getEffectiveAffiliateTier } from '@/lib/affiliateTiers';
+import {
+  getEnrolmentDeadlineInfo,
+  getVoucherStatusInfo,
+} from '@/lib/tuitionVouchers';
 
 const XP_TIERS = [
-  { name: 'Genesis Scout', min: 0, icon: '🌱' },
-  { name: 'Validator', min: 500, icon: '⚡' },
-  { name: 'Crypto Knight', min: 1500, icon: '⚔️' },
-  { name: 'Chain Architect', min: 4000, icon: '🔥' },
-  { name: 'Node Operator', min: 8000, icon: '🏆' },
-  { name: 'Node Sovereign', min: 15000, icon: '👑' }
+  { name: 'Genesis Scout', min: 0, icon: <i className="fa-solid fa-seedling" style={{ color: '#34d399' }} aria-hidden="true" /> },
+  { name: 'Validator', min: 500, icon: <i className="fa-solid fa-bolt" style={{ color: '#38bdf8' }} aria-hidden="true" /> },
+  { name: 'Crypto Knight', min: 1500, icon: <i className="fa-solid fa-shield-halved" style={{ color: '#818cf8' }} aria-hidden="true" /> },
+  { name: 'Chain Architect', min: 4000, icon: <i className="fa-solid fa-fire" style={{ color: '#FF8A00' }} aria-hidden="true" /> },
+  { name: 'Node Operator', min: 8000, icon: <i className="fa-solid fa-trophy" style={{ color: '#fbbf24' }} aria-hidden="true" /> },
+  { name: 'Node Sovereign', min: 15000, icon: <i className="fa-solid fa-crown" style={{ color: '#f59e0b' }} aria-hidden="true" /> }
 ];
 
 export default function DashboardClient() {
@@ -242,6 +246,13 @@ export default function DashboardClient() {
   const [minWithdrawal, setMinWithdrawal] = useState(10000);
   const [payoutWindowText, setPayoutWindowText] = useState('28th–30th of every month (24–72 business hours after approval)');
   const [showFoundationGateModal, setShowFoundationGateModal] = useState(false);
+  const [tuitionVouchers, setTuitionVouchers] = useState([]);
+  const [nowTickMs, setNowTickMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNowTickMs(Date.now()), 60000);
+    return () => clearInterval(id);
+  }, []);
 
   // Notifications
   const [notifications, setNotifications] = useState([]);
@@ -618,11 +629,17 @@ export default function DashboardClient() {
         return isNaN(m) ? 0 : m;
       };
 
-      const [commSnap, wtSnap, disbSnap] = await Promise.all([
+      const [commSnap, wtSnap, disbSnap, voucherSnap] = await Promise.all([
         getDocs(query(collection(db, 'commissions'), where('user_id', '==', uid), limit(100))).catch(() => ({ docs: [] })),
         getDocs(query(collection(db, 'wallet_transactions'), where('user_id', '==', uid), limit(100))).catch(() => ({ docs: [] })),
-        getDocs(query(collection(db, 'disbursement_requests'), where('user_id', '==', uid), limit(100))).catch(() => ({ docs: [] }))
+        getDocs(query(collection(db, 'disbursement_requests'), where('user_id', '==', uid), limit(100))).catch(() => ({ docs: [] })),
+        getDocs(query(collection(db, 'tuition_vouchers'), where('user_id', '==', uid), limit(50))).catch(() => ({ docs: [] }))
       ]);
+
+      const loadedVouchers = voucherSnap.docs
+        .map((d) => ({ id: d.id, ...d.data(), ms: toMs(d.data()?.created_at) }))
+        .sort((a, b) => (b.ms || 0) - (a.ms || 0));
+      setTuitionVouchers(loadedVouchers);
 
       let commEarned = 0;
       let unpaid = 0;
@@ -1025,7 +1042,7 @@ export default function DashboardClient() {
         percentile: pct,
         scoreStr,
         tier: myTierName,
-        icon: currentTier?.icon || '🌱'
+        icon: currentTier?.icon || <i className="fa-solid fa-seedling" style={{ color: '#34d399' }} aria-hidden="true" />
       });
 
       setLeaderboardRows(rows);
@@ -1365,23 +1382,23 @@ export default function DashboardClient() {
     const isRestrictedExclusive = (isProtocol || isPartner) && !hasAdminPanel && !isTutor && !isNodeLead;
 
     if (!isRestrictedExclusive) {
-      list.push({ id: 'learner', label: 'Learner Hub', icon: '🎓', defaultTab: 'classroom' });
+      list.push({ id: 'learner', label: 'Learner Hub', fa: 'fa-solid fa-graduation-cap', defaultTab: 'classroom' });
     }
 
     if (hasAdminPanel) {
-      list.push({ id: 'admin', label: 'Admin Console', icon: '⚡', defaultTab: 'admin-iframe' });
+      list.push({ id: 'admin', label: 'Admin Console', fa: 'fa-solid fa-bolt', defaultTab: 'admin-iframe' });
     }
     if (isProtocol && !isSuperAdminUser) {
-      list.push({ id: 'protocol', label: 'Protocol Console', icon: '🌐', defaultTab: 'protocol-bounties' });
+      list.push({ id: 'protocol', label: 'Protocol Console', fa: 'fa-solid fa-globe', defaultTab: 'protocol-bounties' });
     }
     if (isPartner && !isSuperAdminUser) {
-      list.push({ id: 'partner', label: 'Partner Portal', icon: '🤝', defaultTab: 'partner-analytics' });
+      list.push({ id: 'partner', label: 'Partner Portal', fa: 'fa-solid fa-handshake', defaultTab: 'partner-analytics' });
     }
     if (isNodeLead) {
-      list.push({ id: 'node_lead', label: 'Node Command', icon: '🌍', defaultTab: 'node-metrics' });
+      list.push({ id: 'node_lead', label: 'Node Command', fa: 'fa-solid fa-earth-africa', defaultTab: 'node-metrics' });
     }
     if (isTutor) {
-      list.push({ id: 'tutor', label: 'Tutor Desk', icon: '✍️', defaultTab: 'tutor-queue' });
+      list.push({ id: 'tutor', label: 'Tutor Desk', fa: 'fa-solid fa-chalkboard-user', defaultTab: 'tutor-queue' });
     }
 
     
@@ -1629,48 +1646,48 @@ export default function DashboardClient() {
   const getDockItems = () => {
     if (activeWorkspace === 'protocol') {
       return [
-        { id: 'protocol-bounties', icon: '🎯', label: 'Bounties' },
-        { id: 'protocol-review', icon: '👥', label: 'Review' },
-        { id: 'protocol-analytics', icon: '📊', label: 'Stats' },
-        { id: 'settings', icon: '⚙️', label: 'Settings' }
+        { id: 'protocol-bounties', icon: <i className="fa-solid fa-bullseye" aria-hidden="true" />, label: 'Bounties' },
+        { id: 'protocol-review', icon: <i className="fa-solid fa-users" aria-hidden="true" />, label: 'Review' },
+        { id: 'protocol-analytics', icon: <i className="fa-solid fa-chart-column" aria-hidden="true" />, label: 'Stats' },
+        { id: 'settings', icon: <i className="fa-solid fa-gear" aria-hidden="true" />, label: 'Settings' }
       ];
     }
     if (activeWorkspace === 'node_lead') {
       return [
-        { id: 'node-metrics', icon: '📊', label: 'Metrics' },
-        { id: 'node-roster', icon: '👥', label: 'Roster' },
-        { id: 'node-treasury', icon: '💰', label: 'Treasury' },
-        { id: 'settings', icon: '⚙️', label: 'Settings' }
+        { id: 'node-metrics', icon: <i className="fa-solid fa-chart-column" aria-hidden="true" />, label: 'Metrics' },
+        { id: 'node-roster', icon: <i className="fa-solid fa-users" aria-hidden="true" />, label: 'Roster' },
+        { id: 'node-treasury', icon: <i className="fa-solid fa-sack-dollar" aria-hidden="true" />, label: 'Treasury' },
+        { id: 'settings', icon: <i className="fa-solid fa-gear" aria-hidden="true" />, label: 'Settings' }
       ];
     }
     if (activeWorkspace === 'partner') {
       return [
-        { id: 'partner-analytics', icon: '📈', label: 'Analytics' },
-        { id: 'partner-roster', icon: '👥', label: 'Students' },
-        { id: 'partner-payouts', icon: '💳', label: 'Payouts' },
-        { id: 'settings', icon: '⚙️', label: 'Settings' }
+        { id: 'partner-analytics', icon: <i className="fa-solid fa-chart-line" aria-hidden="true" />, label: 'Analytics' },
+        { id: 'partner-roster', icon: <i className="fa-solid fa-users" aria-hidden="true" />, label: 'Students' },
+        { id: 'partner-payouts', icon: <i className="fa-solid fa-credit-card" aria-hidden="true" />, label: 'Payouts' },
+        { id: 'settings', icon: <i className="fa-solid fa-gear" aria-hidden="true" />, label: 'Settings' }
       ];
     }
     if (activeWorkspace === 'tutor') {
       return [
-        { id: 'tutor-queue', icon: '✍️', label: 'Queue' },
-        { id: 'tutor-sessions', icon: '📅', label: 'Sessions' },
-        { id: 'tutor-course-settings', icon: '📚', label: 'Course Settings' },
-        { id: 'settings', icon: '⚙️', label: 'Settings' }
+        { id: 'tutor-queue', icon: <i className="fa-solid fa-pen-to-square" aria-hidden="true" />, label: 'Queue' },
+        { id: 'tutor-sessions', icon: <i className="fa-solid fa-calendar-days" aria-hidden="true" />, label: 'Sessions' },
+        { id: 'tutor-course-settings', icon: <i className="fa-solid fa-book-open" aria-hidden="true" />, label: 'Course Settings' },
+        { id: 'settings', icon: <i className="fa-solid fa-gear" aria-hidden="true" />, label: 'Settings' }
       ];
     }
     if (activeWorkspace === 'admin') {
       return [
-        { id: 'admin-iframe', icon: '⚡', label: 'Admin' }
+        { id: 'admin-iframe', icon: <i className="fa-solid fa-bolt" aria-hidden="true" />, label: 'Admin' }
       ];
     }
     return [
-      { id: 'classroom', icon: '📚', label: 'Courses' },
-      { id: 'business', icon: '💼', label: 'Business' },
-      { id: 'leaderboard', icon: '🏆', label: 'Rank' },
-      { id: 'wallet', icon: '💰', label: 'Wallet' },
-      { id: 'certificates', icon: '🎓', label: 'Certs' },
-      { id: 'settings', icon: '⚙️', label: 'Settings' }
+      { id: 'classroom', icon: <i className="fa-solid fa-book-open" aria-hidden="true" />, label: 'Courses' },
+      { id: 'business', icon: <i className="fa-solid fa-briefcase" aria-hidden="true" />, label: 'Business' },
+      { id: 'leaderboard', icon: <i className="fa-solid fa-trophy" aria-hidden="true" />, label: 'Rank' },
+      { id: 'wallet', icon: <i className="fa-solid fa-wallet" aria-hidden="true" />, label: 'Wallet' },
+      { id: 'certificates', icon: <i className="fa-solid fa-graduation-cap" aria-hidden="true" />, label: 'Certs' },
+      { id: 'settings', icon: <i className="fa-solid fa-gear" aria-hidden="true" />, label: 'Settings' }
     ];
   };
 
@@ -1802,7 +1819,7 @@ export default function DashboardClient() {
                     >
                       {availableWorkspaces.map((w) => (
                         <option key={w.id} value={w.id} style={{ background: 'var(--deep, #080E1A)', color: 'var(--white, #fff)' }}>
-                          {w.icon} {w.label}
+                          {w.label}
                         </option>
                       ))}
                     </select>
@@ -1826,7 +1843,7 @@ export default function DashboardClient() {
                       textAlign: 'center'
                     }}
                   >
-                    {availableWorkspaces.find((w) => w.id === activeWorkspace)?.icon || '💼'}
+                    <i className={availableWorkspaces.find((w) => w.id === activeWorkspace)?.fa || 'fa-solid fa-briefcase'} aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -1834,34 +1851,34 @@ export default function DashboardClient() {
 
             {/* DYNAMIC WORKSPACE NAV ITEMS */}
             {(activeWorkspace === 'protocol' ? [
-              { id: 'protocol-bounties', icon: '🎯', label: 'Active Bounties' },
-              { id: 'protocol-review', icon: '👥', label: 'Review Talent' },
-              { id: 'protocol-analytics', icon: '📊', label: 'Ecosystem Reach' },
-              { id: 'settings', icon: '⚙️', label: 'Settings' }
+              { id: 'protocol-bounties', icon: <i className="fa-solid fa-bullseye" aria-hidden="true" />, label: 'Active Bounties' },
+              { id: 'protocol-review', icon: <i className="fa-solid fa-users" aria-hidden="true" />, label: 'Review Talent' },
+              { id: 'protocol-analytics', icon: <i className="fa-solid fa-chart-column" aria-hidden="true" />, label: 'Ecosystem Reach' },
+              { id: 'settings', icon: <i className="fa-solid fa-gear" aria-hidden="true" />, label: 'Settings' }
             ] : activeWorkspace === 'node_lead' ? [
-              { id: 'node-metrics', icon: '📊', label: 'Chapter Overview' },
-              { id: 'node-roster', icon: '👥', label: 'Student Roster' },
-              { id: 'node-treasury', icon: '🏛️', label: 'Treasury & Grants' },
-              { id: 'settings', icon: '⚙️', label: 'Settings' }
+              { id: 'node-metrics', icon: <i className="fa-solid fa-chart-column" aria-hidden="true" />, label: 'Chapter Overview' },
+              { id: 'node-roster', icon: <i className="fa-solid fa-users" aria-hidden="true" />, label: 'Student Roster' },
+              { id: 'node-treasury', icon: <i className="fa-solid fa-landmark" aria-hidden="true" />, label: 'Treasury & Grants' },
+              { id: 'settings', icon: <i className="fa-solid fa-gear" aria-hidden="true" />, label: 'Settings' }
             ] : activeWorkspace === 'partner' ? [
-              { id: 'partner-analytics', icon: '📈', label: 'Org Analytics' },
-              { id: 'partner-roster', icon: '👥', label: 'Sponsored Talent' },
-              { id: 'partner-payouts', icon: '💳', label: 'Payout Statements' },
-              { id: 'settings', icon: '⚙️', label: 'Settings' }
+              { id: 'partner-analytics', icon: <i className="fa-solid fa-chart-line" aria-hidden="true" />, label: 'Org Analytics' },
+              { id: 'partner-roster', icon: <i className="fa-solid fa-users" aria-hidden="true" />, label: 'Sponsored Talent' },
+              { id: 'partner-payouts', icon: <i className="fa-solid fa-credit-card" aria-hidden="true" />, label: 'Payout Statements' },
+              { id: 'settings', icon: <i className="fa-solid fa-gear" aria-hidden="true" />, label: 'Settings' }
             ] : activeWorkspace === 'tutor' ? [
-              { id: 'tutor-queue', icon: '✍️', label: 'Grading Queue' },
-              { id: 'tutor-sessions', icon: '📅', label: 'Office Hours' },
-              { id: 'tutor-course-settings', icon: '📚', label: 'Course Settings' },
-              { id: 'settings', icon: '⚙️', label: 'Settings' }
+              { id: 'tutor-queue', icon: <i className="fa-solid fa-pen-to-square" aria-hidden="true" />, label: 'Grading Queue' },
+              { id: 'tutor-sessions', icon: <i className="fa-solid fa-calendar-days" aria-hidden="true" />, label: 'Office Hours' },
+              { id: 'tutor-course-settings', icon: <i className="fa-solid fa-book-open" aria-hidden="true" />, label: 'Course Settings' },
+              { id: 'settings', icon: <i className="fa-solid fa-gear" aria-hidden="true" />, label: 'Settings' }
             ] : activeWorkspace === 'admin' ? [
-              { id: 'admin-iframe', icon: '⚡', label: 'Admin Panels' }
+              { id: 'admin-iframe', icon: <i className="fa-solid fa-bolt" aria-hidden="true" />, label: 'Admin Panels' }
             ] : [
-              { id: 'classroom', icon: '📚', label: 'Sofe Academy' },
-              { id: 'business', icon: '💼', label: 'My Business' },
-              { id: 'wallet', icon: '💰', label: 'Wallet' },
-              { id: 'certificates', icon: '🎓', label: 'Certificate' },
-              { id: 'leaderboard', icon: '🏆', label: 'Leaderboard' },
-              { id: 'settings', icon: '⚙️', label: 'Settings' }
+              { id: 'classroom', icon: <i className="fa-solid fa-book-open" aria-hidden="true" />, label: 'Sofe Academy' },
+              { id: 'business', icon: <i className="fa-solid fa-briefcase" aria-hidden="true" />, label: 'My Business' },
+              { id: 'wallet', icon: <i className="fa-solid fa-wallet" aria-hidden="true" />, label: 'Wallet' },
+              { id: 'certificates', icon: <i className="fa-solid fa-graduation-cap" aria-hidden="true" />, label: 'Certificate' },
+              { id: 'leaderboard', icon: <i className="fa-solid fa-trophy" aria-hidden="true" />, label: 'Leaderboard' },
+              { id: 'settings', icon: <i className="fa-solid fa-gear" aria-hidden="true" />, label: 'Settings' }
             ]).map((tab) => {
               const isActive = tab.id === 'settings'
                 ? (activeTab === 'settings' || activeTab === 'profile')
@@ -1929,7 +1946,7 @@ export default function DashboardClient() {
                   position: 'relative'
                 }}
               >
-                <span style={{ fontSize: '1.1rem' }}>🎯</span>
+                <span style={{ fontSize: '1.05rem' }}><i className="fa-solid fa-bullseye" aria-hidden="true" /></span>
                 {sidebarOpen && <span>Bounties Board</span>}
               </Link>
             )}
@@ -1969,6 +1986,48 @@ export default function DashboardClient() {
         <main className="dash-content" style={{ flex: 1, padding: '2rem', overflowX: 'hidden' }}>
           {activeWorkspace !== 'admin' && activeTab === 'classroom' && (
             <>
+              {/* 2026 SOFIAN WRAPPED HERO BANNER */}
+              <div className="wrapped-cta-banner">
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '1.1rem', color: '#FF8A00' }}><i className="fa-solid fa-wand-magic-sparkles" aria-hidden="true" /></span>
+                    <strong style={{ fontSize: '0.98rem', color: 'var(--white)' }}>
+                      Your 2026 Sofian Wrapped is Ready!
+                    </strong>
+                    <span style={{
+                      fontSize: '0.7rem',
+                      fontWeight: 700,
+                      padding: '2px 8px',
+                      borderRadius: '999px',
+                      background: 'rgba(16, 185, 129, 0.16)',
+                      color: '#10B981',
+                      border: '1px solid rgba(16, 185, 129, 0.35)',
+                    }}>
+                      {userData?.wrapped_2026_unboxed ? '✓ +20 XP Unboxed' : '+20 XP Unbox Bonus'}
+                    </span>
+                  </div>
+                  <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--muted)' }}>
+                    Explore your 2026 Web3 Archetype, peak WAT hour, XP streaks, quiz accuracy &amp; 9:16 story share card.
+                  </p>
+                </div>
+                <Link
+                  href="/wrapped"
+                  style={{
+                    background: 'linear-gradient(135deg, #FF8A00, #FF5E00)',
+                    color: '#FFFFFF',
+                    padding: '10px 18px',
+                    borderRadius: '10px',
+                    fontWeight: 700,
+                    fontSize: '0.84rem',
+                    textDecoration: 'none',
+                    whiteSpace: 'nowrap',
+                    boxShadow: '0 6px 18px rgba(255, 138, 0, 0.28)',
+                  }}
+                >
+                  Unbox 2026 Wrapped →
+                </Link>
+              </div>
+
               {/* WELCOME / HERO STRIP */}
               <div className="dash-hero-card" style={{
                 background: 'linear-gradient(135deg, rgba(20,40,255,0.15), rgba(8,14,26,0.9))',
@@ -2027,9 +2086,9 @@ export default function DashboardClient() {
                           type="button"
                           onClick={() => handleCopyText(userData?.sofian_id || currentUser.uid.slice(0, 8).toUpperCase(), 'Sofian ID')}
                           title="Copy Sofian ID"
-                          style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.82rem', padding: '0 2px', lineHeight: 1 }}
+                          style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.82rem', padding: '0 2px', lineHeight: 1, color: '#6b8cff' }}
                         >
-                          📋
+                          <i className="fa-regular fa-copy" aria-hidden="true" />
                         </button>
                       </div>
 
@@ -2052,9 +2111,9 @@ export default function DashboardClient() {
                             type="button"
                             onClick={() => handleCopyText(userData.referral_code, 'Referral Code')}
                             title="Copy Referral Code"
-                            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.82rem', padding: '0 2px', lineHeight: 1 }}
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.82rem', padding: '0 2px', lineHeight: 1, color: '#FFB800' }}
                           >
-                            📋
+                            <i className="fa-regular fa-copy" aria-hidden="true" />
                           </button>
                         </div>
                       )}
@@ -2078,7 +2137,7 @@ export default function DashboardClient() {
                             boxShadow: '0 2px 10px rgba(20,40,255,0.3)'
                           }}
                         >
-                          🔗 {copyFeedback === 'Referral Link' ? '✓ Link Copied!' : 'Copy Link'}
+                          <i className="fa-solid fa-link" aria-hidden="true" /> {copyFeedback === 'Referral Link' ? '✓ Link Copied!' : 'Copy Link'}
                         </button>
                       )}
 
@@ -2099,7 +2158,7 @@ export default function DashboardClient() {
                           gap: '0.35rem'
                         }}
                       >
-                        🌐 View Web3 CV ↗
+                        <i className="fa-solid fa-globe" aria-hidden="true" /> View Web3 CV <i className="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" />
                       </Link>
 
                       {/* Quick Notifications Trigger */}
@@ -2131,7 +2190,7 @@ export default function DashboardClient() {
                         }}
                         title="View Notifications"
                       >
-                        <span>🔔</span>
+                        <span><i className="fa-solid fa-bell" aria-hidden="true" /></span>
                         <span>Notifications</span>
                         {unreadNotifsCount > 0 && (
                           <span style={{
@@ -2187,7 +2246,7 @@ export default function DashboardClient() {
                           transition: 'all 0.2s ease'
                         }}
                       >
-                        <span>💰</span> View Wallet →
+                        <span><i className="fa-solid fa-wallet" aria-hidden="true" /></span> View Wallet <i className="fa-solid fa-arrow-right" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -2215,7 +2274,7 @@ export default function DashboardClient() {
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBottom: '0.65rem' }}>
                       <div style={{ minWidth: 0 }}>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.62rem', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#FF8A00', background: 'rgba(255,138,0,0.1)', padding: '0.15rem 0.45rem', borderRadius: 4, marginBottom: '0.25rem' }}>
-                          <span>{currentTier?.icon || '🌱'}</span>
+                          <span>{currentTier?.icon || <i className="fa-solid fa-seedling" style={{ color: '#34d399' }} aria-hidden="true" />}</span>
                           <span>{(!currentTier?.name || currentTier?.name === 'Genesis Node') ? 'Genesis Scout' : currentTier?.name}</span>
                         </div>
                         <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--white, #fff)', lineHeight: 1, display: 'flex', alignItems: 'baseline', gap: '0.25rem' }}>
@@ -2245,7 +2304,7 @@ export default function DashboardClient() {
                             gap: '0.3rem'
                           }}
                         >
-                          {claimedToday ? '✓ CLAIMED' : '⚡ CLAIM +2 XP'}
+                          {claimedToday ? <><i className="fa-solid fa-check" aria-hidden="true" /> CLAIMED</> : <><i className="fa-solid fa-bolt" aria-hidden="true" /> CLAIM +2 XP</>}
                         </button>
                       </div>
                     </div>
@@ -2289,7 +2348,7 @@ export default function DashboardClient() {
                         paddingLeft: '0.75rem',
                         flexShrink: 0
                       }} title="Daily Claim Streak">
-                        <span style={{ fontSize: '1.05rem' }}>🔥</span>
+                        <span style={{ fontSize: '1.05rem', color: '#FF8A00' }}><i className="fa-solid fa-fire" aria-hidden="true" /></span>
                         <div>
                           <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#FF8A00', lineHeight: 1 }}>{dailyStreak}</div>
                           <div style={{ fontSize: '0.5rem', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'rgba(200,215,240,0.65)' }}>STREAK</div>
@@ -2372,7 +2431,7 @@ export default function DashboardClient() {
                     </button>
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, fontSize: '0.95rem', color: '#FFB800' }}>
-                        <span>💎</span> Become a Sofe Node Premium Member ($100 One-time)
+                        <span><i className="fa-solid fa-gem" style={{ color: '#38bdf8' }} aria-hidden="true" /></span> Become a Sofe Node Premium Member ($100 One-time)
                       </div>
                       <p className="dash-premium-subtext" style={{ fontSize: '0.78rem', color: 'rgba(200,215,240,0.8)', marginTop: '0.3rem', maxWidth: 720, lineHeight: 1.6 }}>
                         Elevate your standing in the ecosystem. As a Premium Member, you receive market insight from our research team, a VIP badge, Premium WhatsApp community, Foundational Course Access and 10% affiliate commission. (Note: Foundation course completion is still required to earn referral commissions).
@@ -2408,7 +2467,7 @@ export default function DashboardClient() {
               gap: '1rem'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <span style={{ fontSize: '1.5rem' }}>💎</span>
+                <span style={{ fontSize: '1.5rem', color: '#38bdf8' }}><i className="fa-solid fa-gem" aria-hidden="true" /></span>
                 <div>
                   <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#00c864' }}>
                     Active Sofe Node Premium Member
@@ -2435,7 +2494,7 @@ export default function DashboardClient() {
                   gap: '0.4rem'
                 }}
               >
-                <span>💬</span> Contact VIP Admin on WhatsApp
+                <i className="fa-brands fa-whatsapp" aria-hidden="true" /> Contact VIP Admin on WhatsApp
               </a>
             </div>
           )}
@@ -2455,7 +2514,7 @@ export default function DashboardClient() {
                 flexShrink: 0
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                  <span style={{ fontSize: '1.1rem' }}>⚙️</span>
+                  <span style={{ fontSize: '1.1rem', color: '#6b8cff' }}><i className="fa-solid fa-gear" aria-hidden="true" /></span>
                   <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--white, #fff)' }}>Admin Console Mode</span>
                   <span style={{ fontSize: '0.7rem', color: 'var(--muted, rgba(200,215,240,0.6))' }}>• All Administrative Roles</span>
                 </div>
@@ -2476,7 +2535,7 @@ export default function DashboardClient() {
                     boxShadow: '0 2px 10px rgba(255,138,0,0.35)'
                   }}
                 >
-                  <span>🎓</span> Return to User Dashboard →
+                  <i className="fa-solid fa-graduation-cap" aria-hidden="true" /> Return to User Dashboard <i className="fa-solid fa-arrow-right" aria-hidden="true" />
                 </button>
               </div>
               <iframe
@@ -2512,7 +2571,7 @@ export default function DashboardClient() {
                   padding: '2.5rem',
                   textAlign: 'center'
                 }}>
-                  <div style={{ fontSize: '2rem', marginBottom: '0.8rem' }}>🌱</div>
+                  <div style={{ fontSize: '2rem', marginBottom: '0.8rem', color: '#34d399' }}><i className="fa-solid fa-seedling" aria-hidden="true" /></div>
                   <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>Ready to begin your Web3 journey?</h3>
                   <p style={{ color: 'rgba(200,215,240,0.7)', fontSize: '0.8rem', maxWidth: 500, margin: '0.5rem auto 1.5rem' }}>
                     Enroll in the free Blockchain & Cryptocurrency Foundation course to unlock tracks, bounties, and affiliate commissions.
@@ -2540,6 +2599,11 @@ export default function DashboardClient() {
                     const title = c.title || (cid === 'foundation' ? 'Blockchain & Cryptocurrency Foundation' : cid.toUpperCase());
                     const pct = enrol.progress_pct || 0;
                     const isDone = !!enrol.completed_at;
+                    const deadlineInfo = getEnrolmentDeadlineInfo(enrol, c, nowTickMs);
+                    const matchedVoucher = tuitionVouchers.find(
+                      (v) => v.id === enrol.tuition_voucher_id || v.source_course_id === cid
+                    );
+                    const vStatus = matchedVoucher ? getVoucherStatusInfo(matchedVoucher, nowTickMs) : null;
 
                     return (
                       <div
@@ -2565,14 +2629,73 @@ export default function DashboardClient() {
                               fontSize: '0.64rem',
                               fontWeight: 700
                             }}>
-                              {cid === 'foundation' ? '★ Foundation' : '◆ Career Track'}
+                              {cid === 'foundation' ? '★ Foundation' : '◆ Career Track'} • {deadlineInfo.durationLabel}
                             </span>
                             {isDone && <span style={{ color: '#00c864', fontSize: '0.7rem', fontWeight: 700 }}>✓ Completed</span>}
                           </div>
                           <h3 style={{ fontSize: '0.98rem', fontWeight: 700, margin: '0.4rem 0' }}>{title}</h3>
-                          <p className="dash-course-desc" style={{ color: 'rgba(200,215,240,0.65)', fontSize: '0.74rem', marginBottom: '1rem' }}>
+                          <p className="dash-course-desc" style={{ color: 'rgba(200,215,240,0.65)', fontSize: '0.74rem', marginBottom: '0.75rem' }}>
                             {c.description ? c.description.slice(0, 90) + '...' : 'Comprehensive training curriculum.'}
                           </p>
+
+                          {/* Dynamic Course-Duration Completion & 7-Day Voucher Countdown */}
+                          {!isDone && deadlineInfo.isWindowOpen && (
+                            <div style={{
+                              marginBottom: '0.8rem',
+                              padding: '0.55rem 0.7rem',
+                              borderRadius: 8,
+                              background: 'rgba(255,138,0,0.1)',
+                              border: '1px solid rgba(255,138,0,0.32)',
+                              fontSize: '0.72rem',
+                              color: 'var(--orange, #FF8A00)',
+                              fontWeight: 600,
+                              lineHeight: 1.4
+                            }}>
+                              ⏱️ <strong>{deadlineInfo.countdownText}</strong> to finish on time &amp; unlock a <strong>10% Tuition Voucher</strong> for another course
+                            </div>
+                          )}
+                          {!isDone && deadlineInfo.isWindowMissed && (
+                            <div style={{
+                              marginBottom: '0.8rem',
+                              padding: '0.5rem 0.7rem',
+                              borderRadius: 8,
+                              background: 'var(--blue-dim, rgba(148,163,184,0.1))',
+                              border: '1px solid var(--border, rgba(148,163,184,0.2))',
+                              fontSize: '0.7rem',
+                              color: 'var(--muted, rgba(200,215,240,0.65))'
+                            }}>
+                              <i className="fa-solid fa-hourglass-end" aria-hidden="true" /> {deadlineInfo.durationLabel} on-time bonus window closed — you still have full lifetime learning access.
+                            </div>
+                          )}
+                          {isDone && matchedVoucher && vStatus && (
+                            <div style={{
+                              marginBottom: '0.8rem',
+                              padding: '0.6rem 0.75rem',
+                              borderRadius: 8,
+                              background: vStatus.isActive ? 'rgba(16,185,129,0.12)' : 'var(--blue-dim, rgba(148,163,184,0.08))',
+                              border: vStatus.isActive ? '1px solid rgba(16,185,129,0.38)' : '1px solid var(--border, rgba(148,163,184,0.22))',
+                              fontSize: '0.72rem',
+                              lineHeight: 1.45
+                            }}>
+                              <div style={{ fontWeight: 700, color: vStatus.isActive ? '#10b981' : 'var(--muted, #94a3b8)' }}>
+                                {vStatus.isActive
+                                  ? <><i className="fa-solid fa-graduation-cap" aria-hidden="true" /> 10% Tuition Voucher Unlocked ({matchedVoucher.code})</>
+                                  : vStatus.isUsed
+                                    ? `✓ 10% Tuition Voucher Redeemed (${matchedVoucher.code})`
+                                    : <><i className="fa-solid fa-hourglass-end" aria-hidden="true" /> 10% Tuition Voucher Expired ({matchedVoucher.code})</>}
+                              </div>
+                              {vStatus.isActive && (
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.25rem', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                  <span style={{ color: '#FF8A00', fontWeight: 700 }}>
+                                    <i className="fa-solid fa-hourglass-half" aria-hidden="true" /> Expires in {vStatus.countdownText} · Next course only
+                                  </span>
+                                  <Link href="/courses" style={{ color: '#10b981', fontWeight: 700, textDecoration: 'underline' }}>
+                                    Use 10% Off →
+                                  </Link>
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
 
                         <div>
@@ -2636,7 +2759,7 @@ export default function DashboardClient() {
                   boxShadow: '0 4px 20px rgba(255,138,0,0.15)'
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                    <span style={{ fontSize: '1.6rem' }}>🔥</span>
+                    <span style={{ fontSize: '1.6rem', color: '#FF8A00' }}><i className="fa-solid fa-fire" aria-hidden="true" /></span>
                     <div>
                       <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#FFB800' }}>
                         Top 3 Leaderboard Boost Active: {effectiveAffiliate.ratePercent}% Direct {effectiveAffiliate.indirectRatePercent > 0 ? '+ 5% Indirect ' : ''}Affiliate Commission
@@ -2656,7 +2779,7 @@ export default function DashboardClient() {
                     fontWeight: 800,
                     letterSpacing: '0.04em'
                   }}>
-                    ⚡ {effectiveAffiliate.daysRemaining} DAYS REMAINING
+                    <i className="fa-solid fa-bolt" aria-hidden="true" /> {effectiveAffiliate.daysRemaining} DAYS REMAINING
                   </span>
                 </div>
               )}
@@ -2672,7 +2795,7 @@ export default function DashboardClient() {
                   fontSize: '0.76rem',
                   color: '#FFB800'
                 }}>
-                  ⚠️ <strong>Validation Required:</strong> You must complete the Foundation Course to unlock commission payouts.
+                  <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> <strong>Validation Required:</strong> You must complete the Foundation Course to unlock commission payouts.
                   Your referrals will be tracked, but earnings will only activate once your account is validated.
                 </div>
               )}
@@ -2850,11 +2973,11 @@ export default function DashboardClient() {
                       letterSpacing: '0.04em'
                     }}>
                       {effectiveAffiliate.tier === 'LEVEL_2'
-                        ? (effectiveAffiliate.isBoostActive ? `🔥 Active (${effectiveAffiliate.daysRemaining}d left)` : '✓ Active')
-                        : effectiveAffiliate.tier === 'LEVEL_3' ? '✓ Achieved' : '🔒 Locked'}
+                        ? (effectiveAffiliate.isBoostActive ? <><i className="fa-solid fa-fire" aria-hidden="true" /> Active ({effectiveAffiliate.daysRemaining}d left)</> : '✓ Active')
+                        : effectiveAffiliate.tier === 'LEVEL_3' ? '✓ Achieved' : <><i className="fa-solid fa-lock" aria-hidden="true" /> Locked</>}
                     </span>
                     <div className="affiliate-tier-title" style={{ fontSize: '0.88rem', fontWeight: 700, marginBottom: '0.6rem' }}>
-                      🎯 Level 2 — Affiliate
+                      <i className="fa-solid fa-bullseye" style={{ color: '#FF8A00' }} aria-hidden="true" /> Level 2 — Affiliate
                     </div>
                     <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#FF8A00', lineHeight: 1 }}>
                       10%
@@ -2901,11 +3024,11 @@ export default function DashboardClient() {
                       letterSpacing: '0.04em'
                     }}>
                       {effectiveAffiliate.tier === 'LEVEL_3'
-                        ? (effectiveAffiliate.isBoostActive ? `🔥 Active (${effectiveAffiliate.daysRemaining}d left)` : '✓ Active')
-                        : '🔒 Locked'}
+                        ? (effectiveAffiliate.isBoostActive ? <><i className="fa-solid fa-fire" aria-hidden="true" /> Active ({effectiveAffiliate.daysRemaining}d left)</> : '✓ Active')
+                        : <><i className="fa-solid fa-lock" aria-hidden="true" /> Locked</>}
                     </span>
                     <div className="affiliate-tier-title" style={{ fontSize: '0.88rem', fontWeight: 700, marginBottom: '0.6rem' }}>
-                      🏆 Level 3 — Ambassador
+                      <i className="fa-solid fa-trophy" style={{ color: '#FFB800' }} aria-hidden="true" /> Level 3 — Ambassador
                     </div>
                     <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#FF8A00', lineHeight: 1 }}>
                       10% + 5%
@@ -2925,19 +3048,19 @@ export default function DashboardClient() {
                 <h3 className="affiliate-info-heading" style={{ fontSize: '0.92rem', fontWeight: 700, marginBottom: '0.8rem' }}>How 3-Tier Commissions Work</h3>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem', fontSize: '0.76rem', color: 'rgba(200,215,240,0.8)' }}>
                   <div className="affiliate-info-box" style={{ padding: '0.8rem', background: 'rgba(20,40,255,0.06)', borderRadius: 6, border: '1px solid rgba(20,40,255,0.15)' }}>
-                    <strong className="affiliate-info-title">⭐ Level 1: Newbie (5%)</strong>
+                    <strong className="affiliate-info-title"><i className="fa-solid fa-star" style={{ color: '#6b8cff' }} aria-hidden="true" /> Level 1: Newbie (5%)</strong>
                     <p style={{ marginTop: '0.3rem' }}>
                       Earn 5% direct commission on career track enrolments. Complete the Foundation Course to unlock immediate commission payouts.
                     </p>
                   </div>
                   <div className="affiliate-info-box" style={{ padding: '0.8rem', background: 'rgba(255,138,0,0.06)', borderRadius: 6, border: '1px solid rgba(255,138,0,0.15)' }}>
-                    <strong className="affiliate-info-title">🎯 Level 2: Affiliate (10%)</strong>
+                    <strong className="affiliate-info-title"><i className="fa-solid fa-bullseye" style={{ color: '#FF8A00' }} aria-hidden="true" /> Level 2: Affiliate (10%)</strong>
                     <p style={{ marginTop: '0.3rem' }}>
                       Earn 10% direct commission once you reach 10 qualified referrals (completed Foundation + enrolled in Career Track) or upgrade to VIP Premium.
                     </p>
                   </div>
                   <div className="affiliate-info-box" style={{ padding: '0.8rem', background: 'rgba(16,185,129,0.06)', borderRadius: 6, border: '1px solid rgba(16,185,129,0.15)' }}>
-                    <strong className="affiliate-info-title">🏆 Level 3: Ambassador (10% + 5%)</strong>
+                    <strong className="affiliate-info-title"><i className="fa-solid fa-trophy" style={{ color: '#10b981' }} aria-hidden="true" /> Level 3: Ambassador (10% + 5%)</strong>
                     <p style={{ marginTop: '0.3rem' }}>
                       Earn 10% on direct referrals plus a 5% network override on indirect referrals (your referrals' referrals). By invitation only.
                     </p>
@@ -2989,6 +3112,118 @@ export default function DashboardClient() {
                 </div>
               </div>
 
+              {/* Non-Withdrawable 10% Tuition Discount Vouchers Section */}
+              <div className="dash-card" style={{
+                background: 'var(--panel, #0D1526)',
+                border: '1px solid rgba(16,185,129,0.32)',
+                borderRadius: 12,
+                padding: '1.15rem 1.35rem',
+                marginBottom: '1.25rem'
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginBottom: tuitionVouchers.length > 0 ? '0.85rem' : '0.35rem' }}>
+                  <div>
+                    <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--white, #fff)', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                      <span><i className="fa-solid fa-graduation-cap" style={{ color: '#FF8A00' }} aria-hidden="true" /> 10% Tuition Credit Vouchers</span>
+                      <span style={{
+                        fontSize: '0.66rem',
+                        fontWeight: 700,
+                        padding: '0.15rem 0.5rem',
+                        borderRadius: 999,
+                        background: 'rgba(255,138,0,0.14)',
+                        color: '#FF8A00',
+                        border: '1px solid rgba(255,138,0,0.35)'
+                      }}>
+                        NON-WITHDRAWABLE • ENROL IN ANOTHER COURSE ONLY
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '0.74rem', color: 'var(--muted, rgba(200,215,240,0.68))', marginTop: '0.2rem' }}>
+                      Earned automatically when you complete any course within its duration window. Valid for 7 days toward enrolling in another course.
+                    </div>
+                  </div>
+                  <Link
+                    href="/courses"
+                    style={{
+                      fontSize: '0.76rem',
+                      fontWeight: 700,
+                      color: '#10b981',
+                      textDecoration: 'none',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    Browse Courses →
+                  </Link>
+                </div>
+
+                {tuitionVouchers.length === 0 ? (
+                  <div style={{ fontSize: '0.75rem', color: 'var(--muted, rgba(200,215,240,0.6))' }}>
+                    No tuition vouchers yet — finish an enrolled course before its duration countdown ends to unlock 10% off your next course!
+                  </div>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '0.8rem' }}>
+                    {tuitionVouchers.map((v) => {
+                      const vInfo = getVoucherStatusInfo(v, nowTickMs);
+                      return (
+                        <div
+                          key={v.id}
+                          style={{
+                            padding: '0.85rem 1rem',
+                            borderRadius: 10,
+                            background: vInfo.isActive ? 'rgba(16,185,129,0.1)' : 'var(--deep, #080E1A)',
+                            border: vInfo.isActive ? '1px solid rgba(16,185,129,0.4)' : '1px solid var(--border, rgba(200,215,240,0.15))',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            justifyContent: 'space-between',
+                            gap: '0.5rem'
+                          }}
+                        >
+                          <div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                              <strong style={{ fontSize: '0.96rem', color: vInfo.isActive ? '#10b981' : 'var(--muted, #94a3b8)' }}>
+                                {v.discount_percent || 10}% OFF Tuition
+                              </strong>
+                              <span style={{
+                                fontSize: '0.68rem',
+                                fontWeight: 700,
+                                padding: '0.15rem 0.45rem',
+                                borderRadius: 6,
+                                background: vInfo.isActive ? 'rgba(255,138,0,0.15)' : 'rgba(148,163,184,0.12)',
+                                color: vInfo.isActive ? '#FF8A00' : 'var(--muted, #94a3b8)'
+                              }}>
+                                {vInfo.isActive ? <><i className="fa-solid fa-hourglass-half" aria-hidden="true" /> {vInfo.countdownText}</> : vInfo.isUsed ? '✓ Used' : <><i className="fa-solid fa-hourglass-end" aria-hidden="true" /> Expired</>}
+                              </span>
+                            </div>
+                            <div style={{ fontSize: '0.73rem', color: 'var(--white, #fff)', marginTop: '0.25rem', fontWeight: 600 }}>
+                              Code: <span style={{ fontFamily: 'monospace', color: '#5B8CFF' }}>{v.code}</span>
+                            </div>
+                            <div style={{ fontSize: '0.7rem', color: 'var(--muted, rgba(200,215,240,0.68))', marginTop: '0.15rem' }}>
+                              Unlocked by: {v.source_course_title || v.source_course_id}
+                            </div>
+                          </div>
+                          {vInfo.isActive && (
+                            <Link
+                              href="/courses"
+                              style={{
+                                display: 'inline-block',
+                                textAlign: 'center',
+                                padding: '0.45rem 0.85rem',
+                                borderRadius: 7,
+                                background: '#10b981',
+                                color: '#03150d',
+                                fontSize: '0.74rem',
+                                fontWeight: 700,
+                                textDecoration: 'none'
+                              }}
+                            >
+                              Redeem on Another Course →
+                            </Link>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
               {/* Action Bar & Payout Schedule Banner */}
               <div className="dash-card" style={{
                 background: 'var(--panel, #0D1526)',
@@ -3004,13 +3239,13 @@ export default function DashboardClient() {
               }}>
                 <div style={{ fontSize: '0.78rem', color: 'var(--muted, rgba(200,215,240,0.8))', lineHeight: 1.6 }}>
                   <div style={{ fontWeight: 700, color: 'var(--white, #fff)', marginBottom: '0.2rem' }}>
-                    🗓️ Scheduled Payout Window: <span style={{ color: '#FF8A00' }}>{payoutWindowText}</span>
+                    <i className="fa-solid fa-calendar-days" style={{ color: '#FF8A00' }} aria-hidden="true" /> Scheduled Payout Window: <span style={{ color: '#FF8A00' }}>{payoutWindowText}</span>
                   </div>
                   <div>
                     {isWithdrawQualified ? (
-                      <span style={{ color: '#10b981', fontWeight: 600 }}>✓ Foundation Course Completed — Eligible to request withdrawals</span>
+                      <span style={{ color: '#10b981', fontWeight: 600 }}><i className="fa-solid fa-check" aria-hidden="true" /> Foundation Course Completed — Eligible to request withdrawals</span>
                     ) : (
-                      <span style={{ color: '#D97706', fontWeight: 600 }}>🔒 Complete the Foundational Course to unlock reward withdrawals</span>
+                      <span style={{ color: '#D97706', fontWeight: 600 }}><i className="fa-solid fa-lock" aria-hidden="true" /> Complete the Foundational Course to unlock reward withdrawals</span>
                     )}
                   </div>
                 </div>
@@ -3049,7 +3284,7 @@ export default function DashboardClient() {
                       gap: '0.4rem'
                     }}
                   >
-                    <span>🚀</span> Flex Payout Card
+                    <i className="fa-solid fa-rocket" aria-hidden="true" /> Flex Payout Card
                   </button>
 
                   <button
@@ -3077,8 +3312,8 @@ export default function DashboardClient() {
                   >
                     {activeWithdrawalReq
                       ? activeWithdrawalReq.status === 'approved'
-                        ? `✓ Payout Approved (₦${Number(activeWithdrawalReq.amount || 0).toLocaleString('en-NG')})`
-                        : `⏳ Withdrawal Pending (₦${Number(activeWithdrawalReq.amount || 0).toLocaleString('en-NG')})`
+                        ? <><i className="fa-solid fa-check" aria-hidden="true" /> Payout Approved (₦{Number(activeWithdrawalReq.amount || 0).toLocaleString('en-NG')})</>
+                        : <><i className="fa-solid fa-hourglass-half" aria-hidden="true" /> Withdrawal Pending (₦{Number(activeWithdrawalReq.amount || 0).toLocaleString('en-NG')})</>
                       : 'Request Payout →'}
                   </button>
                 </div>
@@ -3100,7 +3335,7 @@ export default function DashboardClient() {
                 }}>
                   <div>
                     <div style={{ fontWeight: 700, fontSize: '0.84rem', color: '#D97706', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                      <span>{activeWithdrawalReq.status === 'approved' ? '✅' : '⏳'}</span>
+                      <span><i className={activeWithdrawalReq.status === 'approved' ? 'fa-solid fa-circle-check' : 'fa-solid fa-hourglass-half'} aria-hidden="true" /></span>
                       <span>
                         {activeWithdrawalReq.status === 'approved'
                           ? 'Withdrawal Approved — Queued for Disbursement'
@@ -3223,7 +3458,7 @@ export default function DashboardClient() {
                                   textDecoration: 'none'
                                 }}
                               >
-                                📄 View Proof
+                                <i className="fa-regular fa-file-lines" aria-hidden="true" /> View Proof
                               </a>
                             )}
                             <div style={{ fontWeight: 800, fontSize: '0.88rem', color: isDebit ? (isPaid ? '#10b981' : isRejected ? '#ef4444' : '#D97706') : '#10b981' }}>
@@ -3251,7 +3486,7 @@ export default function DashboardClient() {
 
               {certificates.length === 0 ? (
                 <div style={{ background: '#0D1526', border: '1px solid rgba(20,40,255,0.18)', borderRadius: 10, padding: '2.5rem', textAlign: 'center' }}>
-                  <div style={{ fontSize: '2rem', marginBottom: '0.8rem' }}>🎓</div>
+                  <div style={{ fontSize: '2rem', marginBottom: '0.8rem', color: '#FF8A00' }}><i className="fa-solid fa-graduation-cap" aria-hidden="true" /></div>
                   <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>No Certificates Earned Yet</h3>
                   <p style={{ color: 'rgba(200,215,240,0.65)', fontSize: '0.78rem', maxWidth: 450, margin: '0.5rem auto 1.5rem' }}>
                     Complete the Blockchain & Cryptocurrency Foundation course (100%) to earn your verified credential and unique certificate ID.
@@ -3283,7 +3518,7 @@ export default function DashboardClient() {
                         padding: '1.25rem'
                       }}
                     >
-                      <div style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>🏅</div>
+                      <div style={{ fontSize: '1.5rem', marginBottom: '0.5rem', color: '#FFB800' }}><i className="fa-solid fa-medal" aria-hidden="true" /></div>
                       <h3 style={{ fontSize: '0.98rem', fontWeight: 700 }}>{cert.course_title || 'Foundation Certificate'}</h3>
                       <div style={{ fontSize: '0.72rem', color: 'rgba(200,215,240,0.6)', margin: '0.3rem 0 1rem' }}>
                         ID: {cert.cert_number || `SOFE-CERT-${cert.id.slice(0, 6).toUpperCase()}`}
@@ -3353,9 +3588,9 @@ export default function DashboardClient() {
               {/* Subtabs: XP, Commission, Referral */}
               <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem' }}>
                 {[
-                  { id: 'xp', label: '⚡ Top XP' },
-                  { id: 'commission', label: '💰 Top Earners' },
-                  { id: 'referral', label: '🤝 Top Ambassadors' }
+                  { id: 'xp', label: <><i className="fa-solid fa-bolt" aria-hidden="true" /> Top XP</> },
+                  { id: 'commission', label: <><i className="fa-solid fa-sack-dollar" aria-hidden="true" /> Top Earners</> },
+                  { id: 'referral', label: <><i className="fa-solid fa-handshake" aria-hidden="true" /> Top Ambassadors</> }
                 ].map((t) => (
                   <button
                     key={t.id}
@@ -3405,7 +3640,7 @@ export default function DashboardClient() {
                     fontSize: '1.35rem',
                     flexShrink: 0
                   }}>
-                    {userRankInfo?.icon || '🌱'}
+                    {userRankInfo?.icon || <i className="fa-solid fa-seedling" style={{ color: '#34d399' }} aria-hidden="true" />}
                   </div>
                   <div>
                     <div style={{ fontSize: '0.65rem', fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'rgba(200,215,240,0.65)' }}>
@@ -3487,7 +3722,7 @@ export default function DashboardClient() {
                                   }}
                                 >
                                   <td style={{ padding: '0.8rem 0.6rem', fontWeight: 700 }}>
-                                    {rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : (
+                                    {rank === 1 ? <i className="fa-solid fa-medal" style={{ color: '#fbbf24' }} aria-hidden="true" /> : rank === 2 ? <i className="fa-solid fa-medal" style={{ color: '#94a3b8' }} aria-hidden="true" /> : rank === 3 ? <i className="fa-solid fa-medal" style={{ color: '#d97706' }} aria-hidden="true" /> : (
                                       <span style={{ color: '#FF8A00', fontWeight: 800 }}>{rank}</span>
                                     )}
                                   </td>
@@ -3665,7 +3900,7 @@ export default function DashboardClient() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
                   <div>
                     <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--white, #fff)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <span>📜</span> My XP Transaction History &amp; Claims Log
+                      <span><i className="fa-solid fa-scroll" style={{ color: '#FF8A00' }} aria-hidden="true" /></span> My XP Transaction History &amp; Claims Log
                     </h3>
                     <p style={{ color: 'rgba(200,215,240,0.65)', fontSize: '0.75rem', margin: '0.25rem 0 0 0' }}>
                       Transparent itemized record of your daily login claims, milestone streaks, and bonuses.
@@ -3686,7 +3921,7 @@ export default function DashboardClient() {
                         cursor: xpLogsLoading ? 'not-allowed' : 'pointer'
                       }}
                     >
-                      {xpLogsLoading ? '⏳ Refreshing...' : '🔄 Refresh Log'}
+                      {xpLogsLoading ? <><i className="fa-solid fa-hourglass-half" aria-hidden="true" /> Refreshing...</> : <><i className="fa-solid fa-arrows-rotate" aria-hidden="true" /> Refresh Log</>}
                     </button>
                   </div>
                 </div>
@@ -3716,7 +3951,7 @@ export default function DashboardClient() {
                   <div style={{ background: 'rgba(168,85,247,0.08)', border: '1px solid rgba(168,85,247,0.25)', borderRadius: 8, padding: '0.65rem 0.85rem' }}>
                     <div style={{ fontSize: '0.65rem', textTransform: 'uppercase', color: 'rgba(200,215,240,0.6)', fontWeight: 700 }}>Active Streak</div>
                     <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#c084fc', marginTop: '0.15rem' }}>
-                      🔥 {dailyStreak} Days
+                      <i className="fa-solid fa-fire" style={{ color: '#FF8A00' }} aria-hidden="true" /> {dailyStreak} Days
                     </div>
                   </div>
                 </div>
@@ -3759,7 +3994,7 @@ export default function DashboardClient() {
                           <React.Fragment key={grp.monthKey}>
                             <tr style={{ background: 'rgba(20,40,255,0.09)', borderTop: '1px solid rgba(20,40,255,0.25)', borderBottom: '1px solid rgba(20,40,255,0.2)' }}>
                               <td className="xp-month-header" colSpan={3} style={{ padding: '0.55rem 0.65rem', fontWeight: 800, fontSize: '0.75rem', color: '#93c5fd', letterSpacing: '0.03em' }}>
-                                📅 {grp.monthKey} <span style={{ fontWeight: 500, color: 'var(--muted, rgba(200,215,240,0.6))', marginLeft: '0.4rem' }}>({grp.items.length} entries)</span>
+                                <i className="fa-solid fa-calendar-days" aria-hidden="true" /> {grp.monthKey} <span style={{ fontWeight: 500, color: 'var(--muted, rgba(200,215,240,0.6))', marginLeft: '0.4rem' }}>({grp.items.length} entries)</span>
                               </td>
                               <td style={{ padding: '0.55rem 0.65rem', textAlign: 'right', fontWeight: 800, fontSize: '0.76rem', color: '#FF8A00' }}>
                                 {grp.totalXp >= 0 ? '+' : ''}{grp.totalXp} XP
@@ -3784,7 +4019,9 @@ export default function DashboardClient() {
                                     {dateStr}
                                   </td>
                                   <td style={{ padding: '0.65rem 0.6rem', fontWeight: 600, color: 'var(--white, #fff)' }}>
-                                    <span style={{ marginRight: '0.4rem' }}>{isDeduction ? '↩️' : isMilestone ? '🎉' : '⚡'}</span>
+                                    <span style={{ marginRight: '0.4rem', color: isDeduction ? '#f87171' : isMilestone ? '#10b981' : '#FF8A00' }}>
+                                      <i className={isDeduction ? 'fa-solid fa-rotate-left' : isMilestone ? 'fa-solid fa-award' : 'fa-solid fa-bolt'} aria-hidden="true" />
+                                    </span>
                                     {log.bonus_label || 'Daily Claim'}
                                     {log.streak_day ? (
                                       <span style={{ fontSize: '0.68rem', color: 'var(--muted, rgba(200,215,240,0.55))', marginLeft: '0.4rem', fontWeight: 400 }}>
@@ -3841,7 +4078,7 @@ export default function DashboardClient() {
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
                   <div>
                     <h2 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      {settingsSubTab === 'profile' ? '👤 Personal Profile & Details' : settingsSubTab === 'settings' ? '⚙️ Account & Security Settings' : '👤 Profile & ⚙️ Account Settings'}
+                      {settingsSubTab === 'profile' ? <><i className="fa-solid fa-user" aria-hidden="true" /> Personal Profile &amp; Details</> : settingsSubTab === 'settings' ? <><i className="fa-solid fa-gear" aria-hidden="true" /> Account &amp; Security Settings</> : <><i className="fa-solid fa-user" aria-hidden="true" /> Profile &amp; <i className="fa-solid fa-gear" aria-hidden="true" /> Account Settings</>}
                     </h2>
                     <p style={{ color: 'rgba(200,215,240,0.7)', fontSize: '0.78rem', marginTop: '0.35rem', margin: '0.35rem 0 0 0' }}>
                       {settingsSubTab === 'profile'
@@ -3871,7 +4108,7 @@ export default function DashboardClient() {
                       boxShadow: '0 2px 10px rgba(0, 229, 255, 0.15)'
                     }}
                   >
-                    <span>🌐</span> View Public Web3 CV ↗
+                    <i className="fa-solid fa-globe" aria-hidden="true" /> View Public Web3 CV <i className="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" />
                   </Link>
                 </div>
 
@@ -3899,7 +4136,7 @@ export default function DashboardClient() {
                       transition: 'all 0.15s ease'
                     }}
                   >
-                    <span>👤</span> Profile Information
+                    <span><i className="fa-solid fa-user" aria-hidden="true" /></span> Profile Information
                   </button>
                   <button
                     type="button"
@@ -3923,7 +4160,7 @@ export default function DashboardClient() {
                       transition: 'all 0.15s ease'
                     }}
                   >
-                    <span>⚙️</span> Account &amp; Security
+                    <span><i className="fa-solid fa-gear" aria-hidden="true" /></span> Account &amp; Security
                   </button>
                   <button
                     type="button"
@@ -3965,7 +4202,7 @@ export default function DashboardClient() {
                 }}>
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 800, fontSize: '0.95rem', color: '#FFB800' }}>
-                      <span>⚡</span> Admin Workspace Console
+                      <span><i className="fa-solid fa-bolt" aria-hidden="true" /></span> Admin Workspace Console
                     </div>
                     <p style={{ fontSize: '0.76rem', color: 'rgba(200,215,240,0.75)', marginTop: '0.25rem', margin: 0, lineHeight: 1.5 }}>
                       You have administrator access. Switch to the Admin Console to manage students, courses, disbursements, and permissions.
@@ -3989,7 +4226,7 @@ export default function DashboardClient() {
                       boxShadow: '0 4px 15px rgba(255,138,0,0.35)'
                     }}
                   >
-                    <span>⚡</span> Switch to Admin Console →
+                    <span><i className="fa-solid fa-bolt" aria-hidden="true" /></span> Switch to Admin Console <i className="fa-solid fa-arrow-right" aria-hidden="true" />
                   </button>
                 </div>
               )}
@@ -4036,7 +4273,7 @@ export default function DashboardClient() {
                     <div>
                       <label style={{ fontSize: '0.72rem', color: 'rgba(200,215,240,0.7)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                         <span>First Name</span>
-                        <span style={{ fontSize: '0.65rem', color: 'rgba(200,215,240,0.5)' }}>🔒</span>
+                        <span style={{ fontSize: '0.65rem', color: 'rgba(200,215,240,0.5)' }}><i className="fa-solid fa-lock" aria-hidden="true" /></span>
                       </label>
                       <input
                         type="text"
@@ -4059,7 +4296,7 @@ export default function DashboardClient() {
                     <div>
                       <label style={{ fontSize: '0.72rem', color: 'rgba(200,215,240,0.7)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                         <span>Last Name</span>
-                        <span style={{ fontSize: '0.65rem', color: 'rgba(200,215,240,0.5)' }}>🔒</span>
+                        <span style={{ fontSize: '0.65rem', color: 'rgba(200,215,240,0.5)' }}><i className="fa-solid fa-lock" aria-hidden="true" /></span>
                       </label>
                       <input
                         type="text"
@@ -4081,7 +4318,7 @@ export default function DashboardClient() {
                     </div>
                   </div>
                   <p style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.55)', margin: '-0.3rem 0 0.2rem', lineHeight: 1.45 }}>
-                    🔒 Registered legal name cannot be edited after onboarding. Contact <a href="mailto:info@node.sofegroup.com" style={{ color: '#FF8A00', textDecoration: 'underline' }}>info@node.sofegroup.com</a> to update.
+                    <i className="fa-solid fa-lock" aria-hidden="true" /> Registered legal name cannot be edited after onboarding. Contact <a href="mailto:info@node.sofegroup.com" style={{ color: '#FF8A00', textDecoration: 'underline' }}>info@node.sofegroup.com</a> to update.
                   </p>
 
                   <div>
@@ -4216,7 +4453,7 @@ export default function DashboardClient() {
                           }}>
                             <div>
                               <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#25D366', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                                <span>💬</span> {matchedChapter.name} WhatsApp Node
+                                <i className="fa-brands fa-whatsapp" aria-hidden="true" /> {matchedChapter.name} WhatsApp Node
                               </div>
                               <p style={{ fontSize: '0.7rem', color: 'rgba(200,215,240,0.7)', margin: '0.2rem 0 0 0', lineHeight: 1.45 }}>
                                 Your official university campus chapter is active. Connect with local peers and attend events.
@@ -4240,7 +4477,7 @@ export default function DashboardClient() {
                                 boxShadow: '0 2px 10px rgba(37,211,102,0.3)'
                               }}
                             >
-                              <span>💬</span> Join WhatsApp Node →
+                              <i className="fa-brands fa-whatsapp" aria-hidden="true" /> Join WhatsApp Node <i className="fa-solid fa-arrow-right" aria-hidden="true" />
                             </a>
                           </div>
                         ) : (
@@ -4257,7 +4494,7 @@ export default function DashboardClient() {
                           }}>
                             <div>
                               <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#FFB800', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                                <span>📢</span> No Active Node on Your Campus Yet?
+                                <i className="fa-solid fa-bullhorn" aria-hidden="true" /> No Active Node on Your Campus Yet?
                               </div>
                               <p style={{ fontSize: '0.7rem', color: 'rgba(200,215,240,0.7)', margin: '0.2rem 0 0 0', lineHeight: 1.45 }}>
                                 {settingsForm.nodeLabel && settingsForm.nodeLabel.toLowerCase() !== 'online' ? `No official chapter is registered for "${settingsForm.nodeLabel}" yet.` : 'No official chapter registered for your campus yet.'} You can apply to be a Campus Node Lead and pioneer your school's node!
@@ -4281,7 +4518,7 @@ export default function DashboardClient() {
                                 boxShadow: '0 2px 10px rgba(255,138,0,0.3)'
                               }}
                             >
-                              <span>🚀</span> Request to Start a Node →
+                              <i className="fa-solid fa-rocket" aria-hidden="true" /> Request to Start a Node <i className="fa-solid fa-arrow-right" aria-hidden="true" />
                             </a>
                           </div>
                         )}
@@ -4291,13 +4528,13 @@ export default function DashboardClient() {
 
                   {/* Social Profiles & Web3 Skills */}
                   <h3 style={{ fontSize: '0.95rem', fontWeight: 700, borderBottom: '1px solid rgba(200,215,240,0.1)', paddingBottom: '0.5rem', marginTop: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <span>🌐</span> Social Profiles &amp; Web3 Skills
+                    <i className="fa-solid fa-globe" style={{ color: '#6b8cff' }} aria-hidden="true" /> Social Profiles &amp; Web3 Skills
                   </h3>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.8rem' }}>
                     <div>
                       <label style={{ fontSize: '0.72rem', color: 'rgba(200,215,240,0.7)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                        <span style={{ fontWeight: 800 }}>𝕏</span> X (Twitter) Username
+                        <i className="fa-brands fa-x-twitter" aria-hidden="true" /> X (Twitter) Username
                       </label>
                       <input
                         type="text"
@@ -4309,7 +4546,7 @@ export default function DashboardClient() {
                     </div>
                     <div>
                       <label style={{ fontSize: '0.72rem', color: 'rgba(200,215,240,0.7)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                        <span>💼</span> LinkedIn Username / URL
+                        <i className="fa-brands fa-linkedin" aria-hidden="true" /> LinkedIn Username / URL
                       </label>
                       <input
                         type="text"
@@ -4323,7 +4560,7 @@ export default function DashboardClient() {
 
                   <div>
                     <label style={{ fontSize: '0.72rem', color: 'rgba(200,215,240,0.7)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <span>🛠️</span> Skills &amp; Areas of Expertise
+                      <i className="fa-solid fa-screwdriver-wrench" aria-hidden="true" /> Skills &amp; Areas of Expertise
                     </label>
                     <textarea
                       rows={2}
@@ -4367,7 +4604,7 @@ export default function DashboardClient() {
                     <div>
                       <label style={{ fontSize: '0.72rem', color: 'rgba(200,215,240,0.7)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                         <span>Account Name</span>
-                        <span style={{ fontSize: '0.65rem', color: 'rgba(200,215,240,0.5)' }}>🔒</span>
+                        <span style={{ fontSize: '0.65rem', color: 'rgba(200,215,240,0.5)' }}><i className="fa-solid fa-lock" aria-hidden="true" /></span>
                       </label>
                       <input
                         type="text"
@@ -4524,7 +4761,7 @@ export default function DashboardClient() {
                           fontSize: '1rem',
                           flexShrink: 0
                         }}>
-                          🔑
+                          <i className="fa-solid fa-key" style={{ color: '#FFB800' }} aria-hidden="true" />
                         </div>
                         <div>
                           <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--white, #fff)' }}>Email &amp; Password</div>
@@ -4588,7 +4825,7 @@ export default function DashboardClient() {
                       padding: '0.95rem'
                     }}>
                       <div style={{ fontWeight: 700, fontSize: '0.82rem', color: '#FFB800', marginBottom: '0.3rem' }}>
-                        ➕ Add a password to your account
+                        <i className="fa-solid fa-plus" aria-hidden="true" /> Add a password to your account
                       </div>
                       <p style={{ fontSize: '0.72rem', color: 'rgba(200,215,240,0.7)', lineHeight: 1.5, margin: 0 }}>
                         Currently you sign in with Google. Set a password as a backup so you can access your account even if Google is unavailable.
@@ -4696,7 +4933,7 @@ export default function DashboardClient() {
                   padding: '1.5rem'
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#ff6060', fontWeight: 800, fontSize: '0.95rem' }}>
-                    <span>⚠️</span> Danger Zone
+                    <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> Danger Zone
                   </div>
                   <p style={{ fontSize: '0.78rem', color: 'rgba(200,215,240,0.7)', marginTop: '0.4rem', lineHeight: 1.55 }}>
                     Deleting your account is permanent and cannot be undone. All your course progress, certificates, rewards, and affiliate earnings will be permanently erased.
@@ -4717,7 +4954,7 @@ export default function DashboardClient() {
                       transition: 'all 0.2s ease'
                     }}
                   >
-                    🗑️ Delete My Account
+                    <i className="fa-solid fa-trash-can" aria-hidden="true" /> Delete My Account
                   </button>
                 </div>
               )}
@@ -4733,7 +4970,7 @@ export default function DashboardClient() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
                 <div>
                   <div style={{ fontSize: '0.72rem', color: '#1428FF', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    🌐 Protocol Talent Operations
+                    <i className="fa-solid fa-globe" aria-hidden="true" /> Protocol Talent Operations
                   </div>
                   <h2 style={{ fontSize: '1.3rem', fontWeight: 800, marginTop: '0.2rem' }}>Protocol Bounties Console</h2>
                   <p style={{ color: 'rgba(200,215,240,0.7)', fontSize: '0.78rem' }}>
@@ -4797,7 +5034,7 @@ export default function DashboardClient() {
                   </div>
                 ) : protocolBounties.length === 0 ? (
                   <div style={{ textAlign: 'center', padding: '3rem 1.5rem', background: '#080E1A', borderRadius: 8 }}>
-                    <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🎯</div>
+                    <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem', color: '#FF8A00' }}><i className="fa-solid fa-bullseye" aria-hidden="true" /></div>
                     <div style={{ fontWeight: 700, fontSize: '0.95rem', marginBottom: '0.3rem' }}>No Active Bounties Published Yet</div>
                     <p style={{ color: 'rgba(200,215,240,0.6)', fontSize: '0.78rem', maxWidth: 450, margin: '0 auto 1.25rem' }}>
                       Publish a bounty to tap into hundreds of certified smart contract developers, frontend builders, and technical researchers.
@@ -4905,7 +5142,7 @@ export default function DashboardClient() {
                           </div>
                           {app.repo_url && (
                             <a href={app.repo_url} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.72rem', color: '#7096FF', textDecoration: 'underline', marginTop: '0.25rem', display: 'inline-block' }}>
-                              🔗 View GitHub / Deliverable
+                              <i className="fa-solid fa-link" aria-hidden="true" /> View GitHub / Deliverable
                             </a>
                           )}
                         </div>
@@ -5005,7 +5242,7 @@ export default function DashboardClient() {
                       <strong style={{ color: '#FFB800' }}>10%</strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span>🌍 Other African Chapters</span>
+                      <span><i className="fa-solid fa-globe" aria-hidden="true" /> Other African Chapters</span>
                       <strong style={{ color: '#aaa' }}>4%</strong>
                     </div>
                   </div>
@@ -5042,7 +5279,7 @@ export default function DashboardClient() {
             <section>
               <div style={{ marginBottom: '1.5rem' }}>
                 <div style={{ fontSize: '0.72rem', color: '#FF8A00', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  🌐 Campus Node Command
+                  <i className="fa-solid fa-globe" aria-hidden="true" /> Campus Node Command
                 </div>
                 <h2 style={{ fontSize: '1.3rem', fontWeight: 800, marginTop: '0.2rem' }}>
                   Chapter Overview: <span style={{ color: '#FF8A00' }}>{myChapter?.name || userData?.node_label || 'Campus Node'}</span>
@@ -5077,7 +5314,7 @@ export default function DashboardClient() {
                   <div>
                     <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>Bi-Weekly Web3 Workshop & Hack Session</div>
                     <div style={{ fontSize: '0.76rem', color: 'rgba(200,215,240,0.7)', marginTop: '0.2rem' }}>
-                      📍 Campus Innovation Hub • Saturday, 10:00 AM - 1:00 PM
+                      <i className="fa-solid fa-location-dot" style={{ color: '#FF8A00' }} aria-hidden="true" /> Campus Innovation Hub • Saturday, 10:00 AM - 1:00 PM
                     </div>
                   </div>
                   <button
@@ -5227,7 +5464,7 @@ export default function DashboardClient() {
             <section>
               <div style={{ marginBottom: '1.5rem' }}>
                 <div style={{ fontSize: '0.72rem', color: '#00c864', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  🤝 Enterprise & Partner Operations
+                  <i className="fa-solid fa-handshake" aria-hidden="true" /> Enterprise &amp; Partner Operations
                 </div>
                 <h2 style={{ fontSize: '1.3rem', fontWeight: 800, marginTop: '0.2rem' }}>
                   Partner Cohort: <span style={{ color: '#00c864' }}>{userData?.organization_name || userData?.company_name || 'Organization Portal'}</span>
@@ -5312,7 +5549,7 @@ export default function DashboardClient() {
                 <h2 style={{ fontSize: '1.3rem', fontWeight: 800, marginTop: '0.2rem' }}>Sponsorship Financial Statements</h2>
               </div>
               <div style={{ background: '#0D1526', border: '1px solid rgba(0,200,100,0.25)', borderRadius: 12, padding: '1.5rem', textAlign: 'center' }}>
-                <div style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>💳</div>
+                <div style={{ fontSize: '2rem', marginBottom: '0.5rem', color: '#00c864' }}><i className="fa-solid fa-credit-card" aria-hidden="true" /></div>
                 <div style={{ fontWeight: 700, fontSize: '0.95rem', marginBottom: '0.3rem' }}>Institutional Grants Paid to Date</div>
                 <p style={{ color: 'rgba(200,215,240,0.7)', fontSize: '0.78rem' }}>
                   All invoices and corporate CSR documentation are reconciled automatically upon milestone verification.
@@ -5354,7 +5591,7 @@ export default function DashboardClient() {
                           </div>
                           {sub.link && (
                             <a href={sub.link} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.72rem', color: '#7096FF', textDecoration: 'underline', marginTop: '0.25rem', display: 'inline-block' }}>
-                              🔗 View Student Submission Link
+                              <i className="fa-solid fa-link" aria-hidden="true" /> View Student Submission Link
                             </a>
                           )}
                         </div>
@@ -5537,7 +5774,7 @@ export default function DashboardClient() {
                     boxShadow: '0 4px 14px rgba(20,40,255,0.3)',
                   }}
                 >
-                  {kbSaving ? 'Saving to Firestore...' : '💾 Save AI Knowledge Base'}
+                  {kbSaving ? 'Saving to Firestore...' : <><i className="fa-solid fa-floppy-disk" aria-hidden="true" /> Save AI Knowledge Base</>}
                 </button>
               </div>
             </section>
@@ -5568,7 +5805,7 @@ export default function DashboardClient() {
             textAlign: 'center',
             color: 'var(--white, #fff)'
           }}>
-            <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>🎓</div>
+            <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem', color: '#FF8A00' }}><i className="fa-solid fa-graduation-cap" aria-hidden="true" /></div>
             <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--white, #fff)', marginBottom: '0.5rem' }}>
               Complete Foundational Course to Withdraw
             </h3>
@@ -5647,7 +5884,7 @@ export default function DashboardClient() {
               color: '#D97706',
               marginBottom: '1rem'
             }}>
-              🗓️ Payout Schedule: Requests go into <strong>Pending</strong> and are usually paid during <strong>{payoutWindowText}</strong>.
+              <i className="fa-solid fa-calendar-days" aria-hidden="true" /> Payout Schedule: Requests go into <strong>Pending</strong> and are usually paid during <strong>{payoutWindowText}</strong>.
             </div>
 
             <form onSubmit={handlePayoutSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>

@@ -20,6 +20,7 @@ import {
 } from '@/lib/firebase';
 import qrcode from '@/lib/qrcodeGenerator';
 import CourseAIAssistant from './CourseAIAssistant';
+import { saveOfflineCourseSnapshot, getOfflineCourseSnapshot } from '@/lib/offlineCache';
 
 const DEMO_MODULES = [
   { id: 'mod-1', title: 'Module 1: Orientation & Blockchain Architecture', order: 1, course_id: 'foundation' },
@@ -90,6 +91,7 @@ export default function CourseViewClient() {
   );
   const [enrolmentStatus, setEnrolmentStatus] = useState(isDemoMode ? 'active' : null);
   const [isCourseLocked, setIsCourseLocked] = useState(false);
+  const [usingOfflineCache, setUsingOfflineCache] = useState(false);
 
   const [activeModuleId, setActiveModuleId] = useState(isDemoMode ? 'mod-1' : null);
   const [activeSessionId, setActiveSessionId] = useState(isDemoMode ? 'sess-orient' : null);
@@ -125,6 +127,12 @@ export default function CourseViewClient() {
   const [assignmentInput, setAssignmentInput] = useState('');
   const [assignmentSubmitting, setAssignmentSubmitting] = useState(false);
   const [existingSubmission, setExistingSubmission] = useState(null);
+
+  // Post-Exam Social Share Bonus Task (+2 XP, non-blocking)
+  const [socialTaskByModule, setSocialTaskByModule] = useState({});
+  const [socialPostUrl, setSocialPostUrl] = useState('');
+  const [socialTaskSubmitting, setSocialTaskSubmitting] = useState(false);
+  const [socialTaskError, setSocialTaskError] = useState('');
 
   // Feedback Toast
   const [toast, setToast] = useState(null);
@@ -339,6 +347,11 @@ export default function CourseViewClient() {
       const url = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(inviteUrl)}`;
       window.open(url, '_blank');
       handleCopyText(caption, 'Challenge Post Text');
+    } else if (platform === 'facebook') {
+      const url = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(inviteUrl)}&quote=${encodeURIComponent(caption)}`;
+      window.open(url, '_blank');
+      handleCopyText(caption, 'Challenge Post Text');
+      showToast('Opening Facebook! Post text copied — attach your scorecard PNG.', 'info');
     } else {
       downloadFlyerImage();
       handleCopyText(caption, 'Challenge Post Text');
@@ -945,9 +958,10 @@ export default function CourseViewClient() {
   const initCourse = async (user, isDemoMode = false) => {
     setLoading(true);
     try {
-      // 1. Resolve Course
+      // 1. Resolve Course (with offline browser cache fallback for fragile 2G/3G networks)
       let cid = null;
       let cData = null;
+      const offlineCourseCache = !isDemoMode ? getOfflineCourseSnapshot(courseParam.toLowerCase()) : null;
       try {
         const direct = await getDoc(doc(db, 'courses', courseParam.toLowerCase()));
         if (direct.exists()) {
@@ -962,6 +976,12 @@ export default function CourseViewClient() {
         }
       } catch (err) {
         console.warn('Firestore course fetch warning:', err.message);
+      }
+
+      if (!cid && offlineCourseCache?.courseData && (!offlineCourseCache.uid || offlineCourseCache.uid === user.uid)) {
+        cid = offlineCourseCache.courseData.id || courseParam.toLowerCase();
+        cData = offlineCourseCache.courseData;
+        setUsingOfflineCache(true);
       }
 
       if (!cid && isDemoMode) {
@@ -1009,23 +1029,32 @@ export default function CourseViewClient() {
         console.warn('Could not load certificate:', e);
       }
 
-      // 2. Check Enrolment & Authorization
+      // 2. Check Enrolment & Authorization (fall back to locally saved snapshot only if previously verified & offline)
       let isEnrolled = false;
+      const localEnrolledSnapshot = !isDemoMode ? getOfflineCourseSnapshot(cid) : null;
       if (isDemoMode) {
         isEnrolled = true;
         setEnrolmentStatus('active');
         setIsCourseLocked(false);
       } else {
-        const enrolSnap = await getDocs(
-          query(collection(db, 'enrolments'), where('user_id', '==', user.uid), where('course_id', '==', cid))
-        );
-        if (!enrolSnap.empty) {
-          const eData = enrolSnap.docs[0].data();
-          if (eData.status === 'active' || eData.status === 'completed') {
+        try {
+          const enrolSnap = await getDocs(
+            query(collection(db, 'enrolments'), where('user_id', '==', user.uid), where('course_id', '==', cid))
+          );
+          if (!enrolSnap.empty) {
+            const eData = enrolSnap.docs[0].data();
+            if (eData.status === 'active' || eData.status === 'completed') {
+              isEnrolled = true;
+              setEnrolmentStatus(eData.status);
+            } else if (eData.status === 'pending') {
+              setEnrolmentStatus('pending');
+            }
+          }
+        } catch (enrolErr) {
+          if (localEnrolledSnapshot?.uid === user.uid && localEnrolledSnapshot?.modules?.length > 0 && typeof navigator !== 'undefined' && navigator.onLine === false) {
             isEnrolled = true;
-            setEnrolmentStatus(eData.status);
-          } else if (eData.status === 'pending') {
-            setEnrolmentStatus('pending');
+            setEnrolmentStatus('active');
+            setUsingOfflineCache(true);
           }
         }
 
@@ -1090,6 +1119,20 @@ export default function CourseViewClient() {
             }
           })
         );
+      }
+
+      // Fallback to locally cached modules/sessions if offline, otherwise persist fresh snapshot locally
+      if (!isDemoMode && mods.length === 0 && localEnrolledSnapshot?.uid === user.uid && localEnrolledSnapshot?.modules?.length > 0) {
+        mods = localEnrolledSnapshot.modules;
+        sessMap = localEnrolledSnapshot.sessionsByModule || {};
+        setUsingOfflineCache(true);
+      } else if (!isDemoMode && mods.length > 0) {
+        saveOfflineCourseSnapshot(cid, {
+          uid: user.uid,
+          courseData: { id: cid, ...(cData || {}) },
+          modules: mods,
+          sessionsByModule: sessMap
+        });
       }
 
       // Fallback for Demo Mode if Firestore returned no modules
@@ -1162,6 +1205,19 @@ export default function CourseViewClient() {
 
       setModuleProgress(modProgMap);
       setProgress(sessProgMap);
+
+      // Load any completed Post-Exam Social Share Tasks (+2 XP)
+      try {
+        const stSnap = await getDocs(
+          query(collection(db, 'social_share_tasks'), where('user_id', '==', user.uid))
+        );
+        const taskMap = {};
+        stSnap.docs.forEach((d) => {
+          const td = d.data();
+          if (td?.module_id) taskMap[td.module_id] = { id: d.id, ...td };
+        });
+        setSocialTaskByModule(taskMap);
+      } catch (e) {}
 
       // Select first session if available
       if (mods.length > 0 && sessMap[mods[0].id]?.length > 0) {
@@ -1272,6 +1328,189 @@ export default function CourseViewClient() {
       }
     }
     return null;
+  };
+
+  const handleSubmitSocialShareTask = async (e) => {
+    e.preventDefault();
+    if (!socialPostUrl.trim()) {
+      setSocialTaskError('Please paste the link to your X, LinkedIn, or Facebook post.');
+      return;
+    }
+    if (!activeModuleId) return;
+
+    setSocialTaskSubmitting(true);
+    setSocialTaskError('');
+    try {
+      const submitFn = httpsCallable(functions, 'submitModuleSocialShareTask');
+      const { data } = await submitFn({
+        courseId,
+        moduleId: activeModuleId,
+        sessionId: activeSessionId || '',
+        postUrl: socialPostUrl.trim(),
+      });
+      setSocialTaskByModule((prev) => ({
+        ...prev,
+        [activeModuleId]: {
+          module_id: activeModuleId,
+          post_url: data?.postUrl || socialPostUrl.trim(),
+          platform: data?.platform || 'Social',
+          xp_awarded: 2,
+          status: 'verified',
+        },
+      }));
+      setSocialPostUrl('');
+      showToast(
+        data?.alreadyClaimed
+          ? 'Social share task already credited for this module.'
+          : '🎉 +2 XP credited for sharing your module scorecard!',
+        'success'
+      );
+    } catch (err) {
+      setSocialTaskError(err?.message || 'Could not submit post link. Please check the URL and try again.');
+    } finally {
+      setSocialTaskSubmitting(false);
+    }
+  };
+
+  const renderPostExamSocialTaskCard = (inModal = false) => {
+    const claimedTask = activeModuleId ? socialTaskByModule[activeModuleId] : null;
+    const scorePctForShare = quizResult?.scorePct ?? existingSubmission?.score ?? existingSubmission?.quiz_score ?? 85;
+    const passedForShare = Boolean(quizResult?.passed ?? existingSubmission?.passed ?? progress[activeSessionId]?.completed);
+    if (!passedForShare) return null;
+
+    return (
+      <div
+        style={{
+          marginTop: inModal ? '1rem' : '1.25rem',
+          padding: '1.1rem 1.15rem',
+          borderRadius: 10,
+          background: claimedTask
+            ? 'rgba(16, 185, 129, 0.1)'
+            : (isLight ? '#F8FAFF' : 'rgba(20, 40, 255, 0.08)'),
+          border: claimedTask
+            ? '1px solid rgba(16, 185, 129, 0.4)'
+            : '1px solid rgba(255, 138, 0, 0.35)',
+          textAlign: 'left',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.4rem' }}>
+          <div style={{ fontSize: '0.86rem', fontWeight: 800, color: isLight ? '#0A0F24' : '#FFFFFF' }}>
+            <i className="fa-solid fa-bullhorn" style={{ color: '#FF8A00' }} aria-hidden="true" /> Module Task: Share Scorecard for +2 XP
+          </div>
+          <span style={{
+            fontSize: '0.68rem',
+            fontWeight: 700,
+            padding: '0.18rem 0.55rem',
+            borderRadius: 999,
+            background: claimedTask ? 'rgba(16, 185, 129, 0.18)' : 'rgba(255, 138, 0, 0.16)',
+            color: claimedTask ? '#10b981' : '#FF8A00',
+            border: claimedTask ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid rgba(255, 138, 0, 0.35)'
+          }}>
+            {claimedTask ? '✓ +2 XP Credited' : '+2 XP Bonus • Optional'}
+          </span>
+        </div>
+
+        <p style={{
+          fontSize: '0.76rem',
+          color: isLight ? '#334155' : 'rgba(200, 215, 240, 0.82)',
+          lineHeight: 1.55,
+          margin: '0 0 0.75rem'
+        }}>
+          Create a post on <strong>X, LinkedIn or Facebook</strong> sharing your exam scorecard and what you learned from this module. Tag <strong>Sofe Node</strong> on the post, then submit the social media link below.
+        </p>
+
+        {claimedTask ? (
+          <div style={{
+            fontSize: '0.75rem',
+            color: '#10b981',
+            fontWeight: 600,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.5rem'
+          }}>
+            <span>✓ {claimedTask.platform || 'Social'} post verified (+2 XP earned)</span>
+            {claimedTask.post_url && (
+              <a
+                href={claimedTask.post_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: '#5B8CFF', textDecoration: 'underline', fontWeight: 700 }}
+              >
+                View Submitted Post ↗
+              </a>
+            )}
+          </div>
+        ) : (
+          <>
+            {!inModal && (
+              <div style={{ marginBottom: '0.7rem' }}>
+                <button
+                  type="button"
+                  onClick={() => handleOpenQuizShare(scorePctForShare, true)}
+                  style={{
+                    background: 'rgba(20, 40, 255, 0.14)',
+                    border: '1px solid rgba(91, 140, 255, 0.4)',
+                    color: isLight ? '#1428FF' : '#8DA6FF',
+                    borderRadius: 6,
+                    padding: '0.4rem 0.75rem',
+                    fontSize: '0.73rem',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  <i className="fa-regular fa-image" aria-hidden="true" /> Open &amp; Download Exam Scorecard Image <i className="fa-solid fa-arrow-right" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmitSocialShareTask} style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <input
+                type="url"
+                placeholder="Paste post link (x.com/..., linkedin.com/posts/..., facebook.com/...)"
+                value={socialPostUrl}
+                onChange={(e) => {
+                  setSocialPostUrl(e.target.value);
+                  if (socialTaskError) setSocialTaskError('');
+                }}
+                style={{
+                  flex: '1 1 230px',
+                  background: isLight ? '#FFFFFF' : '#080E1A',
+                  border: `1px solid ${isLight ? 'rgba(20,40,255,0.22)' : 'rgba(200,215,240,0.22)'}`,
+                  borderRadius: 7,
+                  padding: '0.55rem 0.8rem',
+                  color: isLight ? '#0A0F24' : '#FFFFFF',
+                  fontSize: '0.76rem'
+                }}
+              />
+              <button
+                type="submit"
+                disabled={socialTaskSubmitting}
+                style={{
+                  background: 'linear-gradient(135deg, #FF8A00, #FF5E00)',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  borderRadius: 7,
+                  padding: '0.55rem 1rem',
+                  fontSize: '0.76rem',
+                  fontWeight: 700,
+                  cursor: socialTaskSubmitting ? 'wait' : 'pointer',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                {socialTaskSubmitting ? 'Claiming...' : 'Submit Link (+2 XP)'}
+              </button>
+            </form>
+            {socialTaskError && (
+              <div style={{ marginTop: '0.45rem', fontSize: '0.72rem', color: '#EF4444', fontWeight: 600 }}>
+                <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> {socialTaskError}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    );
   };
 
   // Mark text/video session complete
@@ -1473,7 +1712,7 @@ export default function CourseViewClient() {
     return (
       <div className="cv-locked-root" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: '2rem', marginBottom: '1rem', animation: 'spin 1.5s infinite linear' }}>📚</div>
+          <div style={{ fontSize: '2rem', marginBottom: '1rem', color: '#FF8A00' }}><i className="fa-solid fa-book-open fa-pulse" aria-hidden="true" /></div>
           <p className="cv-locked-desc" style={{ fontSize: '0.88rem', fontWeight: 500 }}>Loading learning experience...</p>
         </div>
       </div>
@@ -1485,8 +1724,8 @@ export default function CourseViewClient() {
     return (
       <div className="cv-locked-root" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem', fontFamily: 'Poppins, sans-serif' }}>
         <div className="cv-locked-card" style={{ maxWidth: 540, width: '100%', borderRadius: 16, padding: '2.5rem 2rem', textAlign: 'center' }}>
-          <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'rgba(255,138,0,0.12)', border: '1px solid rgba(255,138,0,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2rem', margin: '0 auto 1.25rem' }}>
-            {isPendingApproval ? '⏳' : '🔒'}
+          <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'rgba(255,138,0,0.12)', border: '1px solid rgba(255,138,0,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.75rem', color: '#FF8A00', margin: '0 auto 1.25rem' }}>
+            <i className={isPendingApproval ? 'fa-solid fa-hourglass-half' : 'fa-solid fa-lock'} aria-hidden="true" />
           </div>
           <div style={{ display: 'inline-block', background: 'rgba(255,138,0,0.15)', color: '#FF8A00', padding: '0.25rem 0.75rem', borderRadius: 20, fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', marginBottom: '0.8rem' }}>
             {isPendingApproval ? 'Payment Verification Pending' : 'Enrolment Required'}
@@ -1602,7 +1841,7 @@ export default function CourseViewClient() {
     if (rawVideo) {
       return (
         <div className="cv-raw-video-box" style={isMobileTop ? { width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '1rem' } : { borderRadius: 10, padding: '2rem', textAlign: 'center', marginBottom: '1.5rem' }}>
-          <div style={{ fontSize: '1.8rem', marginBottom: '0.4rem' }}>🎬</div>
+          <div style={{ fontSize: '1.8rem', marginBottom: '0.4rem', color: '#FF8A00' }}><i className="fa-solid fa-film" aria-hidden="true" /></div>
           <a
             href={rawVideo}
             target="_blank"
@@ -1636,7 +1875,9 @@ export default function CourseViewClient() {
         borderRadius: isMobileTop ? 0 : 10,
         marginBottom: isMobileTop ? 0 : '1.5rem'
       }}>
-        <div style={{ fontSize: '1.8rem', marginBottom: '0.3rem' }}>{activeSession?.type === 'assignment' ? '📁' : '📖'}</div>
+        <div style={{ fontSize: '1.8rem', marginBottom: '0.3rem', color: '#6b8cff' }}>
+          <i className={activeSession?.type === 'assignment' ? 'fa-solid fa-folder-open' : 'fa-solid fa-book-open'} aria-hidden="true" />
+        </div>
         <div className="cv-video-placeholder-title" style={{ fontSize: '0.85rem', fontWeight: 700 }}>{activeSession?.title || 'Class Session'}</div>
         <div className="cv-video-placeholder-sub" style={{ fontSize: '0.72rem', marginTop: '0.2rem' }}>
           {activeSession?.type === 'assignment' ? 'Practical Assignment' : 'Interactive Session'}
@@ -1699,7 +1940,7 @@ export default function CourseViewClient() {
                     boxShadow: '0 4px 12px rgba(20,40,255,0.25)'
                   }}
                 >
-                  <span>🎨</span> Share Score Flyer
+                  <i className="fa-solid fa-award" aria-hidden="true" /> Share Score Flyer
                 </button>
               </div>
             );
@@ -1726,7 +1967,7 @@ export default function CourseViewClient() {
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <span style={{ fontSize: '1.4rem' }}>🤖</span>
+              <span style={{ fontSize: '1.4rem', color: '#6b8cff' }}><i className="fa-solid fa-robot" aria-hidden="true" /></span>
               <div>
                 <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#FF8A00' }}>
                   Want to practice before your graded attempt?
@@ -1756,13 +1997,14 @@ export default function CourseViewClient() {
                 cursor: 'pointer',
               }}
             >
-              Practice with AI 📝
+              Practice with AI <i className="fa-solid fa-pen-to-square" aria-hidden="true" />
             </button>
           </div>
 
           {existingSubmission && existingSubmission.type === 'quiz' && existingSubmission.passed ? (() => {
             const nextTarget = getNextSessionTarget();
             return (
+              <>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
                 <span style={{
                   background: 'rgba(16,185,129,0.14)',
@@ -1807,10 +2049,12 @@ export default function CourseViewClient() {
                       cursor: 'pointer'
                     }}
                   >
-                    🎓 View Certificate →
+                    <i className="fa-solid fa-graduation-cap" aria-hidden="true" /> View Certificate <i className="fa-solid fa-arrow-right" aria-hidden="true" />
                   </button>
                 )}
               </div>
+              {renderPostExamSocialTaskCard(false)}
+              </>
             );
           })() : (
             <button
@@ -1918,7 +2162,7 @@ export default function CourseViewClient() {
           border: `1px solid ${quizResult.passed ? '#00c864' : '#ff5555'}`
         }}>
           <h4 style={{ color: quizResult.passed ? '#00c864' : '#ff5555', fontWeight: 800 }}>
-            {quizResult.passed ? '🎉 Congratulations! You Passed!' : 'Exam Not Passed'}
+            {quizResult.passed ? <><i className="fa-solid fa-award" aria-hidden="true" /> Congratulations! You Passed!</> : 'Exam Not Passed'}
           </h4>
           <p className="cv-quiz-result-score" style={{ fontSize: '0.78rem', marginTop: '0.2rem' }}>
             Your Score: <strong>{quizResult.scorePct}%</strong> (Passing Mark: {quizResult.passMark}%)
@@ -1941,7 +2185,7 @@ export default function CourseViewClient() {
                 boxShadow: '0 4px 15px rgba(20,40,255,0.35)'
               }}
             >
-              <span>🎨</span> Share Score Flyer & Invite Link
+              <i className="fa-solid fa-award" aria-hidden="true" /> Share Score Flyer & Invite Link
             </button>
             {quizResult.passed && (() => {
               const nextTarget = getNextSessionTarget();
@@ -1990,9 +2234,10 @@ export default function CourseViewClient() {
                 boxShadow: '0 4px 15px rgba(255,138,0,0.3)'
               }}
             >
-              <span>🤖</span> Review Weak Areas with AI Tutor →
+              <i className="fa-solid fa-robot" aria-hidden="true" /> Review Weak Areas with AI Tutor <i className="fa-solid fa-arrow-right" aria-hidden="true" />
             </button>
           </div>
+          {quizResult.passed && renderPostExamSocialTaskCard(false)}
         </div>
       )}
     </div>
@@ -2037,12 +2282,31 @@ export default function CourseViewClient() {
             color: sideTab === 'ai' ? '#fff' : undefined
           }}
         >
-          <span>🤖</span> Sofe AI Tutor
+          <i className="fa-solid fa-robot" aria-hidden="true" /> Sofe AI Tutor
         </button>
       </div>
 
       {sideTab === 'curr' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
+          {!isDemoMode && (
+            <div style={{
+              fontSize: '0.68rem',
+              fontWeight: 600,
+              padding: '0.4rem 0.65rem',
+              borderRadius: 6,
+              background: usingOfflineCache ? 'rgba(255,138,0,0.14)' : 'rgba(16,185,129,0.1)',
+              border: usingOfflineCache ? '1px solid rgba(255,138,0,0.35)' : '1px solid rgba(16,185,129,0.28)',
+              color: usingOfflineCache ? '#FF8A00' : '#10b981',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between'
+            }}>
+              <span>
+                <i className={usingOfflineCache ? 'fa-solid fa-wifi' : 'fa-solid fa-floppy-disk'} aria-hidden="true" />{' '}
+                {usingOfflineCache ? 'Offline Mode · Showing cached lessons' : 'Lessons synced offline for low data'}
+              </span>
+            </div>
+          )}
           {modules.map((m, mIdx) => {
             const unlocked = isModuleUnlocked(mIdx);
             const sList = sessionsByModule[m.id] || [];
@@ -2077,7 +2341,7 @@ export default function CourseViewClient() {
                     const sUnlocked = isSessionUnlocked(s, sIdx, mIdx);
                     const isDone = !!progress[s.id]?.completed;
                     const isActive = s.id === activeSessionId;
-                    const icon = s.type === 'quiz' ? '📝' : s.type === 'assignment' ? '📁' : '▶';
+                    const iconClass = s.type === 'quiz' ? 'fa-solid fa-pen-to-square' : s.type === 'assignment' ? 'fa-solid fa-folder-open' : 'fa-solid fa-play';
 
                     return (
                       <div
@@ -2102,7 +2366,7 @@ export default function CourseViewClient() {
                         }}
                       >
                         <span className="cv-session-icon" style={{ fontSize: '0.78rem', color: isDone ? '#00c864' : !sUnlocked ? '#94a3b8' : '#FF8A00' }}>
-                          {isDone ? '✓' : !sUnlocked ? '🔒' : icon}
+                          {isDone ? <i className="fa-solid fa-check" aria-hidden="true" /> : !sUnlocked ? <i className="fa-solid fa-lock" aria-hidden="true" /> : <i className={iconClass} aria-hidden="true" />}
                         </span>
                         <span className="cv-session-text" style={{ fontSize: '0.78rem', flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {s.title}
@@ -2182,7 +2446,7 @@ export default function CourseViewClient() {
               aria-label="Toggle Theme"
               className="cv-theme-toggle-btn"
             >
-              {isLight ? '🌙' : '☀️'}
+              <i className={isLight ? 'fa-solid fa-moon' : 'fa-solid fa-sun'} aria-hidden="true" />
             </button>
 
             <button
@@ -2204,7 +2468,7 @@ export default function CourseViewClient() {
                 boxShadow: overallPct === 100 ? '0 2px 10px rgba(255,138,0,0.3)' : 'none'
               }}
             >
-              <span>🎓</span> Certificate {overallPct === 100 ? '✓' : ''}
+              <i className="fa-solid fa-graduation-cap" aria-hidden="true" /> Certificate {overallPct === 100 ? '✓' : ''}
             </button>
             <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#FF8A00' }}>{overallPct}%</span>
             <div style={{ width: 120, height: 6, background: 'rgba(255,138,0,0.15)', borderRadius: 3, overflow: 'hidden' }}>
@@ -2253,7 +2517,7 @@ export default function CourseViewClient() {
               className="cv-theme-toggle-btn"
               style={{ width: 28, height: 28, fontSize: '0.8rem' }}
             >
-              {isLight ? '🌙' : '☀️'}
+              <i className={isLight ? 'fa-solid fa-moon' : 'fa-solid fa-sun'} aria-hidden="true" />
             </button>
 
             <button
@@ -2272,7 +2536,7 @@ export default function CourseViewClient() {
                 gap: '0.25rem'
               }}
             >
-              🎓 Cert {overallPct === 100 ? '✓' : ''}
+              <i className="fa-solid fa-graduation-cap" aria-hidden="true" /> Cert {overallPct === 100 ? '✓' : ''}
             </button>
             <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#FF8A00' }}>
               {overallPct}%
@@ -2329,7 +2593,7 @@ export default function CourseViewClient() {
               ← Back to Course
             </button>
             <div className="cv-exam-title" style={{ fontSize: '0.92rem', fontWeight: 700, flex: 1, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              📝 {activeSession.title}
+              <i className="fa-solid fa-pen-to-square" style={{ color: '#FF8A00' }} aria-hidden="true" /> {activeSession.title}
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
               <button
@@ -2339,7 +2603,7 @@ export default function CourseViewClient() {
                 className="cv-theme-toggle-btn"
                 style={{ width: 30, height: 30, fontSize: '0.85rem' }}
               >
-                {isLight ? '🌙' : '☀️'}
+                <i className={isLight ? 'fa-solid fa-moon' : 'fa-solid fa-sun'} aria-hidden="true" />
               </button>
               {!quizLobbyOpen && (
                 <span className="cv-exam-timer" style={{
@@ -2348,7 +2612,7 @@ export default function CourseViewClient() {
                   fontWeight: 800,
                   color: remainingSecs < 60 ? '#ff5555' : '#FF8A00'
                 }}>
-                  ⏱ {Math.floor(remainingSecs / 60)}:{String(remainingSecs % 60).padStart(2, '0')}
+                  <i className="fa-regular fa-clock" aria-hidden="true" /> {Math.floor(remainingSecs / 60)}:{String(remainingSecs % 60).padStart(2, '0')}
                 </span>
               )}
             </div>
@@ -2374,8 +2638,11 @@ export default function CourseViewClient() {
                 {/* Header Title */}
                 <div className="cv-session-header" style={{ paddingBottom: '1.25rem', marginBottom: '1.5rem' }}>
                   <div className="cv-session-tag" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    <span>{activeSession.type === 'assignment' ? '📁 Assignment' : '▶ Video Lesson'}</span>
-                    {activeSession.duration_minutes && <span>• ⏱ {activeSession.duration_minutes} Mins</span>}
+                    <span>
+                      <i className={activeSession.type === 'assignment' ? 'fa-solid fa-folder-open' : 'fa-solid fa-circle-play'} aria-hidden="true" />{' '}
+                      {activeSession.type === 'assignment' ? 'Assignment' : 'Video Lesson'}
+                    </span>
+                    {activeSession.duration_minutes && <span>• <i className="fa-regular fa-clock" aria-hidden="true" /> {activeSession.duration_minutes} Mins</span>}
                   </div>
                   <h1 className="cv-session-title" style={{ fontSize: '1.35rem', fontWeight: 800, marginTop: '0.3rem' }}>{activeSession.title}</h1>
                 </div>
@@ -2396,7 +2663,7 @@ export default function CourseViewClient() {
                           rel="noopener noreferrer"
                           style={{ color: '#FF8A00', fontSize: '0.78rem', fontWeight: 600, textDecoration: 'none' }}
                         >
-                          📎 View Assignment Resource / Template →
+                          <i className="fa-solid fa-paperclip" aria-hidden="true" /> View Assignment Resource / Template <i className="fa-solid fa-arrow-right" aria-hidden="true" />
                         </a>
                       </div>
                     )}
@@ -2412,7 +2679,7 @@ export default function CourseViewClient() {
                             fontSize: '0.72rem',
                             fontWeight: 700
                           }}>
-                            {existingSubmission.passed ? '✓ Graded & Passed' : '⏳ Pending Review by Tutor'}
+                            {existingSubmission.passed ? <><i className="fa-solid fa-check" aria-hidden="true" /> Graded & Passed</> : <><i className="fa-solid fa-hourglass-half" aria-hidden="true" /> Pending Review by Tutor</>}
                           </span>
                           {existingSubmission.score && (
                             <span style={{ fontWeight: 800, fontSize: '0.85rem', color: '#10b981' }}>Score: {existingSubmission.score} pts</span>
@@ -2647,7 +2914,7 @@ export default function CourseViewClient() {
               borderBottom: '1px solid rgba(20,40,255,0.2)'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                <span style={{ fontSize: '1.3rem' }}>🎨</span>
+                <span style={{ fontSize: '1.3rem', color: '#FF8A00' }}><i className="fa-solid fa-award" aria-hidden="true" /></span>
                 <div>
                   <h3 className="cv-modal-title" style={{ fontSize: '1.05rem', fontWeight: 800, color: '#fff' }}>Share Quiz Score Flyer</h3>
                   <p className="cv-modal-desc" style={{ fontSize: '0.74rem', color: 'rgba(200,215,240,0.65)' }}>
@@ -2717,7 +2984,7 @@ export default function CourseViewClient() {
                   transition: 'transform 0.15s ease, box-shadow 0.15s ease'
                 }}
               >
-                <span style={{ fontSize: '1.2rem' }}>📲</span> One-Tap Share Scorecard (Image + Caption)
+                <i className="fa-solid fa-share-nodes" aria-hidden="true" /> One-Tap Share Scorecard (Image + Caption)
               </button>
 
               <div style={{
@@ -2752,16 +3019,25 @@ export default function CourseViewClient() {
                   onClick={() => handleShareScorecard('whatsapp')}
                   className="cv-social-btn cv-social-btn-wa"
                 >
-                  <span>💬</span> WhatsApp
+                  <i className="fa-brands fa-whatsapp" aria-hidden="true" /> WhatsApp
+                </button>
+
+                <button
+                  onClick={() => handleShareScorecard('facebook')}
+                  className="cv-social-btn cv-social-btn-li"
+                >
+                  <span>f</span> Facebook
                 </button>
 
                 <button
                   onClick={() => handleCopyText(quizShareData.inviteUrl, 'Invite Link')}
                   className="cv-social-btn cv-social-btn-copy"
                 >
-                  <span>📋</span> Copy Link
+                  <i className="fa-solid fa-link" aria-hidden="true" /> Copy Link
                 </button>
               </div>
+
+              {renderPostExamSocialTaskCard(true)}
 
               <div className="cv-tip-box" style={{
                 background: 'rgba(20,40,255,0.08)',
@@ -2775,7 +3051,7 @@ export default function CourseViewClient() {
                 flexWrap: 'wrap'
               }}>
                 <div className="cv-tip-text" style={{ fontSize: '0.76rem', color: 'rgba(238,244,255,0.85)', lineHeight: 1.5, flex: 1, minWidth: 200 }}>
-                  <strong>💡 Pro-tip:</strong> One-tap share attaches your scorecard directly to X, WhatsApp, or Instagram Stories to challenge peers and earn referral XP!
+                  <strong><i className="fa-solid fa-lightbulb" style={{ color: '#FFB800' }} aria-hidden="true" /> Pro-tip:</strong> One-tap share attaches your scorecard directly to X, WhatsApp, or Instagram Stories to challenge peers and earn referral XP!
                 </div>
                 <button
                   className="cv-tip-copy-btn"
@@ -2815,7 +3091,7 @@ export default function CourseViewClient() {
               borderBottom: '1px solid rgba(255,138,0,0.25)'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <span style={{ fontSize: '1.4rem' }}>🏅</span>
+                <span style={{ fontSize: '1.4rem', color: '#FFB800' }}><i className="fa-solid fa-medal" aria-hidden="true" /></span>
                 <div>
                   <h3 className="cv-modal-title" style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff' }}>Verified Certificate of Completion</h3>
                   <p className="cv-modal-desc" style={{ fontSize: '0.74rem', color: 'rgba(200,215,240,0.7)' }}>
@@ -2909,7 +3185,7 @@ export default function CourseViewClient() {
                     gap: '0.5rem'
                   }}
                 >
-                  <span>📘</span> View Guide
+                  <i className="fa-brands fa-linkedin" aria-hidden="true" /> View Guide
                 </button>
 
                 <button
@@ -2940,7 +3216,7 @@ export default function CourseViewClient() {
                   alignItems: 'center',
                   gap: '0.4rem'
                 }}>
-                  <span>🚀</span> Share Credential on Social Media:
+                  <i className="fa-solid fa-rocket" style={{ color: '#FF8A00' }} aria-hidden="true" /> Share Credential on Social Media:
                 </div>
 
                 <div style={{
@@ -2987,7 +3263,7 @@ export default function CourseViewClient() {
                     }}
                     className="cv-social-btn cv-social-btn-wa"
                   >
-                    <span>💬</span> WhatsApp
+                    <i className="fa-brands fa-whatsapp" aria-hidden="true" /> WhatsApp
                   </button>
 
                   <button
@@ -2999,7 +3275,7 @@ export default function CourseViewClient() {
                     }}
                     className="cv-social-btn cv-social-btn-copy"
                   >
-                    <span>🔗</span> Copy Link
+                    <i className="fa-solid fa-link" aria-hidden="true" /> Copy Link
                   </button>
                 </div>
               </div>
@@ -3021,7 +3297,7 @@ export default function CourseViewClient() {
               background: 'rgba(10,102,194,0.1)'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                <span style={{ fontSize: '1.4rem' }}>📘</span>
+                <span style={{ fontSize: '1.4rem', color: '#0A66C2' }}><i className="fa-brands fa-linkedin" aria-hidden="true" /></span>
                 <div>
                   <h3 className="cv-modal-title" style={{ fontSize: '1.05rem', fontWeight: 800, color: '#fff' }}>How to Add to LinkedIn Profile</h3>
                   <p className="cv-modal-desc cv-li-subtitle" style={{ fontSize: '0.74rem', color: '#6b8cff' }}>
@@ -3230,7 +3506,7 @@ export default function CourseViewClient() {
                         boxShadow: '0 4px 18px rgba(10,102,194,0.4)'
                       }}
                     >
-                      <span>➕</span> Open LinkedIn &amp; Add to Profile Now →
+                      <i className="fa-brands fa-linkedin" aria-hidden="true" /> Open LinkedIn &amp; Add to Profile Now <i className="fa-solid fa-arrow-right" aria-hidden="true" />
                     </a>
                   );
                 })()}

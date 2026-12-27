@@ -79,7 +79,7 @@ export default function AdminLoginClient() {
 
         {errorMsg && (
           <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)', borderRadius: '8px', padding: '.8rem', color: '#ff6b6b', fontSize: '.78rem', marginBottom: '1.2rem', display: 'flex', alignItems: 'center', gap: '.5rem' }}>
-            <span>⚠️</span> <span>{errorMsg}</span>
+            <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> <span>{errorMsg}</span>
           </div>
         )}
 

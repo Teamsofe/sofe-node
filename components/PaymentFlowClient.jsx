@@ -25,6 +25,7 @@ import {
   httpsCallable
 } from '@/lib/firebase';
 import { getEffectiveAffiliateTier } from '@/lib/affiliateTiers';
+import { getVoucherStatusInfo, isVoucherEligibleForCourse } from '@/lib/tuitionVouchers';
 
 const FALLBACK_PAYMENT_COURSES = {
   'smart-contract-developer': {
@@ -75,6 +76,8 @@ export default function PaymentFlowClient() {
   const [discountCode, setDiscountCode] = useState('');
   const [appliedDiscount, setAppliedDiscount] = useState(null);
   const [discountMsg, setDiscountMsg] = useState(null);
+  const [tuitionVouchers, setTuitionVouchers] = useState([]);
+  const [selectedVoucherId, setSelectedVoucherId] = useState(null);
   const [proofFile, setProofFile] = useState(null);
   const [proofUploading, setProofUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -211,6 +214,11 @@ export default function PaymentFlowClient() {
         if (setSnap.exists()) setSettings(setSnap.data());
       } catch (e) {}
 
+      try {
+        const vSnap = await getDocs(query(collection(db, 'tuition_vouchers'), where('user_id', '==', user.uid)));
+        setTuitionVouchers(vSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      } catch (e) {}
+
       if (isPremiumCheckout) {
         setCourse({
           id: 'premium_membership',
@@ -281,8 +289,37 @@ export default function PaymentFlowClient() {
     if (!code) return;
 
     if (code === 'CHALLENGE20') {
+      setSelectedVoucherId(null);
       setAppliedDiscount({ code: 'CHALLENGE20', type: 'percentage', value: 20 });
       setDiscountMsg({ type: 'success', text: '✓ 24-Hour 20% Challenge Discount Applied (20% off)!' });
+      return;
+    }
+
+    if (code.startsWith('TUITION10-')) {
+      const matchedV = tuitionVouchers.find((v) => String(v.code || '').toUpperCase() === code);
+      if (!matchedV) {
+        setDiscountMsg({ type: 'error', text: 'Tuition voucher code not found on your account.' });
+        setAppliedDiscount(null);
+        setSelectedVoucherId(null);
+        return;
+      }
+      const check = isVoucherEligibleForCourse(matchedV, course?.id, isPremiumCheckout);
+      if (!check.ok) {
+        setDiscountMsg({ type: 'error', text: check.reason });
+        setAppliedDiscount(null);
+        setSelectedVoucherId(null);
+        return;
+      }
+      setSelectedVoucherId(matchedV.id);
+      setAppliedDiscount({
+        id: matchedV.id,
+        voucherId: matchedV.id,
+        isTuitionVoucher: true,
+        code: matchedV.code,
+        type: 'percentage',
+        value: Number(matchedV.discount_percent) || 10,
+      });
+      setDiscountMsg({ type: 'success', text: `✓ 10% Tuition Credit Voucher Applied (${matchedV.code})!` });
       return;
     }
 
@@ -295,11 +332,52 @@ export default function PaymentFlowClient() {
       }
 
       const dData = snap.docs[0].data();
+      setSelectedVoucherId(null);
       setAppliedDiscount({ id: snap.docs[0].id, ...dData });
       setDiscountMsg({ type: 'success', text: `✓ Discount applied (${dData.type === 'percentage' ? `${dData.value}% off` : `₦${dData.value} off`})` });
     } catch (e) {
       setDiscountMsg({ type: 'error', text: 'Error verifying discount code.' });
     }
+  };
+
+  const eligibleVouchers = tuitionVouchers.filter(
+    (v) => isVoucherEligibleForCourse(v, course?.id, isPremiumCheckout).ok
+  );
+  const activeIneligibleVouchers = tuitionVouchers.filter((v) => {
+    const st = getVoucherStatusInfo(v);
+    return st.isActive && !isVoucherEligibleForCourse(v, course?.id, isPremiumCheckout).ok;
+  });
+  const selectedVoucherObj = selectedVoucherId
+    ? tuitionVouchers.find((v) => v.id === selectedVoucherId)
+    : null;
+
+  const toggleApplyTuitionVoucher = (voucher) => {
+    if (!voucher) return;
+    if (selectedVoucherId === voucher.id) {
+      setSelectedVoucherId(null);
+      setAppliedDiscount(null);
+      setDiscountMsg(null);
+      return;
+    }
+    const check = isVoucherEligibleForCourse(voucher, course?.id, isPremiumCheckout);
+    if (!check.ok) {
+      setDiscountMsg({ type: 'error', text: check.reason });
+      return;
+    }
+    setDiscountCode('');
+    setSelectedVoucherId(voucher.id);
+    setAppliedDiscount({
+      id: voucher.id,
+      voucherId: voucher.id,
+      isTuitionVoucher: true,
+      code: voucher.code,
+      type: 'percentage',
+      value: Number(voucher.discount_percent) || 10,
+    });
+    setDiscountMsg({
+      type: 'success',
+      text: `✓ 10% Tuition Credit Voucher Applied (${voucher.code} · expires in ${check.countdownText})`,
+    });
   };
 
   // Proof file upload to Firebase Storage
@@ -477,7 +555,8 @@ export default function PaymentFlowClient() {
           mode: 'wallet_full',
           courseId: course.id,
           isPremium: isPremiumCheckout,
-          discountCode: appliedDiscount?.code || null
+          discountCode: appliedDiscount?.isTuitionVoucher ? null : (appliedDiscount?.code || null),
+          tuitionVoucherId: selectedVoucherObj?.id || null
         });
         const deductedAmt = Number(res?.data?.walletApplied ?? walletApplied);
         setUserProfile((prev) => prev ? { ...prev, wallet_balance: Math.max(0, rawWalletBalance - deductedAmt) } : prev);
@@ -505,7 +584,8 @@ export default function PaymentFlowClient() {
         const res = await initCryptoFn({
           courseId: course.id,
           isPremium: isPremiumCheckout,
-          discountCode: appliedDiscount?.code || null,
+          discountCode: appliedDiscount?.isTuitionVoucher ? null : (appliedDiscount?.code || null),
+          tuitionVoucherId: selectedVoucherObj?.id || null,
           returnOrigin: window.location.origin,
           useWallet: walletApplied > 0
         });
@@ -550,7 +630,8 @@ export default function PaymentFlowClient() {
           mode: 'bank_wallet',
           courseId: course.id,
           isPremium: isPremiumCheckout,
-          discountCode: appliedDiscount?.code || null,
+          discountCode: appliedDiscount?.isTuitionVoucher ? null : (appliedDiscount?.code || null),
+          tuitionVoucherId: selectedVoucherObj?.id || null,
           proofUrl
         });
         const appliedNgn = Number(res?.data?.walletApplied ?? walletApplied);
@@ -581,6 +662,8 @@ export default function PaymentFlowClient() {
         reference: reference,
         proof_url: proofUrl,
         discount_code: appliedDiscount?.code || null,
+        tuition_voucher_id: selectedVoucherObj?.id || null,
+        tuition_voucher_code: selectedVoucherObj?.code || null,
         // Pending until an admin confirms the transfer. On confirmation the server grants
         // access: grantCourseAccessOnPaymentApproval (courses) / grantPremiumOnPaymentApproval (VIP)
         payment_type: isPremiumCheckout ? 'premium' : 'enrolment',
@@ -667,7 +750,9 @@ export default function PaymentFlowClient() {
             padding: '3rem 2rem',
             textAlign: 'center'
           }}>
-            <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>{successData.isPremium ? '💎' : '✅'}</div>
+            <div style={{ fontSize: '3rem', marginBottom: '1rem', color: successData.isPremium ? '#38bdf8' : '#10b981' }}>
+              <i className={successData.isPremium ? 'fa-solid fa-gem' : 'fa-solid fa-circle-check'} aria-hidden="true" />
+            </div>
             <h2 style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--white, #fff)', marginBottom: '0.6rem' }}>
               {successData.title}
             </h2>
@@ -694,7 +779,7 @@ export default function PaymentFlowClient() {
                     gap: '0.5rem'
                   }}
                 >
-                  <span>💬</span> Contact VIP Admin on WhatsApp →
+                  <i className="fa-brands fa-whatsapp" aria-hidden="true" /> Contact VIP Admin on WhatsApp <i className="fa-solid fa-arrow-right" aria-hidden="true" />
                 </a>
               </div>
             )}
@@ -810,7 +895,7 @@ export default function PaymentFlowClient() {
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
                         <div>
                           <div style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--white, #fff)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                            <span>💰</span>
+                            <i className="fa-solid fa-wallet" style={{ color: '#FF8A00' }} aria-hidden="true" />
                             <span>Pay with Sofe Wallet Balance</span>
                           </div>
                           <div style={{ fontSize: '0.76rem', color: 'var(--muted, rgba(200,215,240,0.75))', marginTop: '0.2rem' }}>
@@ -894,7 +979,7 @@ export default function PaymentFlowClient() {
                             transition: 'all 0.2s'
                           }}
                         >
-                          <div style={{ fontSize: '1.5rem', marginBottom: '0.3rem' }}>🪙</div>
+                          <div style={{ fontSize: '1.5rem', marginBottom: '0.3rem', color: '#FF8A00' }}><i className="fa-solid fa-coins" aria-hidden="true" /></div>
                           <div className="method-title" style={{ fontWeight: 700, fontSize: '0.84rem', color: '#fff' }}>Pay Securely with Crypto</div>
                           <div className="method-sub" style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.7)', marginTop: '0.2rem' }}>100+ coins · Instant access</div>
                         </button>
@@ -912,7 +997,7 @@ export default function PaymentFlowClient() {
                             transition: 'all 0.2s'
                           }}
                         >
-                          <div style={{ fontSize: '1.5rem', marginBottom: '0.3rem' }}>🏛️</div>
+                          <div style={{ fontSize: '1.5rem', marginBottom: '0.3rem', color: '#6b8cff' }}><i className="fa-solid fa-building-columns" aria-hidden="true" /></div>
                           <div className="method-title" style={{ fontWeight: 700, fontSize: '0.84rem', color: '#fff' }}>Bank Transfer</div>
                           <div className="method-sub" style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.7)', marginTop: '0.2rem' }}>Send &amp; upload receipt</div>
                         </button>
@@ -933,7 +1018,7 @@ export default function PaymentFlowClient() {
                             transition: 'all 0.2s'
                           }}
                         >
-                          <div style={{ fontSize: '1.5rem', marginBottom: '0.3rem' }}>💳</div>
+                          <div style={{ fontSize: '1.5rem', marginBottom: '0.3rem', color: '#94a3b8' }}><i className="fa-solid fa-credit-card" aria-hidden="true" /></div>
                           <div className="method-title" style={{ fontWeight: 700, fontSize: '0.84rem', color: '#fff' }}>Card / Bank App</div>
                           <div className="method-sub" style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.65)', marginTop: '0.2rem' }}>Paystack — Coming soon</div>
                         </button>
@@ -944,7 +1029,7 @@ export default function PaymentFlowClient() {
                   {/* Full Wallet Coverage Info Panel */}
                   {isFullWalletCoverage && (
                     <div className="payment-card" style={{ background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.35)', borderRadius: 10, padding: '1.2rem', fontSize: '0.84rem' }}>
-                      <div style={{ color: '#10b981', fontWeight: 700, marginBottom: '0.35rem', fontSize: '0.92rem' }}>💳 Paying 100% with Sofe Wallet</div>
+                      <div style={{ color: '#10b981', fontWeight: 700, marginBottom: '0.35rem', fontSize: '0.92rem' }}><i className="fa-solid fa-wallet" aria-hidden="true" /> Paying 100% with Sofe Wallet</div>
                       <p style={{ color: 'rgba(200,215,240,0.85)', fontSize: '0.78rem', lineHeight: 1.55, margin: '0 0 0.5rem' }}>
                         Your Sofe Wallet balance covers the full cost (₦{walletApplied.toLocaleString('en-NG')}). Click below to deduct this amount and activate immediately.
                       </p>
@@ -992,10 +1077,64 @@ export default function PaymentFlowClient() {
 
                   {netPaid === 0 && originalPrice > 0 && (
                     <div className="payment-card" style={{ background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.3)', borderRadius: 10, padding: '1.2rem', fontSize: '0.85rem' }}>
-                      <div style={{ color: '#10b981', fontWeight: 700, marginBottom: '0.3rem', fontSize: '0.92rem' }}>🎉 100% Full Scholarship Applied</div>
+                      <div style={{ color: '#10b981', fontWeight: 700, marginBottom: '0.3rem', fontSize: '0.92rem' }}><i className="fa-solid fa-award" aria-hidden="true" /> 100% Full Scholarship Applied</div>
                       <div style={{ color: 'rgba(200,215,240,0.85)', fontSize: '0.78rem' }}>
                         Your discount code covers the entire tuition fee. No payment or bank transfer receipt is required. Click below to activate your enrolment immediately.
                       </div>
+                    </div>
+                  )}
+
+                  {/* 10% Tuition Completion Voucher Selector (Non-Withdrawable • Another Course Only) */}
+                  {originalPrice > 0 && (eligibleVouchers.length > 0 || activeIneligibleVouchers.length > 0) && (
+                    <div
+                      className="payment-card"
+                      style={{
+                        background: selectedVoucherObj ? 'rgba(16,185,129,0.1)' : '#080E1A',
+                        border: selectedVoucherObj ? '1px solid rgba(16,185,129,0.45)' : '1px solid rgba(255,138,0,0.3)',
+                        borderRadius: 12,
+                        padding: '1rem 1.15rem'
+                      }}
+                    >
+                      <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--white, #fff)', marginBottom: '0.35rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
+                        <span><i className="fa-solid fa-graduation-cap" style={{ color: '#FF8A00' }} aria-hidden="true" /> 10% Tuition Credit Voucher</span>
+                        <span style={{ fontSize: '0.66rem', color: '#FF8A00', fontWeight: 700 }}>NON-WITHDRAWABLE · COURSE ENROLMENT ONLY</span>
+                      </div>
+
+                      {eligibleVouchers.length > 0 ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                          {eligibleVouchers.map((v) => {
+                            const info = getVoucherStatusInfo(v);
+                            const isSelected = selectedVoucherId === v.id;
+                            return (
+                              <div key={v.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
+                                <div style={{ fontSize: '0.74rem', color: 'var(--muted, rgba(200,215,240,0.78))' }}>
+                                  <strong>{v.code}</strong> · From {v.source_course_title || v.source_course_id} · <span style={{ color: '#FF8A00', fontWeight: 700 }}><i className="fa-solid fa-hourglass-half" aria-hidden="true" /> {info.countdownText}</span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleApplyTuitionVoucher(v)}
+                                  style={{
+                                    background: isSelected ? '#10b981' : '#FF8A00',
+                                    color: isSelected ? '#03150d' : '#000',
+                                    border: 'none',
+                                    borderRadius: 8,
+                                    padding: '0.45rem 0.9rem',
+                                    fontSize: '0.76rem',
+                                    fontWeight: 700,
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  {isSelected ? '✓ 10% Applied (Remove)' : 'Apply 10% Voucher'}
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div style={{ fontSize: '0.74rem', color: 'var(--muted, rgba(200,215,240,0.72))' }}>
+                          Your active 10% Tuition Voucher can only be used when enrolling in a different course (cannot be used on the same completed course or VIP membership).
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -1095,7 +1234,7 @@ export default function PaymentFlowClient() {
                   </button>
 
                   <div style={{ textAlign: 'center', fontSize: '0.72rem', color: 'rgba(200,215,240,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}>
-                    <span>🔒</span>
+                    <i className="fa-solid fa-lock" aria-hidden="true" />
                     <span>
                       {isFullWalletCoverage
                         ? 'Instant verification via Sofe Wallet'
@@ -1177,7 +1316,7 @@ export default function PaymentFlowClient() {
                 </div>
 
                 <div style={{ marginTop: '1.5rem', fontSize: '0.75rem', color: 'rgba(200,215,240,0.6)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <span>💎</span>
+                  <i className="fa-solid fa-gem" style={{ color: '#38bdf8' }} aria-hidden="true" />
                   <span>Lifetime access — learn at your own pace, no expiry.</span>
                 </div>
               </div>

@@ -489,7 +489,7 @@ export default function VerifiedEarningsModal({ isOpen, onClose, eventData }) {
         }}>
           <div>
             <h3 style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0 }}>
-              Proof of Work Flex Card 🚀
+              Proof of Work Flex Card <i className="fa-solid fa-rocket" style={{ color: '#FF8A00' }} aria-hidden="true" />
             </h3>
             <p style={{ fontSize: '0.74rem', color: 'rgba(200,215,240,0.65)', margin: '0.2rem 0 0' }}>
               Share your verified earnings, podium wins, and multiplier status on socials
@@ -528,7 +528,7 @@ export default function VerifiedEarningsModal({ isOpen, onClose, eventData }) {
           }}>
             <div>
               <div style={{ fontSize: '0.82rem', fontWeight: 700 }}>
-                {maskAmount ? '🔒 Privacy Mode: ON' : '👁️ Privacy Mode: OFF'}
+                {maskAmount ? <><i className="fa-solid fa-lock" aria-hidden="true" /> Privacy Mode: ON</> : <><i className="fa-solid fa-eye" aria-hidden="true" /> Privacy Mode: OFF</>}
               </div>
               <div style={{ fontSize: '0.7rem', color: 'rgba(200,215,240,0.65)' }}>
                 {maskAmount
@@ -596,7 +596,7 @@ export default function VerifiedEarningsModal({ isOpen, onClose, eventData }) {
               marginBottom: '0.75rem'
             }}
           >
-            <span>📲</span> One-Tap Share Flex Card (Image + Caption)
+            <i className="fa-solid fa-share-nodes" aria-hidden="true" /> One-Tap Share Flex Card (Image + Caption)
           </button>
 
           {/* Social Intent Buttons Grid */}
@@ -619,7 +619,7 @@ export default function VerifiedEarningsModal({ isOpen, onClose, eventData }) {
                 cursor: 'pointer'
               }}
             >
-              ⬇ Download PNG
+              <i className="fa-solid fa-download" aria-hidden="true" /> Download PNG
             </button>
 
             <button
@@ -635,7 +635,7 @@ export default function VerifiedEarningsModal({ isOpen, onClose, eventData }) {
                 cursor: 'pointer'
               }}
             >
-              𝕏 Share on X
+              <i className="fa-brands fa-x-twitter" aria-hidden="true" /> Share on X
             </button>
 
             <button
@@ -651,7 +651,7 @@ export default function VerifiedEarningsModal({ isOpen, onClose, eventData }) {
                 cursor: 'pointer'
               }}
             >
-              in LinkedIn
+              <i className="fa-brands fa-linkedin" aria-hidden="true" /> LinkedIn
             </button>
 
             <button
@@ -667,7 +667,7 @@ export default function VerifiedEarningsModal({ isOpen, onClose, eventData }) {
                 cursor: 'pointer'
               }}
             >
-              💬 WhatsApp
+              <i className="fa-brands fa-whatsapp" aria-hidden="true" /> WhatsApp
             </button>
           </div>
 
@@ -684,7 +684,7 @@ export default function VerifiedEarningsModal({ isOpen, onClose, eventData }) {
             flexWrap: 'wrap'
           }}>
             <div style={{ fontSize: '0.74rem', color: 'rgba(238,244,255,0.85)', flex: 1, minWidth: 200 }}>
-              {copiedText || '💡 Pro-tip: Flexing verified payouts and leaderboard wins attracts high-intent referrals who want to earn with you!'}
+              {copiedText || <><i className="fa-solid fa-lightbulb" style={{ color: '#FFB800' }} aria-hidden="true" /> Pro-tip: Flexing verified payouts and leaderboard wins attracts high-intent referrals who want to earn with you!</>}
             </div>
             <button
               onClick={() => {

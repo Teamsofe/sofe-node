@@ -1,0 +1,85 @@
+name: Build & Deploy Sofe Node to Firebase
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      deploy_targets:
+        description: 'Firebase targets to deploy'
+        required: true
+        default: 'hosting'
+        type: choice
+        options:
+          - hosting
+          - hosting,firestore:rules
+          - hosting,firestore:rules,functions
+
+concurrency:
+  group: firebase-deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build_and_deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install Cloud Functions dependencies (when needed)
+        if: ${{ github.event_name != 'pull_request' && contains(github.event.inputs.deploy_targets || 'hosting', 'functions') }}
+        working-directory: functions
+        run: npm ci
+
+      - name: Write SSR .env.local from secret
+        env:
+          ENV_LOCAL_CONTENT: ${{ secrets.ENV_LOCAL }}
+        run: |
+          if [ -z "$ENV_LOCAL_CONTENT" ]; then
+            echo "::warning::ENV_LOCAL secret is empty. Next.js API routes relying on .env.local may lack credentials."
+          else
+            printf '%s\n' "$ENV_LOCAL_CONTENT" > .env.local
+          fi
+
+      - name: Write functions/.env from secret (when deploying functions)
+        if: ${{ github.event_name != 'pull_request' && contains(github.event.inputs.deploy_targets || 'hosting', 'functions') }}
+        env:
+          FUNCTIONS_ENV_CONTENT: ${{ secrets.FUNCTIONS_ENV }}
+        run: |
+          if [ -n "$FUNCTIONS_ENV_CONTENT" ]; then
+            printf '%s\n' "$FUNCTIONS_ENV_CONTENT" > functions/.env
+          fi
+
+      - name: Build Next.js application
+        run: npm run build
+
+      - name: Deploy to Firebase
+        if: ${{ github.event_name != 'pull_request' }}
+        env:
+          FIREBASE_SA_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SOFE_NODE }}
+        run: |
+          if [ -z "$FIREBASE_SA_KEY" ]; then
+            echo "::error::Missing FIREBASE_SERVICE_ACCOUNT_SOFE_NODE secret in GitHub repository settings."
+            exit 1
+          fi
+          SA_FILE="${{ runner.temp }}/firebase-sa.json"
+          printf '%s' "$FIREBASE_SA_KEY" > "$SA_FILE"
+          export GOOGLE_APPLICATION_CREDENTIALS="$SA_FILE"
+          TARGETS="${{ github.event.inputs.deploy_targets || 'hosting' }}"
+          npx --yes firebase-tools@latest deploy --only "$TARGETS" --project sofe-node --non-interactive --force
+          rm -f "$SA_FILE"
