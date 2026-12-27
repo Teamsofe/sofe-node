@@ -16,8 +16,13 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-const adminEmail = 'admin@sofenode.com';
-const adminPassword = 'password123';
+const adminEmail = (process.env.ADMIN_EMAIL || '').trim();
+const adminPassword = (process.env.ADMIN_PASSWORD || '').trim();
+
+if (!adminEmail || !adminPassword) {
+  console.error('Set ADMIN_EMAIL and ADMIN_PASSWORD environment variables before running setup-admin.mjs.');
+  process.exit(1);
+}
 
 async function main() {
   let user;
