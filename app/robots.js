@@ -8,6 +8,10 @@ export default function robots() {
         allow: [
           '/',
           '/blog',
+          '/glossary',
+          '/directory',
+          '/media/',
+          '/api/drive-image',
           '/academy',
           '/courses',
           '/bounties',

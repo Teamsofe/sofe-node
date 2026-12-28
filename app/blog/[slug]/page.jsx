@@ -27,7 +27,14 @@ export async function generateMetadata({ params }) {
   const shareImageUrl = post.cover_image_url
     ? (/^https?:\/\//i.test(post.cover_image_url) ? post.cover_image_url : canonicalUrl(post.cover_image_url))
     : `${SITE_URL}/images/Nodes/SofeLogoHome.png`;
-  const ogImages = [{ url: shareImageUrl, alt: post.cover_alt || post.title }];
+  const isDriveCover = /\/media\/drive\//i.test(shareImageUrl);
+  const ogImages = [
+    {
+      url: shareImageUrl,
+      alt: post.cover_alt || post.title,
+      ...(isDriveCover ? { width: 1600, height: 900 } : {}),
+    },
+  ];
 
   return {
     title: post.seo_title || post.title,
@@ -35,6 +42,7 @@ export async function generateMetadata({ params }) {
     alternates: { canonical: url },
     openGraph: {
       type: 'article',
+      siteName: 'Sofe Node Blog',
       url,
       title: post.seo_title || post.title,
       description: post.seo_description || post.excerpt,
@@ -45,9 +53,10 @@ export async function generateMetadata({ params }) {
     },
     twitter: {
       card: 'summary_large_image',
+      site: '@SofeNode',
       title: post.seo_title || post.title,
       description: post.seo_description || post.excerpt,
-      images: [shareImageUrl],
+      images: [{ url: shareImageUrl, alt: post.cover_alt || post.title }],
     },
   };
 }

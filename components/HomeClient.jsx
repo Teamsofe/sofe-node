@@ -404,7 +404,7 @@ export default function HomeClient({ featuredPosts = [], monetization = {} }) {
       {/* ── FEATURED BLOG & RESEARCH INSIGHTS ──────────────────────────── */}
       {featuredPosts.length > 0 && (
         <section id="insights">
-          <div className="section-tag">Editorial &amp; Research</div>
+          <div className="section-tag">Sofe Node Blog</div>
           <h2>Featured <em>Insights &amp; Briefings</em></h2>
           <p className="body-text">
             Original deep dives, beginner safety primers, and African Web3 intelligence published directly on Sofe Node.

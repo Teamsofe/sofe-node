@@ -166,7 +166,7 @@ export default function BlogClient({ initialPosts = [], merchandising = {}, mone
             marginBottom: '0.7rem',
           }}
         >
-          Sofe Node Intelligence &amp; Editorial
+          Web3 Insights &amp; News for Africa
         </div>
         <h1
           style={{
@@ -178,7 +178,7 @@ export default function BlogClient({ initialPosts = [], merchandising = {}, mone
             textWrap: 'balance',
           }}
         >
-          Web3 Insights for <span style={{ color: 'var(--orange)' }}>Africa</span>
+          Sofe Node <span style={{ color: 'var(--orange)' }}>Blog</span>
         </h1>
         <p
           style={{

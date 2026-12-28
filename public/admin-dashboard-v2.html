@@ -9634,11 +9634,13 @@ window.normalizeAdminDriveImageUrl = function(rawUrl, warnFolder = false) {
     return clean;
   }
   const mFile = clean.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,80})/i);
-  if (mFile && mFile[1]) return `/api/drive-image?id=${mFile[1]}`;
+  if (mFile && mFile[1]) return `/media/drive/${mFile[1]}.jpg`;
   const mQuery = clean.match(/drive\.google\.com\/(?:open|uc|thumbnail)\?(?:[^#]*&)?id=([a-zA-Z0-9_-]{10,80})/i);
-  if (mQuery && mQuery[1]) return `/api/drive-image?id=${mQuery[1]}`;
+  if (mQuery && mQuery[1]) return `/media/drive/${mQuery[1]}.jpg`;
   const mLh3 = clean.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]{10,80})/i);
-  if (mLh3 && mLh3[1]) return `/api/drive-image?id=${mLh3[1]}`;
+  if (mLh3 && mLh3[1]) return `/media/drive/${mLh3[1]}.jpg`;
+  const mApiProxy = clean.match(/\/api\/drive-image\?(?:[^#]*&)?id=([a-zA-Z0-9_-]{10,80})/i);
+  if (mApiProxy && mApiProxy[1]) return `/media/drive/${mApiProxy[1]}.jpg`;
   return clean;
 };
 
