@@ -12088,7 +12088,7 @@ window.loadBountiesData = async function() {
               <td>${b.applicant_count || 0}</td>
               <td>
                 <button class="btn btn-sm" onclick="viewBountySubmissions('${b.id}')">👥 Applicants</button>
-                <button class="btn btn-sm" onclick="window.open('./bounty-detail.html?id=${b.id}', '_blank')">Preview</button>
+                <button class="btn btn-sm" onclick="window.open('/bounties/${encodeURIComponent(b.id)}', '_blank')">Preview</button>
                 <button class="btn btn-sm" onclick="editBounty('${b.id}')">Edit</button>
                 <button class="btn btn-sm" onclick="deleteBounty('${b.id}')">Delete</button>
               </td>

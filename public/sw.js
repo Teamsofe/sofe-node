@@ -2,22 +2,13 @@
 // Strategy: stale-while-revalidate for static assets, network-first for HTML pages
 // Bump CACHE_VERSION whenever you want to force users to fetch latest assets
 
-const CACHE_VERSION = 'sofe-v1.0.1';
+const CACHE_VERSION = 'sofe-v2.0.1';
 const STATIC_CACHE  = 'sofe-static-' + CACHE_VERSION;
 const RUNTIME_CACHE = 'sofe-runtime-' + CACHE_VERSION;
 
 // Files cached on install — the app shell needed for offline browsing
 const APP_SHELL = [
-  '/',
-  '/index.html',
-  '/academy.html',
-  '/about.html',
-  '/bie.html',
   '/manifest.json',
-  '/css/login.css',
-  '/css/signup.css',
-  '/js/sofe-navbar.js',
-  '/firebase.js',
   '/images/icon-192.png',
   '/images/icon-512.png',
   '/images/apple-touch-icon.png',
@@ -25,11 +16,16 @@ const APP_SHELL = [
 ];
 
 // URL patterns that should ALWAYS go to the network (never cached)
-// These are auth-sensitive or change frequently
+// These are auth-sensitive, dynamic SSR/ISR routes, or change frequently
 const NETWORK_ONLY = [
   /\/login(\.html)?($|\?)/,
   /\/signup(\.html)?($|\?)/,
   /\/admin/,
+  /^\/blog(\/|$)/,
+  /^\/glossary(\/|$)/,
+  /^\/directory(\/|$)/,
+  /^\/dashboard(\/|$)/,
+  /^\/payment/,
   /firestore\.googleapis\.com/,
   /identitytoolkit\.googleapis\.com/,
   /securetoken\.googleapis\.com/,
@@ -110,6 +106,17 @@ self.addEventListener('fetch', (event) => {
     if (!safeFontHosts.includes(url.hostname)) {
       return; // Let browser handle natively, no SW involvement
     }
+  }
+
+  // Never intercept Next.js API routes, data fetches, RSC payloads, or dynamic/auth pages
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/_next/data/') ||
+    url.searchParams.has('_rsc') ||
+    req.headers.get('RSC') === '1' ||
+    NETWORK_ONLY.some((re) => re.test(url.pathname + url.search))
+  ) {
+    return;
   }
 
   // Now that we know the request is same-origin (or safe font), apply caching strategy
