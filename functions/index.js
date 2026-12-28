@@ -192,13 +192,107 @@ exports.syncNewUserReferral = onDocumentCreated('users/{uid}', async (event) => 
 // DAILY XP CLAIM
 // ═══════════════════════════════════════════════════════════════════════════
 // ═══════════════════════════════════════════════════════════════════════════
-// DAILY XP CLAIM
+// DAILY XP CLAIM (90s Featured Read + Comprehension Quiz + 30s Rewarded Ad)
 // ═══════════════════════════════════════════════════════════════════════════
+const STARTER_FEATURED_QUIZ_KEYS = {
+  'why-africa-poised-to-lead-web3': [0, 1, 2],
+  'blockchain-basics-first-timer': [1, 2, 0],
+  'how-to-land-remote-web3-job': [2, 0, 1],
+  'understanding-crypto-bounties': [0, 1, 0],
+};
+
 exports.claimDailyXp = onCall(async (request) => {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Must be signed in.');
   const uid = request.auth.uid;
   const db = admin.firestore();
   const userRef = db.collection('users').doc(uid);
+
+  const payload = request.data || {};
+  const articleSlug = String(payload.slug || '').trim().toLowerCase();
+  const answers = Array.isArray(payload.answers) ? payload.answers : null;
+  const dwellSeconds = Number(payload.dwellSeconds || 0);
+  const rewardAdCompleted = Boolean(payload.rewardAdCompleted);
+  const rewardProvider = String(payload.rewardProvider || 'gam_rewarded').slice(0, 40);
+
+  if (!articleSlug || !answers) {
+    throw new HttpsError(
+      'failed-precondition',
+      'Read today\'s Featured Blog post, pass the comprehension quiz, and watch the 30s rewarded ad to claim Daily +2 XP.'
+    );
+  }
+  if (!Number.isFinite(dwellSeconds) || dwellSeconds < 90) {
+    throw new HttpsError(
+      'failed-precondition',
+      'Please spend at least 90 active seconds reading the featured brief before claiming Daily XP.'
+    );
+  }
+  if (!rewardAdCompleted) {
+    throw new HttpsError(
+      'failed-precondition',
+      'Please finish watching the 30-second rewarded ad after passing the quiz to claim Daily +2 XP.'
+    );
+  }
+
+  // Verify featured post & fetch server-authoritative quiz answer key
+  const [merchSnap, blogByIdSnap] = await Promise.all([
+    db.collection('settings').doc('homepage_merchandising').get(),
+    db.collection('blog').doc(articleSlug).get(),
+  ]);
+
+  let blogDocData = blogByIdSnap.exists ? blogByIdSnap.data() : null;
+  if (!blogDocData) {
+    const qSnap = await db.collection('blog').where('slug', '==', articleSlug).where('status', 'in', ['published', 'scheduled']).limit(1).get();
+    if (!qSnap.empty) blogDocData = qSnap.docs[0].data();
+  }
+
+  const watToday = new Date(Date.now() + 60 * 60 * 1000).toISOString().slice(0, 10);
+  const merchData = merchSnap.exists ? (merchSnap.data() || {}) : {};
+  const scheduledTodaySlug = String(merchData?.scheduled_featured?.[watToday] || '').trim().toLowerCase();
+  const heroSlug = scheduledTodaySlug || String(merchData?.hero_post_slug || '').trim().toLowerCase() || 'why-africa-poised-to-lead-web3';
+  const isPostLive = blogDocData?.status === 'published' || (blogDocData?.status === 'scheduled' && blogDocData?.scheduled_at && new Date(blogDocData.scheduled_at).getTime() <= Date.now());
+  const isAllowedFeatured =
+    articleSlug === heroSlug ||
+    Boolean(blogDocData?.is_featured) ||
+    blogDocData?.featured_scheduled_date === watToday ||
+    Boolean(STARTER_FEATURED_QUIZ_KEYS[articleSlug] && articleSlug === heroSlug);
+
+  if (!isAllowedFeatured && !isPostLive) {
+    throw new HttpsError('failed-precondition', 'Only today\'s published Featured Post qualifies for Daily XP.');
+  }
+  if (!isAllowedFeatured) {
+    throw new HttpsError('failed-precondition', 'Daily +2 XP must be claimed from today\'s active Featured Post.');
+  }
+
+  // Prefer authoritative server-side quizPool attempt record (blog_quiz_attempts/{uid}_{slug})
+  const poolAttemptSnap = await db.collection('blog_quiz_attempts').doc(`${uid}_${articleSlug}`).get();
+  let scorePct = 0;
+  if (poolAttemptSnap.exists && poolAttemptSnap.data()?.passed === true) {
+    const bestScore = Number(poolAttemptSnap.data()?.bestScore || 2);
+    scorePct = Math.round((bestScore / 3) * 100);
+  } else {
+    const customQuestions = Array.isArray(blogDocData?.quiz_questions)
+      ? blogDocData.quiz_questions.filter((q) => q && Number.isInteger(q.correctIndex))
+      : [];
+    const answerKey = customQuestions.length >= 2
+      ? customQuestions.map((q) => q.correctIndex)
+      : (STARTER_FEATURED_QUIZ_KEYS[articleSlug] || [0, 0, 0]);
+
+    let correctCount = 0;
+    for (let i = 0; i < answerKey.length; i++) {
+      if (Number(answers[i]) === answerKey[i]) correctCount++;
+    }
+    scorePct = Math.round((correctCount / answerKey.length) * 100);
+    if (scorePct < 60) {
+      return {
+        success: false,
+        quizPassed: false,
+        scorePct,
+        correctCount,
+        totalCount: answerKey.length,
+        message: `Quiz score ${scorePct}% (${correctCount}/${answerKey.length}). Pass at least 2/3 questions to unlock the Daily +2 XP claim.`,
+      };
+    }
+  }
 
   return await db.runTransaction(async (transaction) => {
       const userSnap = await transaction.get(userRef);
@@ -226,10 +320,10 @@ exports.claimDailyXp = onCall(async (request) => {
                           watYesterday.getUTCDate() === watLast.getUTCDate();
 
       const newStreak = isYesterday ? (userData.daily_streak || 0) + 1 : 1;
-      
+
       // One-time streak milestone bonuses (Day 7, Day 30, Day 100 only)
       let bonus = 0;
-      let bonusLabel = 'Daily Login';
+      let bonusLabel = 'Daily Featured Learn';
 
       if (newStreak === 100) {
           bonus = 50;
@@ -249,7 +343,8 @@ exports.claimDailyXp = onCall(async (request) => {
           monthly_xp: admin.firestore.FieldValue.increment(xpEarned),
           xp_this_period: admin.firestore.FieldValue.increment(xpEarned),
           daily_streak: newStreak,
-          last_daily_claim: admin.firestore.FieldValue.serverTimestamp()
+          last_daily_claim: admin.firestore.FieldValue.serverTimestamp(),
+          last_daily_article: articleSlug,
       });
 
       const xpRef = db.collection('xp').doc();
@@ -258,12 +353,82 @@ exports.claimDailyXp = onCall(async (request) => {
           xp_earned: xpEarned,
           source: 'streak_auto',
           bonus_label: bonusLabel,
+          article_slug: articleSlug,
+          quiz_score_pct: scorePct,
+          dwell_seconds: Math.round(dwellSeconds),
+          reward_ad_provider: rewardProvider,
           claimed_at: admin.firestore.FieldValue.serverTimestamp(),
           streak_day: newStreak,
-          bonus_xp: bonus
+          bonus_xp: bonus,
       });
 
-      return { success: true, xpEarned, newStreak, bonus, bonusLabel };
+      return { success: true, quizPassed: true, scorePct, xpEarned, newStreak, bonus, bonusLabel };
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// OPTIONAL WORD OF THE DAY (+1 XP once per WAT day after rewarded ad)
+// ═══════════════════════════════════════════════════════════════════════════
+exports.claimWordOfDayXp = onCall(async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Must be signed in.');
+  const uid = request.auth.uid;
+  const payload = request.data || {};
+  const wordSlug = String(payload.wordSlug || '').trim().toLowerCase().slice(0, 90);
+  const wordTitle = String(payload.wordTitle || 'Word of the Day').trim().slice(0, 80);
+  const rewardAdCompleted = Boolean(payload.rewardAdCompleted);
+  const rewardProvider = String(payload.rewardProvider || 'gam_rewarded').slice(0, 40);
+
+  if (!wordSlug) {
+    throw new HttpsError('invalid-argument', 'Missing glossary term slug.');
+  }
+  if (!rewardAdCompleted) {
+    throw new HttpsError('failed-precondition', 'Complete the optional rewarded ad to claim +1 XP.');
+  }
+
+  const db = admin.firestore();
+  const userRef = db.collection('users').doc(uid);
+
+  return await db.runTransaction(async (transaction) => {
+    const userSnap = await transaction.get(userRef);
+    if (!userSnap.exists) throw new HttpsError('not-found', 'User not found.');
+    const userData = userSnap.data();
+
+    const now = new Date();
+    const watNow = new Date(now.getTime() + 60 * 60 * 1000);
+    const watLastWord = userData.last_word_claim
+      ? new Date(userData.last_word_claim.toMillis() + 60 * 60 * 1000)
+      : new Date(0);
+
+    const isSameDay =
+      watNow.getUTCFullYear() === watLastWord.getUTCFullYear() &&
+      watNow.getUTCMonth() === watLastWord.getUTCMonth() &&
+      watNow.getUTCDate() === watLastWord.getUTCDate();
+
+    if (isSameDay) {
+      throw new HttpsError('failed-precondition', 'Word of the Day +1 XP already claimed today.');
+    }
+
+    const xpEarned = 1;
+    transaction.update(userRef, {
+      xp_total: admin.firestore.FieldValue.increment(xpEarned),
+      monthly_xp: admin.firestore.FieldValue.increment(xpEarned),
+      xp_this_period: admin.firestore.FieldValue.increment(xpEarned),
+      last_word_claim: admin.firestore.FieldValue.serverTimestamp(),
+      last_word_slug: wordSlug,
+    });
+
+    const xpRef = db.collection('xp').doc();
+    transaction.set(xpRef, {
+      user_id: uid,
+      xp_earned: xpEarned,
+      source: 'word_of_the_day',
+      bonus_label: `Word of the Day: ${wordTitle}`,
+      word_slug: wordSlug,
+      reward_ad_provider: rewardProvider,
+      claimed_at: admin.firestore.FieldValue.serverTimestamp(),
+    });
+
+    return { success: true, xpEarned, wordSlug };
   });
 });
 
@@ -4077,13 +4242,23 @@ exports.sendAdminNotification = onCall({ timeoutSeconds: 300, memory: '256MiB' }
   const callerUid = request.auth.uid;
   const callerSnap = await admin.firestore().collection('users').doc(callerUid).get();
   const callerData = callerSnap.exists ? callerSnap.data() : {};
-  const isAuthorized = callerData.role === 'admin'
-    && ['super_admin', 'community_manager'].includes(callerData.admin_role);
+  const allowedNotifRoles = [
+    'super_admin',
+    'chief_operations',
+    'community_manager',
+    'Community_Manager',
+    'managing_editor',
+    'social_media_manager',
+    'admin',
+  ];
+  const isAuthorized =
+    (callerData.role === 'admin' && (!callerData.admin_role || allowedNotifRoles.includes(callerData.admin_role))) ||
+    allowedNotifRoles.includes(callerData.admin_role);
   if (!isAuthorized) {
     throw new HttpsError('permission-denied', 'Not authorized to send notifications.');
   }
 
-  const { title, message, type, link, target, course_id, min_tier, node, deliver_in_app, deliver_email } = request.data;
+  const { title, message, type, link, target, course_id, min_tier, node, deliver_in_app, deliver_email, publish_to_blog } = request.data;
 
   if (!title || !message) {
     throw new HttpsError('invalid-argument', 'Title and message are required.');
@@ -4097,6 +4272,66 @@ exports.sendAdminNotification = onCall({ timeoutSeconds: 300, memory: '256MiB' }
 
   const db = admin.firestore();
   const notifType = type || 'announcement';
+  let resolvedLink = String(link || '').trim() || null;
+  let publishedBlogSlug = null;
+
+  if (target === 'all' && notifType === 'announcement') {
+    const shouldPublishToBlog =
+      publish_to_blog !== false &&
+      (!resolvedLink || resolvedLink === '/blog' || resolvedLink.startsWith('/blog?'));
+    if (shouldPublishToBlog) {
+      const baseSlug = String(title)
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9\s-]/g, '')
+        .replace(/\s+/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 72) || 'announcement';
+      const annSlug = `${baseSlug}-${Date.now().toString(36)}`;
+      const escHtml = (s) =>
+        String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      const paras = String(message)
+        .split(/\n{2,}/)
+        .map((p) => p.trim())
+        .filter(Boolean)
+        .map((p) => `<p>${escHtml(p).replace(/\n/g, '<br/>')}</p>`)
+        .join('\n');
+      const annHtml = `${paras}\n<p>Explore <a href="/academy">Sofe Node Academy</a> or return to your <a href="/dashboard">Sofian Dashboard</a>.</p>`;
+      const excerpt = String(message).replace(/\s+/g, ' ').trim().slice(0, 190);
+      await db.collection('blog').doc(annSlug).set({
+        id: annSlug,
+        slug: annSlug,
+        title: String(title).trim(),
+        excerpt,
+        snippet: excerpt,
+        category: 'announcements',
+        format: 'breaking_news',
+        contentHtml: annHtml,
+        author: 'Sofe Node Team',
+        author_id: 'sofe-research',
+        author_role: 'Official Platform Announcement',
+        author_uid: callerUid,
+        tags: ['Announcement', 'Sofe Node'],
+        status: 'published',
+        auto_notify: false,
+        notified_at: admin.firestore.FieldValue.serverTimestamp(),
+        published_at: admin.firestore.FieldValue.serverTimestamp(),
+        created_at: admin.firestore.FieldValue.serverTimestamp(),
+        updated_at: admin.firestore.FieldValue.serverTimestamp(),
+        word_count: String(message).trim().split(/\s+/).filter(Boolean).length,
+        read_time: '1 min read',
+      });
+      resolvedLink = `/blog/${annSlug}`;
+      publishedBlogSlug = annSlug;
+    } else if (!resolvedLink) {
+      resolvedLink = '/blog?category=announcements';
+    }
+  }
 
   async function resolveRecipients() {
     if (target === 'course') {
@@ -4142,7 +4377,8 @@ exports.sendAdminNotification = onCall({ timeoutSeconds: 300, memory: '256MiB' }
         title, message,
         type: 'broadcast',      
         category: notifType,    
-        link: link || null,
+        link: resolvedLink,
+        blog_slug: publishedBlogSlug || null,
         user_id: null,          
         sent_by: callerUid,
         created_at: admin.firestore.FieldValue.serverTimestamp(),
@@ -4158,7 +4394,7 @@ exports.sendAdminNotification = onCall({ timeoutSeconds: 300, memory: '256MiB' }
           title, message,
           type: 'personal',       
           category: notifType,    
-          link: link || null,
+          link: resolvedLink,
           user_id: r.uid,
           read: false,
           sent_by: callerUid,
@@ -4191,7 +4427,7 @@ exports.sendAdminNotification = onCall({ timeoutSeconds: 300, memory: '256MiB' }
           <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;">
             <h2 style="color:#FF8A00;">${title}</h2>
             <p style="font-size:15px;line-height:1.7;white-space:pre-wrap;">${message}</p>
-            ${link ? `<a href="https://node.sofegroup.com${link}" style="display:inline-block;background:#1428FF;color:#fff;padding:12px 24px;text-decoration:none;border-radius:50px;font-weight:bold;margin-top:16px;">View →</a>` : ''}
+            ${resolvedLink ? `<a href="https://node.sofegroup.com${resolvedLink}" style="display:inline-block;background:#1428FF;color:#fff;padding:12px 24px;text-decoration:none;border-radius:50px;font-weight:bold;margin-top:16px;">View →</a>` : ''}
             <p style="color:#666;font-size:12px;margin-top:32px;">Sofe Node · <a href="https://node.sofegroup.com/dashboard">Go to your dashboard</a></p>
           </div>
         `
@@ -4206,7 +4442,48 @@ exports.sendAdminNotification = onCall({ timeoutSeconds: 300, memory: '256MiB' }
     }
   }
 
-  return { success: true, inAppCount, emailCount, recipientCount: recipients.length };
+  return { success: true, inAppCount, emailCount, recipientCount: recipients.length, link: resolvedLink, blogSlug: publishedBlogSlug };
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// AUTO-NOTIFY USERS WHEN A BLOG POST / ANNOUNCEMENT IS PUBLISHED
+// ═══════════════════════════════════════════════════════════════════════════
+exports.notifyOnBlogPublished = onDocumentWritten('blog/{postId}', async (event) => {
+  const after = event.data?.after?.data();
+  if (!after || after.status !== 'published' || after.auto_notify === false || after.notified_at) {
+    return null;
+  }
+
+  const db = admin.firestore();
+  const blogRef = event.data.after.ref;
+  await db.runTransaction(async (tx) => {
+    const freshSnap = await tx.get(blogRef);
+    if (!freshSnap.exists) return;
+    const fresh = freshSnap.data() || {};
+    if (fresh.status !== 'published' || fresh.auto_notify === false || fresh.notified_at) return;
+
+    const postSlug = fresh.slug || event.params.postId;
+    const isAnnouncement = fresh.category === 'announcements';
+    const notifRef = db.collection('notifications').doc();
+
+    tx.set(notifRef, {
+      title: isAnnouncement ? `📢 ${fresh.title}` : `📰 New on Sofe Node Blog: ${fresh.title}`,
+      message: String(fresh.excerpt || fresh.snippet || 'Tap to read the full update on the Sofe Node Blog.').slice(0, 220),
+      type: 'broadcast',
+      category: isAnnouncement ? 'announcement' : 'blog_post',
+      link: `/blog/${postSlug}`,
+      blog_slug: postSlug,
+      user_id: null,
+      sent_by: fresh.author_uid || 'system',
+      created_at: admin.firestore.FieldValue.serverTimestamp(),
+    });
+
+    tx.set(blogRef, {
+      notified_at: admin.firestore.FieldValue.serverTimestamp(),
+    }, { merge: true });
+  });
+
+  return null;
 });
 
 // ═══════════════════════════════════════════════════════════════════════════

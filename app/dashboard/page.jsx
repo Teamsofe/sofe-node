@@ -2,8 +2,9 @@ import DashboardClient from '@/components/DashboardClient';
 import { Suspense } from 'react';
 
 export const metadata = {
-  title: 'Sofian Dashboard & Success Portal | Sofe Node',
+  title: 'Sofian Dashboard & Success Portal',
   description: 'Manage your Web3 courses, referrals, commissions, wallet, and certification at Sofe Node.',
+  robots: { index: false, follow: false },
 };
 
 export default function DashboardPage() {

@@ -3,8 +3,9 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import SofeIntro from './SofeIntro';
 import EventGallery from './EventGallery';
+import AdSlot from './AdSlot';
 
-export default function HomeClient() {
+export default function HomeClient({ featuredPosts = [], monetization = {} }) {
   const [activeTab, setActiveTab] = useState('b2c');
   const [openFaq, setOpenFaq] = useState(0);
 
@@ -399,6 +400,79 @@ export default function HomeClient() {
           <Link href="/ecosystem#community" className="btn-outline">Become an Ecosystem Partner &rarr;</Link>
         </div>
       </section>
+
+      {/* ── FEATURED BLOG & RESEARCH INSIGHTS ──────────────────────────── */}
+      {featuredPosts.length > 0 && (
+        <section id="insights">
+          <div className="section-tag">Editorial &amp; Research</div>
+          <h2>Featured <em>Insights &amp; Briefings</em></h2>
+          <p className="body-text">
+            Original deep dives, beginner safety primers, and African Web3 intelligence published directly on Sofe Node.
+          </p>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+              gap: '1.25rem',
+              marginTop: '2rem',
+            }}
+          >
+            {featuredPosts.map((post) => (
+              <Link
+                key={post.slug}
+                href={`/blog/${encodeURIComponent(post.slug)}`}
+                style={{
+                  textDecoration: 'none',
+                  background: 'var(--panel)',
+                  border: '1px solid var(--border)',
+                  borderRadius: '14px',
+                  padding: '1.35rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: '0.9rem',
+                  transition: 'border-color 0.2s, transform 0.2s',
+                }}
+              >
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.7rem', gap: '0.5rem' }}>
+                    <span
+                      style={{
+                        fontSize: '0.66rem',
+                        fontWeight: 700,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.08em',
+                        color: 'var(--orange)',
+                      }}
+                    >
+                      {post.category}
+                    </span>
+                    <span style={{ fontSize: '0.7rem', color: 'var(--muted)' }}>{post.read_time}</span>
+                  </div>
+                  <h3 style={{ fontSize: '1.02rem', fontWeight: 700, color: 'var(--white)', lineHeight: 1.38, marginBottom: '0.55rem', textWrap: 'balance' }}>
+                    {post.title}
+                  </h3>
+                  <p style={{ fontSize: '0.82rem', color: 'var(--muted)', lineHeight: 1.6, textWrap: 'pretty' }}>
+                    {post.excerpt}
+                  </p>
+                </div>
+                <div style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--blue)' }}>
+                  Read Article &rarr;
+                </div>
+              </Link>
+            ))}
+          </div>
+          <div style={{ marginTop: '1.75rem', textAlign: 'center' }}>
+            <Link href="/blog" className="btn-outline">Explore All Articles &rarr;</Link>
+          </div>
+          <AdSlot
+            enabled={Boolean(monetization?.global_enabled && monetization?.templates?.homepage)}
+            clientId={monetization?.adsense_client_id}
+            slotId={monetization?.slots?.homepage_banner}
+            minHeight={90}
+          />
+        </section>
+      )}
 
       {/* ── CONTACT + FAQ ──────────────────────────────────────────────── */}
       <section id="contact-faq">

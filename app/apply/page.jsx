@@ -4,6 +4,7 @@ import CbieApplicationClient from '@/components/CbieApplicationClient';
 export const metadata = {
   title: 'Apply - Sofe Node Programs & Certification',
   description: 'Apply for talent certifications, CBIE, and cohort tracks at Sofe Node.',
+  robots: { index: false, follow: false },
 };
 
 export default function ApplyPage() {

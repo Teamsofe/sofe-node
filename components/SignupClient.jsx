@@ -154,6 +154,15 @@ export default function SignupClient() {
   const brandContent = BRAND_CONTENT[accountType] || BRAND_CONTENT.sofian;
   const isOrgAccount = accountType === 'partner_org' || accountType === 'protocol';
 
+  // Restore referral attribution captured from /glossary?ref= or other pages if not in URL
+  useEffect(() => {
+    if (refCodeFromUrl) return;
+    try {
+      const saved = (localStorage.getItem('sofe_referral_code') || '').trim();
+      if (saved) setForm((prev) => (prev.referralCode ? prev : { ...prev, referralCode: saved }));
+    } catch (_) {}
+  }, [refCodeFromUrl]);
+
   // Load active chapters from Firestore
   useEffect(() => {
     async function fetchChapters() {

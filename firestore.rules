@@ -26,7 +26,7 @@ service cloud.firestore {
     //   - chapter_name: string (optional)
     //   - node_lead_for: string (optional, admin-assigned chapter id)
     //   - role: string ('student', 'tutor', 'node_lead', 'admin', 'partner', 'ambassador')
-    //   - admin_role: string ('super_admin', 'chief_operations', 'course_manager', 'finance_admin', 'community_manager', 'social_media_manager', 'admin', 'tutor', 'node_lead')
+    //   - admin_role: string ('super_admin', 'chief_operations', 'course_manager', 'finance_admin', 'community_manager', 'social_media_manager', 'managing_editor', 'writer', 'admin', 'tutor', 'node_lead')
     //   - account_type: string ('student', 'premium', 'sofian', 'partner_org', 'protocol')
     //   - is_premium: bool (optional)
     //   - affiliate_tier: string ('newbie', 'affiliate', 'ambassador')
@@ -132,7 +132,7 @@ service cloud.firestore {
           (
             'admin_role' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data &&
             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.admin_role in [
-              'super_admin', 'chief_operations', 'course_manager', 'finance_admin', 'community_manager', 'social_media_manager', 'admin'
+              'super_admin', 'chief_operations', 'course_manager', 'finance_admin', 'community_manager', 'Community_Manager', 'social_media_manager', 'managing_editor', 'admin'
             ]
           )
         );
@@ -613,8 +613,26 @@ service cloud.firestore {
     }
 
     match /blog/{postId} {
-      allow read: if resource.data.status == 'published' || isAdmin();
-      allow write: if hasAdminRole(['super_admin', 'chief_operations', 'social_media_manager', 'admin']);
+      allow read: if resource.data.status == 'published' || hasAdminRole(['super_admin', 'chief_operations', 'managing_editor', 'social_media_manager', 'admin', 'writer']) || isAdmin();
+      allow write: if hasAdminRole(['super_admin', 'chief_operations', 'managing_editor', 'social_media_manager', 'admin']);
+      allow create: if hasAdminRole(['writer'])
+        && request.resource.data.status in ['draft', 'internal_review']
+        && request.resource.data.author_uid == request.auth.uid;
+      allow update: if hasAdminRole(['writer'])
+        && resource.data.author_uid == request.auth.uid
+        && resource.data.status in ['draft', 'internal_review']
+        && request.resource.data.status in ['draft', 'internal_review']
+        && request.resource.data.author_uid == resource.data.author_uid;
+
+      // AI Daily Quiz Pool (Server Admin SDK only — correctIndex is never exposed to clients)
+      match /quizPool/{questionId} {
+        allow read, write: if false;
+      }
+    }
+
+    match /authors/{authorId} {
+      allow read: if true;
+      allow write: if hasAdminRole(['super_admin', 'chief_operations', 'managing_editor', 'social_media_manager', 'admin']);
     }
 
     match /notifications/{notifId} {
@@ -730,8 +748,14 @@ service cloud.firestore {
     }
 
     match /settings/{doc} {
-      allow read: if doc == 'platform' || isAdmin();
-      allow write: if (doc == 'platform' && (hasAdminRole(['super_admin', 'finance_admin', 'admin']) || isSuperAdmin())) || isSuperAdmin();
+      allow read: if doc in ['platform', 'monetization', 'homepage_merchandising']
+          || isAdmin()
+          || (doc == 'ai_config' && hasAdminRole(['super_admin', 'chief_operations', 'managing_editor']));
+      allow write: if (doc == 'monetization' && isSuperAdmin())
+          || (doc == 'homepage_merchandising' && hasAdminRole(['super_admin', 'chief_operations', 'managing_editor', 'social_media_manager', 'admin']))
+          || (doc == 'platform' && (hasAdminRole(['super_admin', 'finance_admin', 'admin']) || isSuperAdmin()))
+          || (doc == 'ai_config' && hasAdminRole(['super_admin', 'chief_operations', 'managing_editor']))
+          || isSuperAdmin();
     }
 
     match /rate_limits/{uid} {
@@ -847,10 +871,59 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Blog Daily Quiz Pool Attempts (Server Admin SDK writes only; owner/admin reads)
+    match /blog_quiz_attempts/{attemptId} {
+      allow read: if (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow write: if false;
+    }
+
     // Daily Analytics Metrics (Server Admin SDK writes only; admin-only reads)
     match /daily_analytics/{dateId} {
       allow read: if isAdmin();
       allow write: if false;
+    }
+
+    // XP Logs (Server Admin SDK writes only; admin-only reads)
+    match /xp_logs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // SPRINT 2: GLOSSARY, NEWS INTAKE & NEWSLETTER SUBSCRIBERS
+    // ═════════════════════════════════════════════════════════════════════════
+    match /glossary/{termId} {
+      allow read: if resource.data.status == 'published' || hasAdminRole(['super_admin', 'chief_operations', 'managing_editor', 'social_media_manager', 'admin', 'writer']) || isAdmin();
+      allow write: if hasAdminRole(['super_admin', 'chief_operations', 'managing_editor', 'social_media_manager', 'admin']);
+      allow create, update: if hasAdminRole(['writer']) && request.resource.data.status in ['draft', 'scheduled', 'internal_review'];
+    }
+
+    match /news_intake/{itemId} {
+      allow read, write: if hasAdminRole(['super_admin', 'chief_operations', 'managing_editor', 'social_media_manager', 'admin', 'writer']) || isAdmin();
+    }
+
+    match /newsletter_subscribers/{subId} {
+      allow create: if request.resource.data.keys().hasAll(['email', 'segments'])
+        && request.resource.data.email is string
+        && request.resource.data.email.size() >= 5
+        && request.resource.data.email.size() <= 160
+        && request.resource.data.segments is list
+        && request.resource.data.segments.size() <= 10;
+      allow update: if request.resource.data.keys().hasAll(['email', 'segments'])
+        && request.resource.data.email is string
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.segments is list
+        && request.resource.data.segments.size() <= 10;
+      allow read, delete: if hasAdminRole(['super_admin', 'chief_operations', 'managing_editor', 'social_media_manager', 'admin']) || isAdmin();
+    }
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // SPRINT 3: DIRECTORY
+    // ═════════════════════════════════════════════════════════════════════════
+    match /directory/{entryId} {
+      allow read: if resource.data.status == 'published' || hasAdminRole(['super_admin', 'chief_operations', 'managing_editor', 'social_media_manager', 'admin', 'writer']) || isAdmin();
+      allow write: if hasAdminRole(['super_admin', 'chief_operations', 'managing_editor', 'social_media_manager', 'admin']);
+      allow create, update: if hasAdminRole(['writer']) && request.resource.data.status in ['draft', 'internal_review'];
     }
 
     match /{document=**} {

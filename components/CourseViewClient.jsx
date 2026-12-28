@@ -21,6 +21,12 @@ import {
 import qrcode from '@/lib/qrcodeGenerator';
 import CourseAIAssistant from './CourseAIAssistant';
 import { saveOfflineCourseSnapshot, getOfflineCourseSnapshot } from '@/lib/offlineCache';
+import {
+  applyUnicodeStyle,
+  countSocialUnits,
+  SCORECARD_HASHTAGS,
+  stripUnicodeStyles,
+} from '@/lib/unicodeFormatter';
 
 const DEMO_MODULES = [
   { id: 'mod-1', title: 'Module 1: Orientation & Blockchain Architecture', order: 1, course_id: 'foundation' },
@@ -114,6 +120,8 @@ export default function CourseViewClient() {
   // Quiz Share Modal State
   const [quizShareModalOpen, setQuizShareModalOpen] = useState(false);
   const [quizShareData, setQuizShareData] = useState(null);
+  const [customShareCaption, setCustomShareCaption] = useState('');
+  const captionTextareaRef = useRef(null);
   const flyerCanvasRef = useRef(null);
   const flyerLogoRef = useRef(null);
 
@@ -272,10 +280,39 @@ export default function CourseViewClient() {
     };
 
     setQuizShareData(data);
+    setCustomShareCaption(
+      `Just cleared the "${data.moduleTitle}" exam on @SofeNode with ${data.scorePct}% (+${data.xpEarned || 5} XP)! Key takeaway: building verified Web3 fluency in Africa. ${data.inviteUrl}`
+    );
     setQuizShareModalOpen(true);
   };
 
+  const applyScorecardFormat = (styleId) => {
+    const el = captionTextareaRef.current;
+    const text = customShareCaption || '';
+    if (!el || typeof el.selectionStart !== 'number') {
+      setCustomShareCaption(styleId === 'plain' ? stripUnicodeStyles(text) : applyUnicodeStyle(text, styleId));
+      return;
+    }
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    if (start === end) {
+      setCustomShareCaption(styleId === 'plain' ? stripUnicodeStyles(text) : applyUnicodeStyle(text, styleId));
+      return;
+    }
+    const slice = text.slice(start, end);
+    const transformed = styleId === 'plain' ? stripUnicodeStyles(slice) : applyUnicodeStyle(slice, styleId);
+    setCustomShareCaption(text.slice(0, start) + transformed + text.slice(end));
+  };
+
+  const appendScorecardTag = (tag) => {
+    setCustomShareCaption((prev) => {
+      if ((prev || '').includes(tag)) return prev;
+      return `${(prev || '').trim()} ${tag}`.trim();
+    });
+  };
+
   const getShareCaption = () => {
+    if (customShareCaption && customShareCaption.trim()) return customShareCaption.trim();
     if (!quizShareData) return '';
     const { moduleTitle, scorePct, xpEarned, inviteUrl } = quizShareData;
     return `Just cleared the "${moduleTitle}" assessment on @SofeNode with a ${scorePct}% score (+${xpEarned || 5} XP). Pushing for the Top 3 spot on this month's leaderboard. Think you can beat ${scorePct}%? Test your Web3 IQ here: ${inviteUrl}`;
@@ -2960,6 +2997,103 @@ export default function CourseViewClient() {
                   }}
                 />
               </div>
+
+              {/* Editable Social Caption + Unicode Formatter Helper */}
+              {(() => {
+                const stats = countSocialUnits(customShareCaption);
+                const overX = stats.xRemaining < 0;
+                return (
+                  <div
+                    style={{
+                      marginBottom: '0.85rem',
+                      padding: '0.75rem',
+                      borderRadius: 10,
+                      background: isLight ? '#F8FAFF' : 'rgba(20, 40, 255, 0.08)',
+                      border: '1px solid rgba(91, 140, 255, 0.28)',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.45rem' }}>
+                      <label htmlFor="scorecardCaptionInput" style={{ fontSize: '0.74rem', fontWeight: 700, color: isLight ? '#0A0F24' : '#FFFFFF' }}>
+                        Format Post Caption (select text to style for X / LinkedIn)
+                      </label>
+                      <span style={{ fontSize: '0.68rem', fontWeight: 700, color: overX ? '#f87171' : '#10b981', fontVariantNumeric: 'tabular-nums' }}>
+                        X: {stats.xChars}/280 &middot; {stats.words} words
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap', marginBottom: '0.45rem' }}>
+                      {[
+                        { id: 'bold_sans', label: '𝗕 Bold' },
+                        { id: 'italic', label: '𝐼 Italic' },
+                        { id: 'small_caps', label: 'Aᴀ Caps' },
+                        { id: 'plain', label: 'Clear Format' },
+                      ].map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => applyScorecardFormat(f.id)}
+                          style={{
+                            minBlockSize: 26,
+                            padding: '0.2rem 0.5rem',
+                            borderRadius: 6,
+                            border: '1px solid rgba(255,138,0,0.35)',
+                            background: isLight ? '#ffffff' : 'rgba(255,138,0,0.1)',
+                            color: isLight ? '#0A0F24' : '#FFFFFF',
+                            fontSize: '0.7rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                    <textarea
+                      id="scorecardCaptionInput"
+                      ref={captionTextareaRef}
+                      rows={3}
+                      value={customShareCaption}
+                      onChange={(e) => setCustomShareCaption(e.target.value)}
+                      style={{
+                        width: '100%',
+                        boxSizing: 'border-box',
+                        padding: '0.55rem 0.7rem',
+                        borderRadius: 8,
+                        border: '1px solid rgba(200,215,240,0.22)',
+                        background: isLight ? '#ffffff' : 'rgba(10,15,36,0.75)',
+                        color: isLight ? '#0A0F24' : '#FFFFFF',
+                        fontSize: '0.84rem',
+                        lineHeight: 1.5,
+                        resize: 'vertical',
+                        marginBottom: '0.45rem',
+                      }}
+                    />
+                    <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                      <span style={{ fontSize: '0.68rem', color: isLight ? '#475569' : 'rgba(200,215,240,0.68)' }}>Quick tags:</span>
+                      {SCORECARD_HASHTAGS.map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => appendScorecardTag(tag)}
+                          style={{
+                            minBlockSize: 24,
+                            padding: '0.15rem 0.45rem',
+                            borderRadius: 999,
+                            border: '1px solid rgba(91,140,255,0.35)',
+                            background: 'transparent',
+                            color: isLight ? '#1428FF' : '#8DA6FF',
+                            fontSize: '0.68rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          + {tag}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Primary One-Tap Mobile / Native File Share Button */}
               <button

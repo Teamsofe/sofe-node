@@ -2,9 +2,10 @@ import React, { Suspense } from 'react';
 import LoginClient from '@/components/LoginClient';
 
 export const metadata = {
-  title: 'Login — Sofian Dashboard | Sofe Node',
+  title: 'Login — Sofian Dashboard',
   description:
     'Log in to your Sofian Dashboard — track your learning, manage referrals, and withdraw your earnings.',
+  robots: { index: false, follow: false },
 };
 
 export default function LoginPage() {

@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import { FieldValue } from 'firebase-admin/firestore';
-import { adminDb } from '@/lib/firebaseAdmin';
+import { adminDb, FieldValue } from '@/lib/firebaseAdmin';
 
 export const dynamic = 'force-dynamic';
 
@@ -76,25 +75,44 @@ export async function POST(request) {
     const isUnique = body?.is_unique_daily === true;
     const dateStr = getWatDateStr();
     const pageKey = encodePageKey(cleanPath);
+    const blogSlug = cleanPath.startsWith('/blog/') && cleanPath.length > 6
+      ? cleanPath.slice(6).split('/')[0]
+      : null;
 
-    await adminDb.collection('daily_analytics').doc(dateStr).set(
-      {
-        date: dateStr,
-        updated_at: FieldValue.serverTimestamp(),
-        total_views: FieldValue.increment(1),
-        unique_visitors: FieldValue.increment(isUnique ? 1 : 0),
-        devices: {
-          [device]: FieldValue.increment(1),
-        },
-        pages: {
-          [pageKey]: FieldValue.increment(1),
-        },
-        page_paths: {
-          [pageKey]: cleanPath,
-        },
+    const payload = {
+      date: dateStr,
+      updated_at: FieldValue.serverTimestamp(),
+      total_views: FieldValue.increment(1),
+      unique_visitors: FieldValue.increment(isUnique ? 1 : 0),
+      devices: {
+        [device]: FieldValue.increment(1),
       },
-      { merge: true }
-    );
+      pages: {
+        [pageKey]: FieldValue.increment(1),
+      },
+      page_paths: {
+        [pageKey]: cleanPath,
+      },
+    };
+    if (blogSlug) {
+      payload.blog_views = { [blogSlug]: FieldValue.increment(1) };
+    }
+
+    await adminDb.collection('daily_analytics').doc(dateStr).set(payload, { merge: true });
+
+    if (blogSlug) {
+      try {
+        const directSnap = await adminDb.collection('blog').doc(blogSlug).get();
+        if (directSnap.exists) {
+          await directSnap.ref.update({ views: FieldValue.increment(1) });
+        } else {
+          const bySlugSnap = await adminDb.collection('blog').where('slug', '==', blogSlug).limit(1).get();
+          if (!bySlugSnap.empty) {
+            await bySlugSnap.docs[0].ref.update({ views: FieldValue.increment(1) });
+          }
+        }
+      } catch (_) {}
+    }
 
     return NextResponse.json({ ok: true, date: dateStr, path: cleanPath });
   } catch (err) {

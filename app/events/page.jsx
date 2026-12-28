@@ -9,7 +9,7 @@ export const metadata = {
 
 export default function EventsPage() {
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--navy, #080E1A)', color: 'var(--white, #fff)', paddingTop: '6rem' }}>
+    <div style={{ minHeight: '100vh', background: 'var(--black)', color: 'var(--white)', paddingTop: '6rem' }}>
       {/* Hero */}
       <section
         style={{
@@ -22,10 +22,10 @@ export default function EventsPage() {
         <div className="section-tag" style={{ display: 'inline-block', marginBottom: '0.85rem' }}>
           IRL Track Record
         </div>
-        <h1 style={{ fontSize: 'clamp(2.1rem, 4.5vw, 3.3rem)', fontWeight: 800, lineHeight: 1.15, marginBottom: '1rem' }}>
+        <h1 style={{ fontSize: 'clamp(2.1rem, 4.5vw, 3.3rem)', fontWeight: 800, lineHeight: 1.15, marginBottom: '1rem', color: 'var(--white)' }}>
           Hosted Events &amp; <span style={{ color: 'var(--orange, #FF8A00)' }}>Campus Activations</span>
         </h1>
-        <p style={{ fontSize: '1rem', color: 'var(--muted, rgba(200,215,240,0.72))', maxWidth: 680, margin: '0 auto', lineHeight: 1.65 }}>
+        <p style={{ fontSize: '1rem', color: 'var(--muted)', maxWidth: 680, margin: '0 auto', lineHeight: 1.65 }}>
           From 800+ attendee Web3 campus invasions for global exchanges to our annual Blockchain Career Expo — see how Sofe Node builds real-world adoption on the ground.
         </p>
       </section>
@@ -43,17 +43,17 @@ export default function EventsPage() {
       <section style={{ padding: '2rem 1.5rem 5rem', maxWidth: 960, margin: '0 auto' }}>
         <div
           style={{
-            background: 'linear-gradient(135deg, rgba(20,40,255,0.14), rgba(255,138,0,0.10))',
-            border: '1px solid rgba(20,40,255,0.3)',
+            background: 'var(--panel)',
+            border: '1px solid var(--border)',
             borderRadius: 16,
             padding: '2.5rem 2rem',
             textAlign: 'center',
           }}
         >
-          <h3 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: '0.6rem' }}>
+          <h3 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: '0.6rem', color: 'var(--white)' }}>
             Want to Host a Campus Activation or Sponsor Our Next Expo?
           </h3>
-          <p style={{ color: 'var(--muted, rgba(200,215,240,0.75))', maxWidth: 580, margin: '0 auto 1.5rem', fontSize: '0.92rem', lineHeight: 1.6 }}>
+          <p style={{ color: 'var(--muted)', maxWidth: 580, margin: '0 auto 1.5rem', fontSize: '0.92rem', lineHeight: 1.6 }}>
             Plug your protocol into our university node network across Nigeria for IRL workshops, hackathons, and verified user onboarding.
           </p>
           <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>

@@ -2,8 +2,9 @@ import React, { Suspense } from 'react';
 import CbieApplicationClient from '@/components/CbieApplicationClient';
 
 export const metadata = {
-  title: 'Apply for CBIE - Certified Blockchain & Intelligence Expert | Sofe Node',
+  title: 'Apply for CBIE - Certified Blockchain & Intelligence Expert',
   description: 'Apply for the Certified Blockchain & Intelligence Expert (CBIE) flagship program at Sofe Node.',
+  robots: { index: false, follow: false },
 };
 
 export default function CbieApplicationPage() {

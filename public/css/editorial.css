@@ -1,0 +1,234 @@
+/* Editorial Article & Legal Typography (light/dark reactive via globals.css vars) */
+.editorial-shell {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 7.5rem 1.25rem 5rem;
+}
+
+.editorial-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 2.25rem;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .editorial-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.editorial-article {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: clamp(1.35rem, 3.5vw, 2.75rem);
+}
+
+.editorial-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-bottom: 1.25rem;
+}
+
+.editorial-breadcrumb a {
+  color: var(--blue);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.editorial-breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.editorial-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 1.1rem;
+}
+
+.editorial-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.editorial-h1 {
+  font-size: clamp(1.75rem, 3.6vw, 2.65rem);
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  color: var(--white);
+  margin-bottom: 1rem;
+  text-wrap: balance;
+}
+
+.editorial-excerpt {
+  font-size: 1.05rem;
+  line-height: 1.65;
+  color: var(--muted);
+  margin-bottom: 1.5rem;
+  text-wrap: pretty;
+  max-width: 65ch;
+}
+
+.editorial-byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 1.75rem;
+}
+
+.editorial-cover {
+  margin: 0 0 1.75rem;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--deep);
+}
+
+.editorial-cover img {
+  display: block;
+  width: 100%;
+  max-height: 440px;
+  object-fit: cover;
+}
+
+.editorial-cover figcaption {
+  padding: 0.6rem 0.9rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.editorial-sponsor-banner {
+  background: rgba(255, 138, 0, 0.1);
+  border: 1px solid rgba(255, 138, 0, 0.35);
+  border-radius: 10px;
+  padding: 0.85rem 1.1rem;
+  margin-bottom: 1.5rem;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--white);
+}
+
+.editorial-perspective {
+  background: rgba(20, 40, 255, 0.08);
+  border-left: 4px solid var(--blue);
+  border-radius: 0 12px 12px 0;
+  padding: 1.15rem 1.25rem;
+  margin: 1.5rem 0 2rem;
+}
+
+.editorial-perspective-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--orange);
+  margin-bottom: 0.45rem;
+}
+
+.editorial-prose {
+  max-width: 68ch;
+  color: var(--white);
+  font-size: 1.02rem;
+  line-height: 1.78;
+  overflow-wrap: anywhere;
+}
+
+.editorial-prose h2,
+.editorial-prose h3 {
+  color: var(--white);
+  line-height: 1.28;
+  margin: 2rem 0 0.85rem;
+  font-weight: 800;
+  text-wrap: balance;
+}
+
+.editorial-prose h2 {
+  font-size: clamp(1.25rem, 2.3vw, 1.55rem);
+}
+
+.editorial-prose h3 {
+  font-size: 1.15rem;
+}
+
+.editorial-prose p,
+.editorial-prose blockquote,
+.editorial-prose li {
+  text-wrap: pretty;
+  margin-bottom: 1.15rem;
+  color: var(--white);
+}
+
+.editorial-prose ul,
+.editorial-prose ol {
+  padding-left: 1.35rem;
+  margin-bottom: 1.25rem;
+}
+
+.editorial-prose a {
+  color: var(--blue);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.editorial-prose blockquote {
+  border-left: 3px solid var(--orange);
+  padding: 0.5rem 0 0.5rem 1rem;
+  color: var(--muted);
+  font-style: italic;
+}
+
+.editorial-prose pre,
+.editorial-prose code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.88em;
+  background: var(--deep);
+  border-radius: 6px;
+}
+
+.editorial-prose code {
+  padding: 0.15rem 0.4rem;
+}
+
+.editorial-prose pre {
+  padding: 1rem;
+  overflow-x: auto;
+  margin-bottom: 1.25rem;
+  border: 1px solid var(--border);
+}
+
+.editorial-author-box {
+  margin-top: 2.5rem;
+  padding: 1.4rem;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--deep);
+}
+
+.editorial-rail-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.25rem;
+  margin-bottom: 1.25rem;
+}

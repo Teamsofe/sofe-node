@@ -5,8 +5,11 @@ import Footer from '@/components/Footer';
 import HexCanvas from '@/components/HexCanvas';
 import ScrollReveal from '@/components/ScrollReveal';
 import PageViewTracker from '@/components/PageViewTracker';
+import AdSenseLoader from '@/components/AdSenseLoader';
+import { SITE_URL } from '@/lib/siteUrl';
 
 export const metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Sofe Node — Africa's Node for Web3 Growth",
     template: '%s | Sofe Node',
@@ -39,6 +42,7 @@ export default function RootLayout({ children }) {
         <Footer />
         <ScrollReveal />
         <PageViewTracker />
+        <AdSenseLoader />
       </body>
     </html>
   );

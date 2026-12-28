@@ -2,8 +2,9 @@ import React, { Suspense } from 'react';
 import CourseViewClient from '@/components/CourseViewClient';
 
 export const metadata = {
-  title: 'Classroom & Course View | Sofe Node',
+  title: 'Classroom & Course View',
   description: 'Interactive curriculum, live session recordings, assignments, and exam modules at Sofe Node.',
+  robots: { index: false, follow: false },
 };
 
 export default function CourseViewPage() {

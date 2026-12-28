@@ -236,7 +236,11 @@ export default function Nav() {
       } catch (_) {}
     }
     setNotifsOpen(false);
-    if (notif.link) {
+    if (notif.link && notif.link !== '/dashboard') {
+      router.push(notif.link);
+    } else if (notif._kind === 'broadcast' || notif.category === 'announcement' || notif.category === 'blog_post') {
+      router.push('/blog?category=announcements');
+    } else if (notif.link) {
       router.push(notif.link);
     }
   };
@@ -324,6 +328,16 @@ export default function Nav() {
                 <Link href="/blog" onClick={() => setDesktopResOpen(false)}>
                   <span className="dd-icon"><i className="fa-solid fa-pen-nib" /></span>
                   <span>Blog</span>
+                </Link>
+                <div className="dd-sep" />
+                <Link href="/glossary" onClick={() => setDesktopResOpen(false)}>
+                  <span className="dd-icon"><i className="fa-solid fa-book" /></span>
+                  <span>Web3 Glossary</span>
+                </Link>
+                <div className="dd-sep" />
+                <Link href="/directory" onClick={() => setDesktopResOpen(false)}>
+                  <span className="dd-icon"><i className="fa-solid fa-compass" /></span>
+                  <span>African Web3 Directory</span>
                 </Link>
                 <div className="dd-sep" />
                 <Link href="/events" onClick={() => setDesktopResOpen(false)}>
@@ -443,7 +457,7 @@ export default function Nav() {
                             </div>
                             {n.message && <div className="nav-bell-item-msg">{n.message}</div>}
                             <span className={`nav-bell-item-tag ${n._kind === 'broadcast' ? 'broadcast' : 'personal'}`}>
-                              {n._kind === 'broadcast' ? 'Announcement' : (n.category || 'Direct')}
+                              {n.category === 'blog_post' ? 'Blog Post' : (n._kind === 'broadcast' || n.category === 'announcement') ? 'Announcement' : (n.category || 'Direct')}
                             </span>
                           </div>
                         );
@@ -568,6 +582,16 @@ export default function Nav() {
                 <li>
                   <Link href="/blog" onClick={closeMenu} className={isLinkActive('/blog') ? 'active-pill' : ''}>
                     <span className="dd-icon"><i className="fa-solid fa-pen-nib" /></span>Blog
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/glossary" onClick={closeMenu} className={isLinkActive('/glossary') ? 'active-pill' : ''}>
+                    <span className="dd-icon"><i className="fa-solid fa-book" /></span>Web3 Glossary
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/directory" onClick={closeMenu} className={isLinkActive('/directory') ? 'active-pill' : ''}>
+                    <span className="dd-icon"><i className="fa-solid fa-compass" /></span>African Web3 Directory
                   </Link>
                 </li>
                 <li>

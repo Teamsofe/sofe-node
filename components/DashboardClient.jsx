@@ -33,6 +33,7 @@ import {
 } from '@/lib/firebase';
 import WinnerMultiplierBadge from '@/components/WinnerMultiplierBadge';
 import { getEffectiveAffiliateTier } from '@/lib/affiliateTiers';
+import { STARTER_GLOSSARY, selectTodaysWord } from '@/lib/sprint2Data';
 import {
   getEnrolmentDeadlineInfo,
   getVoucherStatusInfo,
@@ -218,6 +219,9 @@ export default function DashboardClient() {
   const [xpTotal, setXpTotal] = useState(0);
   const [dailyStreak, setDailyStreak] = useState(0);
   const [claimedToday, setClaimedToday] = useState(false);
+  const [featuredPostSlug, setFeaturedPostSlug] = useState('why-africa-poised-to-lead-web3');
+  const [todaysWord, setTodaysWord] = useState(() => selectTodaysWord(STARTER_GLOSSARY));
+  const [wordClaimedToday, setWordClaimedToday] = useState(false);
 
   // WAT (UTC+1) Date helpers for accurate daily claim and streak tracking
   const getWatDateString = (dateInput) => {
@@ -366,11 +370,33 @@ export default function DashboardClient() {
       const todayWat = getWatDateString(new Date());
       const yesterdayWat = getWatYesterdayString();
       const lastClaimWat = u.last_daily_claim ? getWatDateString(u.last_daily_claim) : null;
+      const lastWordWat = u.last_word_claim ? getWatDateString(u.last_word_claim) : null;
 
       const isClaimedToday = lastClaimWat === todayWat;
       const isClaimedYesterday = lastClaimWat === yesterdayWat;
 
       setClaimedToday(isClaimedToday);
+      setWordClaimedToday(lastWordWat === todayWat);
+
+      Promise.all([
+        getDoc(doc(db, 'settings', 'homepage_merchandising')).catch(() => null),
+        getDocs(query(collection(db, 'glossary'), where('status', '==', 'published'), limit(50))).catch(() => null),
+        getDocs(query(collection(db, 'blog'), where('status', 'in', ['published', 'scheduled']), limit(40))).catch(() => null),
+      ]).then(([merchSnap, glossSnap, blogSnap]) => {
+        const mData = merchSnap?.exists() ? merchSnap.data() : {};
+        const scheduledSlug = mData?.scheduled_featured?.[todayWat];
+        let pickedFeatured = scheduledSlug || mData?.hero_post_slug || '';
+        if (!scheduledSlug && blogSnap && !blogSnap.empty) {
+          const blogDocs = blogSnap.docs.map((d) => d.data());
+          const datedPost = blogDocs.find((p) => p.featured_scheduled_date === todayWat && (p.status === 'published' || (p.status === 'scheduled' && p.scheduled_at && new Date(p.scheduled_at).getTime() <= Date.now())));
+          if (datedPost?.slug) pickedFeatured = datedPost.slug;
+        }
+        if (pickedFeatured) setFeaturedPostSlug(pickedFeatured);
+        if (glossSnap && !glossSnap.empty) {
+          const mergedTerms = glossSnap.docs.map((d) => ({ id: d.id, slug: d.id, ...d.data() }));
+          setTodaysWord(selectTodaysWord(mergedTerms.length ? mergedTerms : STARTER_GLOSSARY));
+        }
+      }).catch(() => {});
 
       // If claimed today, streak is current daily_streak.
       // If claimed yesterday, streak is currently active awaiting today's claim.
@@ -811,10 +837,21 @@ export default function DashboardClient() {
 
   const loadNotifications = async (uid) => {
     try {
-      const snap = await getDocs(query(collection(db, 'notifications'), where('user_id', '==', uid), orderBy('created_at', 'desc'), limit(15)));
-      const notifs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const [personalSnap, broadcastSnap] = await Promise.all([
+        getDocs(query(collection(db, 'notifications'), where('user_id', '==', uid), orderBy('created_at', 'desc'), limit(15))).catch(() => null),
+        getDocs(query(collection(db, 'notifications'), where('type', '==', 'broadcast'), orderBy('created_at', 'desc'), limit(15))).catch(() => null),
+      ]);
+      const notifs = personalSnap ? personalSnap.docs.map((d) => ({ id: d.id, ...d.data() })) : [];
+      const bcasts = broadcastSnap ? broadcastSnap.docs.map((d) => ({ id: d.id, ...d.data() })) : [];
+      let readBcast = [];
+      try {
+        readBcast = JSON.parse(localStorage.getItem('sofe_read_broadcasts') || '[]');
+      } catch (_) {}
       setNotifications(notifs);
-      setUnreadNotifsCount(notifs.filter((n) => !n.read).length);
+      setUnreadNotifsCount(
+        notifs.filter((n) => !n.read).length +
+        bcasts.filter((b) => !readBcast.includes(b.id)).length
+      );
     } catch (e) {}
   };
 
@@ -848,87 +885,10 @@ export default function DashboardClient() {
     handleCopyText(url, 'Referral Link');
   };
 
-  // Daily Streak Claim (Server-atomic via claimDailyXp Cloud Function)
-  const handleDailyClaim = async () => {
+  // Daily Learn-to-Claim (+2 XP): routes to today's Featured Blog brief (90s read + quiz + 30s ad)
+  const handleDailyClaim = () => {
     if (claimedToday || !currentUser) return;
-    try {
-      const todayWat = getWatDateString(new Date());
-      const lastClaimWat = userData?.last_daily_claim ? getWatDateString(userData.last_daily_claim) : null;
-
-      if (lastClaimWat === todayWat) {
-        setClaimedToday(true);
-        return;
-      }
-
-      const result = await callFunction('claimDailyXp', {});
-      const data = result?.data || {};
-      if (!data.success) {
-        throw new Error(data.message || 'Could not claim daily XP.');
-      }
-
-      const earned = Number(data.xpEarned) || 2;
-      const newStreak = Number(data.newStreak) || 1;
-      const bonusXp = Number(data.bonus) || 0;
-      const bonusLabel = data.bonusLabel || (
-        bonusXp >= 50 && newStreak === 100
-          ? '100-Day Streak Bonus!'
-          : bonusXp >= 25 && newStreak === 30
-            ? '30-Day Streak Bonus!'
-            : bonusXp >= 10 && newStreak === 7
-              ? '7-Day Streak Bonus!'
-              : 'Daily Login'
-      );
-
-      // Award milestone badge if hit
-      const milestones = { 7: 'consistent_node', 30: 'month_long_node', 100: 'century_node' };
-      if (milestones[newStreak]) {
-        try {
-          const bRef = doc(db, 'user_badges', `${currentUser.uid}_${milestones[newStreak]}`);
-          const bSnap = await getDoc(bRef);
-          if (!bSnap.exists()) {
-            await setDoc(bRef, {
-              user_id: currentUser.uid,
-              badge_id: milestones[newStreak],
-              awarded_at: serverTimestamp(),
-              source: 'streak_auto'
-            });
-          }
-        } catch (badgeErr) {
-          console.warn('[BADGE] non-fatal:', badgeErr.message);
-        }
-      }
-
-      const newTotal = xpTotal + earned;
-      const currentPeriodXp = Number(userData?.xp_this_period ?? userData?.monthly_xp ?? 0);
-      const newPeriodXp = currentPeriodXp + earned;
-
-      setXpTotal(newTotal);
-      setDailyStreak(newStreak);
-      setClaimedToday(true);
-      setUserData((prev) => prev ? {
-        ...prev,
-        xp_total: newTotal,
-        daily_streak: newStreak,
-        last_daily_claim: new Date(),
-        xp_this_period: newPeriodXp,
-        monthly_xp: newPeriodXp
-      } : prev);
-      setPayoutToast(`⚡ +${earned} XP claimed! (${bonusLabel}) Streak: ${newStreak} days.`);
-      setTimeout(() => setPayoutToast(null), 4000);
-
-      if (typeof loadUserXpLogs === 'function') {
-        loadUserXpLogs();
-      }
-    } catch (e) {
-      const msg = e?.message || '';
-      if (msg.toLowerCase().includes('already claimed')) {
-        setClaimedToday(true);
-        setPayoutToast('Daily XP already claimed today.');
-        setTimeout(() => setPayoutToast(null), 3500);
-        return;
-      }
-      alert('Could not record daily claim: ' + msg);
-    }
+    router.push(`/blog/${encodeURIComponent(featuredPostSlug || 'why-africa-poised-to-lead-web3')}?daily_claim=1`);
   };
 
   const loadLeaderboardData = async (type = 'xp') => {
@@ -2288,6 +2248,7 @@ export default function DashboardClient() {
                           type="button"
                           onClick={handleDailyClaim}
                           disabled={claimedToday}
+                          title={claimedToday ? 'Claimed today (WAT)' : 'Read Featured Blog + Quiz + 30s Ad to claim +2 XP'}
                           style={{
                             background: claimedToday ? 'rgba(0,200,100,0.15)' : 'linear-gradient(135deg, #FF8A00, #E07800)',
                             border: claimedToday ? '1px solid rgba(0,200,100,0.3)' : 'none',
@@ -2304,10 +2265,15 @@ export default function DashboardClient() {
                             gap: '0.3rem'
                           }}
                         >
-                          {claimedToday ? <><i className="fa-solid fa-check" aria-hidden="true" /> CLAIMED</> : <><i className="fa-solid fa-bolt" aria-hidden="true" /> CLAIM +2 XP</>}
+                          {claimedToday ? <><i className="fa-solid fa-check" aria-hidden="true" /> CLAIMED</> : <><i className="fa-solid fa-bolt" aria-hidden="true" /> LEARN &amp; CLAIM +2 XP</>}
                         </button>
                       </div>
                     </div>
+                    {!claimedToday && (
+                      <div style={{ fontSize: '0.62rem', color: 'var(--muted, #94a3b8)', marginBottom: '0.5rem' }}>
+                        Daily task: read featured brief (90s) + quiz + 30s rewarded ad
+                      </div>
+                    )}
 
                     {/* Sub-row 2: Progress to next tier & Streak Counter */}
                     <div style={{
@@ -2384,6 +2350,45 @@ export default function DashboardClient() {
                         </div>
                       </div>
                     </div>
+
+                    {/* Word of the Day Optional Bonus (+1 XP) */}
+                    {todaysWord && (
+                      <div style={{
+                        marginTop: '0.7rem',
+                        paddingTop: '0.65rem',
+                        borderTop: '1px solid rgba(200,215,240,0.1)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.5rem',
+                        flexWrap: 'wrap'
+                      }}>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ fontSize: '0.58rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#6b8cff' }}>
+                            Word of the Day &middot; Optional +1 XP
+                          </div>
+                          <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--white, #fff)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {todaysWord.word}
+                          </div>
+                        </div>
+                        <Link
+                          href="/glossary"
+                          style={{
+                            fontSize: '0.66rem',
+                            fontWeight: 700,
+                            padding: '0.32rem 0.65rem',
+                            borderRadius: 6,
+                            textDecoration: 'none',
+                            background: wordClaimedToday ? 'rgba(0,200,100,0.12)' : 'rgba(20,40,255,0.16)',
+                            border: wordClaimedToday ? '1px solid rgba(0,200,100,0.3)' : '1px solid rgba(20,40,255,0.35)',
+                            color: wordClaimedToday ? '#00c864' : '#6b8cff',
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
+                          {wordClaimedToday ? '✓ +1 XP Claimed' : 'Learn (+1 XP) →'}
+                        </Link>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

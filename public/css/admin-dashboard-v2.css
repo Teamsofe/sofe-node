@@ -313,3 +313,9 @@ tr:hover td{background:rgba(255,255,255,.02);}
   .modal { width: 95% !important; max-width: 95% !important; margin: 1rem; max-height: 90vh; }
   .section-header { flex-direction: column; align-items: flex-start; gap: 1rem; }
 }
+
+@media (max-width: 900px) {
+  .blog-editor-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}

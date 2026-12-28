@@ -34,5 +34,7 @@ firebase-debug.*.log
 /_media_backup/
 
 .env.local
+functions/.env
+functions/.env.*
 *firebase-adminsdk*.json
 extensions/*.env

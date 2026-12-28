@@ -1,9 +1,12 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useState } from 'react';
 
 export default function Footer() {
   const pathname = usePathname();
+  const [footerEmail, setFooterEmail] = useState('');
+  const [footerMsg, setFooterMsg] = useState('');
 
   if (
     pathname?.startsWith('/admin') ||
@@ -49,18 +52,20 @@ export default function Footer() {
             <li><Link href="/ecosystem">For Ecosystems</Link></li>
             <li><Link href="/services/talent">For Talent</Link></li>
             <li><Link href="/academy">Academy</Link></li>
+            <li><Link href="/directory">Web3 Directory</Link></li>
+            <li><Link href="/advertise">Partnerships &amp; Media Kit</Link></li>
             <li><Link href="/bce">BCE Tour</Link></li>
             <li><Link href="/dashboard">Dashboard</Link></li>
           </ul>
         </div>
 
         <div className="footer-col">
-          <h4>Legal & Policies</h4>
+          <h4>Legal &amp; Policies</h4>
           <ul>
-            <li><Link href="/about#legal">Privacy Policy</Link></li>
-            <li><Link href="/about#legal">Terms of Service</Link></li>
-            <li><Link href="/about#legal">Affiliate Terms</Link></li>
-            <li><Link href="/about#legal">Cookie Policy</Link></li>
+            <li><Link href="/privacy">Privacy Policy</Link></li>
+            <li><Link href="/terms">Terms of Service</Link></li>
+            <li><Link href="/editorial-guidelines">Editorial Guidelines</Link></li>
+            <li><Link href="/privacy#cookies">Cookie &amp; Ad Policy</Link></li>
           </ul>
         </div>
 
@@ -70,9 +75,48 @@ export default function Footer() {
             Get the latest Web3 opportunities in Africa, straight to your inbox.
           </p>
           <div className="newsletter-row">
-            <input type="email" className="newsletter-input" placeholder="your@email.com" />
-            <button className="newsletter-btn" type="button" onClick={() => alert('Thank you for subscribing to Web3 opportunities!')}>Join</button>
+            <input
+              type="email"
+              className="newsletter-input"
+              placeholder="your@email.com"
+              value={footerEmail}
+              onChange={(e) => setFooterEmail(e.target.value)}
+            />
+            <button
+              className="newsletter-btn"
+              type="button"
+              onClick={async () => {
+                const clean = footerEmail.trim().toLowerCase();
+                if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+                  setFooterMsg('Enter a valid email');
+                  return;
+                }
+                try {
+                  const res = await fetch('/api/newsletter/subscribe', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      email: clean,
+                      segments: ['daily_market_pulse', 'builder_briefs'],
+                      source: 'footer',
+                    }),
+                  });
+                  if (!res.ok) throw new Error('failed');
+                  setFooterEmail('');
+                  setFooterMsg('Subscribed!');
+                } catch {
+                  setFooterMsg('Try again shortly');
+                }
+              }}
+            >
+              Join
+            </button>
           </div>
+          {footerMsg && (
+            <div style={{ fontSize: '0.72rem', marginTop: '0.35rem', color: footerMsg === 'Subscribed!' ? '#10b981' : 'var(--orange)' }}>
+              {footerMsg}
+            </div>
+          )}
         </div>
       </div>
 
