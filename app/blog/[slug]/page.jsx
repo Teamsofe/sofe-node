@@ -6,7 +6,8 @@ import {
   getMonetizationConfig,
   getHomepageMerchandising,
 } from '@/lib/blogServer';
-import { getQuizForArticle } from '@/lib/sprint2Data';
+import { getSanitizedInitialBlogQuiz } from '@/lib/blogQuizServer';
+import { adminDb } from '@/lib/firebaseAdmin';
 import { resolveActiveHeroSlug } from '@/lib/editorialData';
 import { sanitizeEditorialHtml } from '@/lib/sanitizeHtml';
 import { canonicalUrl, SITE_URL } from '@/lib/siteUrl';
@@ -65,16 +66,18 @@ export default async function BlogArticlePage({ params }) {
   const post = await getPostBySlug(params?.slug);
   if (!post) notFound();
 
-  const [allPosts, authorProfile, monetization, merchandising] = await Promise.all([
+  const [allPosts, authorProfile, monetization, merchandising, initialQuiz] = await Promise.all([
     getPublishedPosts(),
     getAuthorProfile(post.author_id, post.author, post.author_role),
     getMonetizationConfig(),
     getHomepageMerchandising(),
+    getSanitizedInitialBlogQuiz(post, adminDb),
   ]);
 
   const heroSlug = resolveActiveHeroSlug(merchandising, allPosts);
   const isDailyFeatured = Boolean(post.slug === heroSlug || post.is_featured);
-  const quizQuestions = getQuizForArticle(post);
+  const quizQuestions = initialQuiz.questions;
+  const quizPoolCount = initialQuiz.poolSize;
 
   const sanitizedHtml = sanitizeEditorialHtml(post.contentHtml, {
     isSponsored: post.is_sponsored,
@@ -138,6 +141,7 @@ export default async function BlogArticlePage({ params }) {
         relatedPosts={relatedPosts}
         monetization={monetization}
         quizQuestions={quizQuestions}
+        quizPoolCount={quizPoolCount}
         isDailyFeatured={isDailyFeatured}
       />
     </>

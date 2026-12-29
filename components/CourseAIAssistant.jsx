@@ -70,6 +70,8 @@ export default function CourseAIAssistant({
   // Practice Quiz State
   const [selectedQuizLesson, setSelectedQuizLesson] = useState(availableLessons[0]?.id || 'lesson-1-blockchain-architecture');
   const [quizQuestions, setQuizQuestions] = useState([]);
+  const [quizToken, setQuizToken] = useState('');
+  const [gradedMap, setGradedMap] = useState({});
   const [quizLoading, setQuizLoading] = useState(false);
   const [userAnswers, setUserAnswers] = useState({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
@@ -256,6 +258,8 @@ export default function CourseAIAssistant({
     setQuizLoading(true);
     setQuizError('');
     setQuizQuestions([]);
+    setQuizToken('');
+    setGradedMap({});
     setUserAnswers({});
     setQuizSubmitted(false);
     setQuizScore(null);
@@ -272,6 +276,7 @@ export default function CourseAIAssistant({
       if (!res.ok || data.error) {
         throw new Error(data.error || 'Failed to generate practice quiz');
       }
+      setQuizToken(data.quiz_token || '');
       setQuizQuestions(data.questions || []);
     } catch (err) {
       setQuizError(err.message || 'Error generating quiz.');
@@ -280,44 +285,43 @@ export default function CourseAIAssistant({
     }
   };
 
-  // Submit Practice Quiz
+  // Submit Practice Quiz (graded strictly server-side using encrypted quiz_token)
   const handleSubmitPracticeQuiz = async (e) => {
     e.preventDefault();
     if (quizQuestions.length === 0) return;
 
-    let correctCount = 0;
-    const attempts = quizQuestions.map((q, idx) => {
-      const selected = userAnswers[idx];
-      const isCorrect = selected === q.correct_answer;
-      if (isCorrect) correctCount++;
-      return {
-        topic: q.topic,
-        correct: isCorrect,
-      };
-    });
-
-    setQuizScore({
-      correct: correctCount,
-      total: quizQuestions.length,
-      percentage: Math.round((correctCount / quizQuestions.length) * 100),
-    });
-    setQuizSubmitted(true);
-
     try {
+      const answers = quizQuestions.map((q, idx) => ({
+        id: q.id || `q${idx + 1}`,
+        selected: userAnswers[idx] || '',
+      }));
       const res = await fetch('/api/quiz/result', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           student_id: studentId || 'student',
-          attempts,
+          quiz_token: quizToken,
+          answers,
         }),
       });
       const data = await res.json();
+      if (!res.ok || data.error) {
+        setQuizError(data.error || 'Could not grade practice quiz.');
+        return;
+      }
+      const nextMap = {};
+      (data.graded || []).forEach((item) => {
+        nextMap[item.id] = item;
+      });
+      setGradedMap(nextMap);
+      if (data.score) setQuizScore(data.score);
+      setQuizSubmitted(true);
       if (data.weakest_topics) {
         setWeakestTopics(data.weakest_topics);
       }
     } catch (err) {
       console.error('Error posting practice quiz attempts:', err);
+      setQuizError('Network error grading practice quiz.');
     }
   };
 
@@ -933,7 +937,8 @@ export default function CourseAIAssistant({
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
                       {q.options.map((opt, optIdx) => {
                         const isSelected = userAnswers[qIdx] === opt;
-                        const isCorrectAnswer = q.correct_answer === opt;
+                        const g = gradedMap[q.id || `q${qIdx + 1}`];
+                        const isCorrectAnswer = Boolean(quizSubmitted && g && opt === g.correct_answer);
                         let itemBg = isLight ? '#FFFFFF' : '#0D1526';
                         let itemBorder = 'rgba(20,40,255,0.15)';
 

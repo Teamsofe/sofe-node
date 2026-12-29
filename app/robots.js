@@ -8,8 +8,12 @@ export default function robots() {
         allow: [
           '/',
           '/blog',
+          '/blog/rss.xml',
           '/glossary',
           '/directory',
+          '/services',
+          '/for-ecosystems',
+          '/for-talents',
           '/media/',
           '/api/drive-image',
           '/academy',

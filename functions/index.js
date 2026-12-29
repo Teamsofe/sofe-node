@@ -270,9 +270,25 @@ exports.claimDailyXp = onCall(async (request) => {
     const bestScore = Number(poolAttemptSnap.data()?.bestScore || 2);
     scorePct = Math.round((bestScore / 3) * 100);
   } else {
-    const customQuestions = Array.isArray(blogDocData?.quiz_questions)
+    let customQuestions = Array.isArray(blogDocData?.quiz_questions)
       ? blogDocData.quiz_questions.filter((q) => q && Number.isInteger(q.correctIndex))
       : [];
+    if (customQuestions.length < 2) {
+      const poolFallbackSnap = await db
+        .collection('blog')
+        .doc(articleSlug)
+        .collection('quizPool')
+        .orderBy('order', 'asc')
+        .limit(9)
+        .get()
+        .catch(() => null);
+      if (poolFallbackSnap && !poolFallbackSnap.empty) {
+        customQuestions = poolFallbackSnap.docs
+          .map((d) => d.data())
+          .filter((q) => q && Number.isInteger(q.correctIndex))
+          .slice(0, 3);
+      }
+    }
     const answerKey = customQuestions.length >= 2
       ? customQuestions.map((q) => q.correctIndex)
       : (STARTER_FEATURED_QUIZ_KEYS[articleSlug] || [0, 0, 0]);

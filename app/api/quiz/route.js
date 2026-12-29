@@ -2,6 +2,7 @@ import { generateText } from 'ai';
 import { z } from 'zod';
 import { getMetaModel } from '@/lib/metaModel';
 import { adminDb } from '@/lib/firebaseAdmin';
+import { encryptQuizKey } from '@/lib/quizToken';
 
 export const dynamic = 'force-dynamic';
 
@@ -109,12 +110,36 @@ export async function POST(req) {
       quizData = await requestQuizFromModel(model, knowledgeBase, activeTopic, firstErr.message);
     }
 
+    const fullQuestions = (quizData.questions || []).map((q, idx) => ({
+      ...q,
+      id: q.id || `q${idx + 1}`,
+      topic: q.topic || activeTopic,
+    }));
+
+    const quizToken = encryptQuizKey({
+      exp: Date.now() + 2 * 60 * 60 * 1000,
+      questions: fullQuestions.map((q) => ({
+        id: q.id,
+        correct_answer: q.correct_answer,
+        explanation: q.explanation || '',
+        topic: q.topic || activeTopic,
+      })),
+    });
+
+    const sanitizedQuestions = fullQuestions.map((q) => ({
+      id: q.id,
+      question: q.question,
+      options: q.options,
+      topic: q.topic,
+    }));
+
     return new Response(
       JSON.stringify({
         success: true,
         topic: activeTopic,
         course_id: activeCourseId,
-        questions: quizData.questions,
+        quiz_token: quizToken,
+        questions: sanitizedQuestions,
       }),
       {
         status: 200,
@@ -125,45 +150,70 @@ export async function POST(req) {
     console.error('API /api/quiz error:', err);
 
     // Fallback resilient quiz if model endpoint times out
-    const fallbackQuiz = {
-      questions: [
-        {
-          question: 'What is the primary role of a consensus mechanism in a blockchain network?',
-          options: [
-            'To allow nodes to agree on the state of the ledger without trusting each other',
-            'To store private keys in cold hardware storage',
-            'To encrypt user seed phrases in browser extensions',
-            'To issue credit cards for Web3 transactions',
-          ],
-          correct_answer: 'To allow nodes to agree on the state of the ledger without trusting each other',
-          explanation: 'Consensus mechanisms like PoW and PoS allow distributed independent nodes to reach agreement on transaction validity.',
-          topic: 'blockchain-fundamentals',
-        },
-        {
-          question: 'Why should a crypto wallet seed phrase never be shared with anyone?',
-          options: [
-            'It grants complete cryptographic control to authorize transactions and access all funds',
-            'It slows down transaction execution speeds on the network',
-            'It increases Ethereum gas fees under EIP-1559',
-            'It expires automatically after 24 hours',
-          ],
-          correct_answer: 'It grants complete cryptographic control to authorize transactions and access all funds',
-          explanation: 'The seed phrase deterministically generates all private keys for the wallet; exposing it gives full access to an attacker.',
-          topic: 'cryptography-and-wallets',
-        },
-        {
-          question: 'What is the standard interface for fungible tokens on the Ethereum network?',
-          options: ['ERC-20', 'ERC-721', 'ERC-1155', 'EIP-1559'],
-          correct_answer: 'ERC-20',
-          explanation: 'ERC-20 defines the standard API for fungible, interchangeable tokens such as USDC and governance tokens.',
-          topic: 'defi-and-token-standards',
-        },
-      ],
-    };
+    const fallbackFull = [
+      {
+        id: 'q1',
+        question: 'What is the primary role of a consensus mechanism in a blockchain network?',
+        options: [
+          'To allow nodes to agree on the state of the ledger without trusting each other',
+          'To store private keys in cold hardware storage',
+          'To encrypt user seed phrases in browser extensions',
+          'To issue credit cards for Web3 transactions',
+        ],
+        correct_answer: 'To allow nodes to agree on the state of the ledger without trusting each other',
+        explanation: 'Consensus mechanisms like PoW and PoS allow distributed independent nodes to reach agreement on transaction validity.',
+        topic: 'blockchain-fundamentals',
+      },
+      {
+        id: 'q2',
+        question: 'Why should a crypto wallet seed phrase never be shared with anyone?',
+        options: [
+          'It grants complete cryptographic control to authorize transactions and access all funds',
+          'It slows down transaction execution speeds on the network',
+          'It increases Ethereum gas fees under EIP-1559',
+          'It expires automatically after 24 hours',
+        ],
+        correct_answer: 'It grants complete cryptographic control to authorize transactions and access all funds',
+        explanation: 'The seed phrase deterministically generates all private keys for the wallet; exposing it gives full access to an attacker.',
+        topic: 'cryptography-and-wallets',
+      },
+      {
+        id: 'q3',
+        question: 'What is the standard interface for fungible tokens on the Ethereum network?',
+        options: ['ERC-20', 'ERC-721', 'ERC-1155', 'EIP-1559'],
+        correct_answer: 'ERC-20',
+        explanation: 'ERC-20 defines the standard API for fungible, interchangeable tokens such as USDC and governance tokens.',
+        topic: 'defi-and-token-standards',
+      },
+    ];
 
-    return new Response(JSON.stringify(fallbackQuiz), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
+    const quizToken = encryptQuizKey({
+      exp: Date.now() + 2 * 60 * 60 * 1000,
+      questions: fallbackFull.map((q) => ({
+        id: q.id,
+        correct_answer: q.correct_answer,
+        explanation: q.explanation,
+        topic: q.topic,
+      })),
     });
+
+    const sanitizedFallback = fallbackFull.map((q) => ({
+      id: q.id,
+      question: q.question,
+      options: q.options,
+      topic: q.topic,
+    }));
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        quiz_token: quizToken,
+        questions: sanitizedFallback,
+      }),
+      {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }
+    );
   }
 }

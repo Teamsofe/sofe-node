@@ -4,85 +4,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 
-const CHALLENGE_QUESTION_POOLS = {
-  'mod-1': [
-    {
-      id: 'm1-q1',
-      text: 'What makes a blockchain ledger fundamentally distinct from a centralized cloud database?',
-      options: [
-        'It requires no internet connection to query records',
-        'It is immutable, append-only, and synchronized across distributed nodes',
-        'It encrypts data with proprietary corporate passwords',
-        'It only operates when run on government servers'
-      ],
-      correct: 1,
-      explanation: 'Blockchains are append-only distributed ledgers maintained by independent nodes without a central gatekeeper.'
-    },
-    {
-      id: 'm1-q2',
-      text: 'What role does a cryptographic hash function (like SHA-256) play in a blockchain?',
-      options: [
-        'It calculates annual staking dividends automatically',
-        'It converts transactions into fixed-length mathematical fingerprints that chain blocks together',
-        'It compresses video files stored inside smart contracts',
-        'It guarantees zero gas fees for miners'
-      ],
-      correct: 1,
-      explanation: 'Hashes link each block to the previous block hash, making tampering computationally detectable.'
-    },
-    {
-      id: 'm1-q3',
-      text: 'If a malicious actor attempts to alter a transaction in a block 10 blocks in the past, what happens?',
-      options: [
-        'The blockchain automatically accepts the newest change',
-        'Only that single block changes; later blocks remain valid',
-        'The block hash changes, invalidating all subsequent block hashes and being rejected by the network consensus',
-        'The miner receives a fine deducted from their wallet'
-      ],
-      correct: 2,
-      explanation: 'Because every subsequent block references the previous hash, altering one block breaks the entire forward chain.'
-    }
-  ],
-  'default': [
-    {
-      id: 'def-q1',
-      text: 'In Web3 non-custodial wallets, what does your 12 or 24-word Secret Recovery Phrase represent?',
-      options: [
-        'A temporary password that resets every 30 days',
-        'The master seed used to derive all your private keys and addresses',
-        'The verification code sent via SMS by your wallet provider',
-        'A public username you share to receive payments'
-      ],
-      correct: 1,
-      explanation: 'Your seed phrase is the master mathematical root of your private keys. Anyone with it controls your assets.'
-    },
-    {
-      id: 'def-q2',
-      text: 'What is a "Smart Contract" in practical terms?',
-      options: [
-        'A legal PDF agreement signed using DocuSign',
-        'Self-executing code deployed to a blockchain that runs exactly as programmed without intermediaries',
-        'An AI algorithm that predicts cryptocurrency price swings',
-        'A banking license issued by a central monetary authority'
-      ],
-      correct: 1,
-      explanation: 'Smart contracts are immutable programs on-chain that automatically enforce rules and state transitions.'
-    },
-    {
-      id: 'def-q3',
-      text: 'Why do Web3 protocols reward validators and miners with native tokens?',
-      options: [
-        'To incentivize nodes to honestly secure the network and order transactions according to consensus',
-        'Because traditional banks refuse to pay network electricity bills',
-        'To artificially inflate market capitalization on social media',
-        'To pay royalties to the original software inventors'
-      ],
-      correct: 0,
-      explanation: 'Economic incentives align the self-interest of independent operators with the security of the decentralized network.'
-    }
-  ]
-};
-
 const MODULE_NAMES = {
   'mod-1': 'Introduction to Blockchain & Cryptography',
   'mod-2': 'Consensus Mechanisms & Smart Contracts',
@@ -99,29 +20,86 @@ export default function ChallengeClient() {
   const referrerScore = parseInt(searchParams.get('score') || '97', 10);
   const referrerName = searchParams.get('student') ? decodeURIComponent(searchParams.get('student')) : 'A Sofe Node Builder';
 
-  const moduleTitle = MODULE_NAMES[moduleId] || MODULE_NAMES['default'];
-  const questions = CHALLENGE_QUESTION_POOLS[moduleId] || CHALLENGE_QUESTION_POOLS['default'];
+  const [moduleTitle, setModuleTitle] = useState(MODULE_NAMES[moduleId] || MODULE_NAMES['default']);
+  const [questions, setQuestions] = useState([]);
+  const [questionsLoading, setQuestionsLoading] = useState(true);
+  const [questionsError, setQuestionsError] = useState('');
+  const [grading, setGrading] = useState(false);
+  const [serverResult, setServerResult] = useState(null);
 
   // Game state: 'lobby' | 'playing' | 'results'
   const [phase, setPhase] = useState('lobby');
   const [currentIdx, setCurrentIdx] = useState(0);
   const [userAnswers, setUserAnswers] = useState({});
+  const userAnswersRef = useRef({});
+  const submittedRef = useRef(false);
   const [timeLeft, setTimeLeft] = useState(60);
   const timerRef = useRef(null);
 
+  useEffect(() => {
+    let active = true;
+    setQuestionsLoading(true);
+    setQuestionsError('');
+    fetch(`/api/challenge?module=${encodeURIComponent(moduleId)}`)
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Could not load challenge questions.');
+        if (!active) return;
+        setQuestions(Array.isArray(data.questions) ? data.questions : []);
+        if (data.moduleTitle) setModuleTitle(data.moduleTitle);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setQuestionsError(err?.message || 'Could not load challenge questions.');
+      })
+      .finally(() => {
+        if (active) setQuestionsLoading(false);
+      });
+    return () => { active = false; };
+  }, [moduleId]);
+
+  const submitChallengeToServer = async (finalAnswers) => {
+    if (submittedRef.current) return;
+    submittedRef.current = true;
+    if (timerRef.current) clearInterval(timerRef.current);
+    setGrading(true);
+    try {
+      const res = await fetch('/api/challenge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ moduleId, answers: finalAnswers }),
+      });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        setServerResult(data);
+      } else {
+        setServerResult({ correctCount: 0, total: questions.length || 3, scorePct: 0, results: [] });
+      }
+    } catch (_) {
+      setServerResult({ correctCount: 0, total: questions.length || 3, scorePct: 0, results: [] });
+    } finally {
+      setGrading(false);
+      setPhase('results');
+    }
+  };
+
   // Start the 60s timer
   const startChallenge = () => {
+    if (!questions.length) return;
+    submittedRef.current = false;
+    setServerResult(null);
     setPhase('playing');
     setTimeLeft(60);
     setCurrentIdx(0);
     setUserAnswers({});
+    userAnswersRef.current = {};
 
     if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
           clearInterval(timerRef.current);
-          setPhase('results');
+          submitChallengeToServer(userAnswersRef.current);
           return 0;
         }
         return prev - 1;
@@ -136,23 +114,21 @@ export default function ChallengeClient() {
   }, []);
 
   const handleSelectAnswer = (optionIdx) => {
-    const updated = { ...userAnswers, [currentIdx]: optionIdx };
+    if (grading || !questions.length) return;
+    const updated = { ...userAnswersRef.current, [currentIdx]: optionIdx };
+    userAnswersRef.current = updated;
     setUserAnswers(updated);
 
     if (currentIdx + 1 < questions.length) {
       setCurrentIdx(currentIdx + 1);
     } else {
-      if (timerRef.current) clearInterval(timerRef.current);
-      setPhase('results');
+      submitChallengeToServer(updated);
     }
   };
 
-  // Calculate score
-  let correctCount = 0;
-  questions.forEach((q, idx) => {
-    if (userAnswers[idx] === q.correct) correctCount++;
-  });
-  const userScorePct = Math.round((correctCount / questions.length) * 100);
+  const totalQuestions = serverResult?.total ?? (questions.length || 3);
+  const correctCount = serverResult?.correctCount ?? 0;
+  const userScorePct = serverResult?.scorePct ?? 0;
   const didWin = userScorePct >= referrerScore;
 
   const signupUrl = `/signup?ref=${encodeURIComponent(refCode)}&challenge=completed&score=${userScorePct}&bonus=15&discount=CHALLENGE20`;
@@ -314,6 +290,7 @@ export default function ChallengeClient() {
 
             <button
               onClick={startChallenge}
+              disabled={questionsLoading || !questions.length}
               style={{
                 width: '100%',
                 padding: '1rem',
@@ -323,18 +300,22 @@ export default function ChallengeClient() {
                 color: '#fff',
                 border: 'none',
                 borderRadius: 12,
-                cursor: 'pointer',
+                cursor: questionsLoading || !questions.length ? 'not-allowed' : 'pointer',
+                opacity: questionsLoading || !questions.length ? 0.65 : 1,
                 boxShadow: '0 8px 25px rgba(255,138,0,0.4)',
                 transition: 'transform 0.15s ease'
               }}
             >
-              Accept Challenge &amp; Start 60s Clock <i className="fa-solid fa-bolt" aria-hidden="true" />
+              {questionsLoading ? 'Loading Challenge…' : questionsError ? 'Challenge Unavailable' : <>Accept Challenge &amp; Start 60s Clock <i className="fa-solid fa-bolt" aria-hidden="true" /></>}
             </button>
+            {questionsError && (
+              <p style={{ marginTop: '0.65rem', fontSize: '0.78rem', color: '#f87171' }}>{questionsError}</p>
+            )}
           </div>
         )}
 
         {/* ── PHASE 2: PLAYING ── */}
-        {phase === 'playing' && (
+        {phase === 'playing' && questions[currentIdx] && (
           <div>
             {/* Header info */}
             <div style={{
@@ -460,7 +441,7 @@ export default function ChallengeClient() {
             </h1>
 
             <p style={{ color: 'rgba(238, 244, 255, 0.75)', fontSize: '0.88rem', marginBottom: '1.75rem' }}>
-              {correctCount} of {questions.length} questions answered correctly.
+              {correctCount} of {totalQuestions} questions answered correctly.
             </p>
 
             {/* Head to Head Comparison */}
@@ -483,7 +464,7 @@ export default function ChallengeClient() {
                   {userScorePct}%
                 </div>
                 <div style={{ fontSize: '0.72rem', color: 'rgba(238,244,255,0.6)', marginTop: '0.2rem' }}>
-                  {correctCount}/{questions.length} Correct
+                  {correctCount}/{totalQuestions} Correct
                 </div>
               </div>
 

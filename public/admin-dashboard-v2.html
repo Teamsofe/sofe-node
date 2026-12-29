@@ -2519,6 +2519,7 @@
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;margin-bottom:.35rem;">
                 <div class="card-title" style="margin-bottom:0;">Post-Article Comprehension Quiz (Required for Featured Daily +2 XP)</div>
                 <div style="display:flex;gap:.4rem;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-primary btn-sm" id="btnAiGenQuizPool" onclick="generateQuizFromEditor()"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> AI Generate 9 Quiz Qs</button>
                   <button type="button" class="btn btn-ghost btn-sm" onclick="loadFullQuizPoolEditor()">Load/Edit All 9 Pool Questions</button>
                   <button type="button" class="btn btn-primary btn-sm" id="btnSavePool9" style="display:none;" onclick="saveFullQuizPool()">Save 9-Question Pool</button>
                 </div>
@@ -9901,11 +9902,36 @@ function openBlogEditor(post) {
   if (superWrap) superWrap.style.display = currentRole === 'super_admin' ? 'flex' : 'none';
 
   toggleSponsoredInput();
-  renderBlogQuizBuilder(post?.quiz_questions);
+  window._loadedPoolQuestions = [];
+  _loadedPoolQuestions = [];
+  renderBlogQuizBuilder([]);
   const poolBox = document.getElementById('blogFullQuizPoolRows');
   const poolBtn = document.getElementById('btnSavePool9');
   if (poolBox) { poolBox.style.display = 'none'; poolBox.innerHTML = ''; }
   if (poolBtn) poolBtn.style.display = 'none';
+  if (post?.slug) {
+    (async () => {
+      try {
+        const token = await window._auth?.currentUser?.getIdToken?.();
+        if (!token) return;
+        const qRes = await fetch(`/api/admin/blog-quiz-pool?slug=${encodeURIComponent(post.slug)}`, {
+          headers: { Authorization: 'Bearer ' + token },
+        });
+        const qData = await parseAdminJsonResponse(qRes);
+        if (qRes.ok && !qData.__nonJson && Array.isArray(qData.questions) && qData.questions.length > 0) {
+          _loadedPoolQuestions = qData.questions;
+          renderBlogQuizBuilder(qData.questions.slice(0, 3).map(q => ({
+            question: q.questionText,
+            options: q.options,
+            correctIndex: q.correctIndex,
+            explanation: q.explanation,
+          })));
+        } else if (Array.isArray(post?.quiz_questions) && post.quiz_questions.length > 0) {
+          renderBlogQuizBuilder(post.quiz_questions);
+        }
+      } catch (_) {}
+    })();
+  }
   updateBlogSeoChecklist();
 }
 
@@ -10182,7 +10208,6 @@ async function savePost(status) {
     author_role: finalAuthorRole,
     author_uid: window._adminUid || window._auth?.currentUser?.uid || '',
     corrections,
-    quiz_questions: quizQuestions,
     source_urls: sourceUrlInput ? [sourceUrlInput] : [],
     source_verification_log: Array.isArray(window._currentSourceVerificationLog) ? window._currentSourceVerificationLog : [],
     social_kit: socialKitPayload,
@@ -10198,6 +10223,30 @@ async function savePost(status) {
     const docId = editId || slug;
     if (!editId) payload.created_at = serverTimestamp();
     await setDoc(doc(db, 'blog', docId), payload, { merge: true });
+
+    if (quizQuestions.length > 0 && (!_loadedPoolQuestions || _loadedPoolQuestions.length <= 3)) {
+      try {
+        const token = await window._auth?.currentUser?.getIdToken?.();
+        const qpRes = await fetch('/api/admin/blog-quiz-pool', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || '') },
+          body: JSON.stringify({
+            slug,
+            questions: quizQuestions.map((q, idx) => ({
+              id: `q${idx + 1}`,
+              questionText: q.question,
+              options: q.options,
+              correctIndex: q.correctIndex,
+              explanation: q.explanation || '',
+              difficulty: 'medium',
+            })),
+          }),
+        });
+        await parseAdminJsonResponse(qpRes);
+      } catch (qErr) {
+        console.warn('Could not sync quiz pool via admin API:', qErr);
+      }
+    }
 
     if (featuredDate) {
       const mSnap = await getDoc(doc(db, 'settings', 'homepage_merchandising')).catch(() => null);
@@ -10481,6 +10530,58 @@ window.sendPostKitToSocialStudio = async function() {
   }
 };
 
+async function parseAdminJsonResponse(res) {
+  const text = await res.text();
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch (_) {
+    return {
+      __nonJson: true,
+      error: (res.status === 502 || res.status === 504)
+        ? `Server timed out (HTTP ${res.status}) — please retry.`
+        : `Server returned an unexpected response (HTTP ${res.status}) — please retry.`,
+    };
+  }
+}
+
+window.generateQuizFromEditor = async function(explicitSlug) {
+  const slugVal = (explicitSlug || document.getElementById('blogSlug')?.value || document.getElementById('blogEditId')?.value || '').trim();
+  const titleVal = (document.getElementById('blogTitle')?.value || '').trim();
+  const contentHtml = (document.getElementById('blogEditor')?.innerHTML || '').trim();
+  if (!slugVal && !contentHtml) {
+    showToast('Save or generate the article first before generating quiz questions.', 'error');
+    return;
+  }
+  const btn = document.getElementById('btnAiGenQuizPool');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Generating 9 Quiz Qs…'; }
+  try {
+    const token = await window._auth?.currentUser?.getIdToken?.();
+    const res = await fetch('/api/admin/generate-quiz', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || '') },
+      body: JSON.stringify({
+        slug: slugVal,
+        title: titleVal,
+        contentHtml: slugVal ? '' : contentHtml,
+      }),
+    });
+    const data = await parseAdminJsonResponse(res);
+    if (!res.ok || data.__nonJson) throw new Error(data.error || 'AI quiz generation failed');
+    renderBlogQuizBuilder(data.quizQuestions || []);
+    if (data.slug) {
+      await loadFullQuizPoolEditor(data.slug);
+    }
+    showToast(`✓ Generated ${data.quizPoolCount} quiz questions via ${data.providerUsed}!`, 'success');
+    return data;
+  } catch (err) {
+    showToast('Quiz generation error: ' + err.message, 'error');
+    return null;
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> AI Generate 9 Quiz Qs'; }
+  }
+};
+
 window.generateFullArticleFromEditor = async function() {
   const titleVal = (document.getElementById('blogTitle')?.value || '').trim();
   if (!titleVal) {
@@ -10488,7 +10589,7 @@ window.generateFullArticleFromEditor = async function() {
     return;
   }
   const btn = document.getElementById('btnEditorAiGenerate');
-  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Generating 900–1,150w Post + 9 Qs…'; }
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> 1/2 Writing 900–1,150w Article…'; }
   try {
     const token = await window._auth?.currentUser?.getIdToken?.();
     const rawHtml = (document.getElementById('blogEditor')?.innerText || '').trim();
@@ -10504,6 +10605,7 @@ window.generateFullArticleFromEditor = async function() {
         format: document.getElementById('blogFormat')?.value || 'deep_dive',
         pillar: document.getElementById('blogActivePillar')?.value || 'auto',
         regenerate: true,
+        skipQuiz: true,
         conditions: {
           wordCount: Number(document.getElementById('blogAiWordTarget')?.value || 1050),
           targetAudience: document.getElementById('aiCondAudience')?.value || 'African Web3 builders & learners',
@@ -10513,8 +10615,8 @@ window.generateFullArticleFromEditor = async function() {
         },
       }),
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'AI post generation failed');
+    const data = await parseAdminJsonResponse(res);
+    if (!res.ok || data.__nonJson) throw new Error(data.error || 'AI post generation failed');
 
     if (document.getElementById('blogEditId')) document.getElementById('blogEditId').value = data.slug;
     if (document.getElementById('blogTitle')) document.getElementById('blogTitle').value = data.title || titleVal;
@@ -10531,11 +10633,24 @@ window.generateFullArticleFromEditor = async function() {
     if (document.getElementById('blogImagePrompt')) document.getElementById('blogImagePrompt').value = data.imagePrompt || '';
     window._currentSourceVerificationLog = Array.isArray(data.sourceVerificationLog) ? data.sourceVerificationLog : [];
     renderBlogSourceVerificationLog(window._currentSourceVerificationLog);
-    renderBlogQuizBuilder(data.quizQuestions || []);
     updateBlogSeoChecklist();
-    loadFullQuizPoolEditor(data.slug);
     await loadBlogPosts();
-    showToast(`✓ Generated ${data.wordCount}w article (${data.activePillar} pillar) + 9 quiz Qs via ${data.providerUsed}!`, 'success');
+
+    if (btn) { btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> 2/2 Generating 9 Quiz Qs…'; }
+    try {
+      const qRes = await fetch('/api/admin/generate-quiz', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || '') },
+        body: JSON.stringify({ slug: data.slug }),
+      });
+      const qData = await parseAdminJsonResponse(qRes);
+      if (!qRes.ok || qData.__nonJson) throw new Error(qData.error || 'Quiz generation failed');
+      renderBlogQuizBuilder(qData.quizQuestions || []);
+      await loadFullQuizPoolEditor(data.slug);
+      showToast(`✓ Generated ${data.wordCount}w article (${data.activePillar} pillar) + ${qData.quizPoolCount} quiz Qs via ${data.providerUsed}!`, 'success');
+    } catch (quizErr) {
+      showToast(`Article saved (${data.wordCount}w), but quiz generation failed: ${quizErr.message}. Click "AI Generate 9 Quiz Qs" to retry.`, 'error');
+    }
   } catch (err) {
     showToast('AI Article Generator error: ' + err.message, 'error');
   } finally {
@@ -10706,42 +10821,123 @@ window.discoverAiHeadlines = async function() {
 window.generateDailyTrendingTrio = async function() {
   const btn = document.getElementById('btnGenDailyTrio');
   const box = document.getElementById('aiDailyTrioResults');
-  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Curating & Writing 3 Daily Briefs…'; }
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Finding 3 Trending Stories…'; }
   try {
     const token = await window._auth?.currentUser?.getIdToken?.();
-    const res = await fetch('/api/admin/daily-trio', {
+    const targetDateInput = document.getElementById('trioTargetDate')?.value || '';
+    const autoSchedule = Boolean(document.getElementById('trioAutoSchedule')?.checked);
+    const conditions = {
+      targetAudience: document.getElementById('aiCondAudience')?.value || '',
+      wordCount: Number(document.getElementById('aiCondWords')?.value || 1050),
+      tone: document.getElementById('aiCondTone')?.value || '',
+      requiredKeywords: document.getElementById('aiCondKeywords')?.value || '',
+      bannedWords: document.getElementById('aiCondBanned')?.value || '',
+    };
+
+    const discoverRes = await fetch('/api/admin/daily-trio', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || '') },
       body: JSON.stringify({
-        targetDate: document.getElementById('trioTargetDate')?.value || '',
-        autoSchedule: Boolean(document.getElementById('trioAutoSchedule')?.checked),
+        mode: 'discover',
+        targetDate: targetDateInput,
+        autoSchedule,
         niche: document.getElementById('aiCondNiche')?.value || 'crypto stablecoins web3',
         region: document.getElementById('aiCondRegion')?.value || 'africa and global',
-        conditions: {
-          targetAudience: document.getElementById('aiCondAudience')?.value || '',
-          wordCount: Number(document.getElementById('aiCondWords')?.value || 1050),
-          tone: document.getElementById('aiCondTone')?.value || '',
-          requiredKeywords: document.getElementById('aiCondKeywords')?.value || '',
-          bannedWords: document.getElementById('aiCondBanned')?.value || '',
-        },
       }),
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Daily 3-brief generation failed');
-    await loadBlogPosts();
-    if (box) {
-      box.innerHTML = `<div style="font-size:.76rem;font-weight:700;color:#10b981;">✓ Generated ${data.count} Daily 24h Briefs (${_socEsc(data.targetDate)}):</div>` +
-        (data.briefs || []).map(b => `
-          <div style="padding:.75rem .9rem;border-radius:10px;background:var(--deep);border:1px solid rgba(245,158,11,0.35);display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap;">
-            <div style="flex:1 1 280px;min-width:0;">
-              <div style="font-size:.82rem;font-weight:700;color:var(--white);"><span class="badge badge-orange" style="margin-right:6px;">#${b.slot} · ${_socEsc(b.activePillar)}</span>${_socEsc(b.title)}</div>
-              <div style="font-size:.71rem;color:var(--muted);margin-top:2px;">${b.wordCount} words · Status: <strong>${_socEsc(b.status)}</strong> · ${b.quizPoolCount} quiz Qs</div>
-            </div>
-            <button type="button" class="btn btn-primary btn-sm" onclick="switchBlogTab('articles', document.querySelector('#blogSubTabs .sub-tab'), { keepEditor: true }); editBlogPost('${_socEsc(b.slug)}'); loadFullQuizPoolEditor('${_socEsc(b.slug)}');">Review &amp; Edit Draft</button>
+    const discoverData = await parseAdminJsonResponse(discoverRes);
+    if (!discoverRes.ok || discoverData.__nonJson) throw new Error(discoverData.error || 'Story discovery failed');
+
+    const stories = Array.isArray(discoverData.stories) ? discoverData.stories.slice(0, 3) : [];
+    if (!stories.length) throw new Error('No trending stories found for the Daily Trio.');
+
+    const targetDate = discoverData.targetDate || targetDateInput;
+    const briefs = [];
+    const errors = [];
+
+    const renderProgress = (statusText) => {
+      if (!box) return;
+      const head = statusText
+        ? `<div style="font-size:.76rem;font-weight:700;color:var(--orange);">${_socEsc(statusText)}</div>`
+        : `<div style="font-size:.76rem;font-weight:700;color:#10b981;">✓ Generated ${briefs.length}/${stories.length} Daily 24h Briefs (${_socEsc(targetDate)}):</div>`;
+      const doneHtml = briefs.map(b => `
+        <div style="padding:.75rem .9rem;border-radius:10px;background:var(--deep);border:1px solid rgba(245,158,11,0.35);display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap;">
+          <div style="flex:1 1 280px;min-width:0;">
+            <div style="font-size:.82rem;font-weight:700;color:var(--white);"><span class="badge badge-orange" style="margin-right:6px;">#${b.slot} · ${_socEsc(b.activePillar)}</span>${_socEsc(b.title)}</div>
+            <div style="font-size:.71rem;color:var(--muted);margin-top:2px;">${b.wordCount} words · Status: <strong>${_socEsc(b.status)}</strong> · ${b.quizPoolCount} quiz Qs${b.quizError ? ' · Quiz pending' : ''}</div>
           </div>
-        `).join('');
+          <button type="button" class="btn btn-primary btn-sm" onclick="switchBlogTab('articles', document.querySelector('#blogSubTabs .sub-tab'), { keepEditor: true }); editBlogPost('${_socEsc(b.slug)}'); loadFullQuizPoolEditor('${_socEsc(b.slug)}');">Review &amp; Edit Draft</button>
+        </div>
+      `).join('');
+      const errHtml = errors.map(e => `
+        <div style="padding:.65rem .85rem;border-radius:10px;background:var(--deep);border:1px solid rgba(248,113,113,0.45);font-size:.74rem;color:#f87171;">
+          #${e.slot} "${_socEsc(e.headline || 'Brief')}": ${_socEsc(e.error)}
+        </div>
+      `).join('');
+      box.innerHTML = head + doneHtml + errHtml;
+    };
+
+    for (let i = 0; i < stories.length; i++) {
+      const story = stories[i];
+      const slot = i + 1;
+      if (btn) btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Brief ${slot}/${stories.length}: Writing Article…`;
+      renderProgress(`Processing brief ${slot}/${stories.length}: Writing "${story.headline}"…`);
+      try {
+        const pRes = await fetch('/api/admin/generate-post', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || '') },
+          body: JSON.stringify({
+            selectedHeadline: story.headline,
+            sourceUrl: story.sourceUrl || '',
+            sourceName: story.sourceName || 'Verified Industry Source',
+            existingSummary: story.summary || '',
+            slug: `${story.headline}-${targetDate}`,
+            regenerate: true,
+            format: 'daily_brief',
+            pillar: story.pillar || 'auto',
+            dailyBriefDate: targetDate,
+            dailyBriefSlot: slot,
+            autoSchedule,
+            skipQuiz: true,
+            conditions: {
+              ...conditions,
+              wordCount: Math.max(950, Number(conditions.wordCount || 1020) || 1020),
+            },
+          }),
+        });
+        const pData = await parseAdminJsonResponse(pRes);
+        if (!pRes.ok || pData.__nonJson) throw new Error(pData.error || 'Article generation failed');
+
+        if (btn) btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Brief ${slot}/${stories.length}: Generating 9 Quiz Qs…`;
+        renderProgress(`Processing brief ${slot}/${stories.length}: Generating 9 quiz Qs for "${pData.title}"…`);
+        let quizPoolCount = 0;
+        let quizError = '';
+        try {
+          const qRes = await fetch('/api/admin/generate-quiz', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || '') },
+            body: JSON.stringify({ slug: pData.slug }),
+          });
+          const qData = await parseAdminJsonResponse(qRes);
+          if (!qRes.ok || qData.__nonJson) throw new Error(qData.error || 'Quiz generation failed');
+          quizPoolCount = qData.quizPoolCount || 0;
+        } catch (qErr) {
+          quizError = qErr.message;
+        }
+        briefs.push({ slot, ...pData, quizPoolCount, quizError });
+        renderProgress(`Completed brief ${slot}/${stories.length}…`);
+      } catch (slotErr) {
+        errors.push({ slot, headline: story.headline, error: slotErr.message });
+        renderProgress(`Brief ${slot}/${stories.length} failed; continuing…`);
+      }
     }
-    showToast(`✓ Generated ${data.count} Daily Trending Briefs for ${data.targetDate}!`, 'success');
+
+    renderProgress('');
+    await loadBlogPosts();
+    if (!briefs.length) {
+      throw new Error(errors[0]?.error || 'All 3 daily brief generations failed.');
+    }
+    showToast(`✓ Generated ${briefs.length}/${stories.length} Daily Trending Briefs for ${targetDate}!`, 'success');
   } catch (err) {
     showToast('Daily Trio error: ' + err.message, 'error');
   } finally {
@@ -10753,7 +10949,7 @@ window.generateAiDraftFromHeadline = async function(idx) {
   const h = _aiCandidateHeadlines[idx];
   if (!h) return;
   const btn = document.getElementById(`btnGenPost_${idx}`);
-  if (btn) { btn.disabled = true; btn.textContent = 'Generating Draft + 9 Qs…'; }
+  if (btn) { btn.disabled = true; btn.textContent = '1/2 Writing Article…'; }
   try {
     const token = await window._auth?.currentUser?.getIdToken?.();
     const res = await fetch('/api/admin/generate-post', {
@@ -10765,6 +10961,7 @@ window.generateAiDraftFromHeadline = async function(idx) {
         existingSummary: h.summary || '',
         format: 'daily_brief',
         regenerate: true,
+        skipQuiz: true,
         conditions: {
           targetAudience: document.getElementById('aiCondAudience')?.value || '',
           wordCount: Number(document.getElementById('aiCondWords')?.value || 1050),
@@ -10774,13 +10971,34 @@ window.generateAiDraftFromHeadline = async function(idx) {
         },
       }),
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Generation failed');
-    showToast(`✓ Draft "${data.title}" (${data.wordCount}w) + ${data.quizPoolCount} quiz questions saved!`, 'success');
+    const data = await parseAdminJsonResponse(res);
+    if (!res.ok || data.__nonJson) throw new Error(data.error || 'Generation failed');
+
+    if (btn) btn.textContent = '2/2 Generating 9 Quiz Qs…';
+    let quizCount = 0;
+    let quizErrMsg = '';
+    try {
+      const qRes = await fetch('/api/admin/generate-quiz', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || '') },
+        body: JSON.stringify({ slug: data.slug }),
+      });
+      const qData = await parseAdminJsonResponse(qRes);
+      if (!qRes.ok || qData.__nonJson) throw new Error(qData.error || 'Quiz generation failed');
+      quizCount = qData.quizPoolCount || 0;
+    } catch (qErr) {
+      quizErrMsg = qErr.message;
+    }
+
     await loadBlogPosts();
     switchBlogTab('articles', document.querySelector('#blogSubTabs .sub-tab'), { keepEditor: true });
     editBlogPost(data.slug);
-    loadFullQuizPoolEditor(data.slug);
+    if (quizCount > 0) {
+      await loadFullQuizPoolEditor(data.slug);
+      showToast(`✓ Draft "${data.title}" (${data.wordCount}w) + ${quizCount} quiz questions saved!`, 'success');
+    } else {
+      showToast(`Draft saved (${data.wordCount}w), but quiz generation failed: ${quizErrMsg}. Click "AI Generate 9 Quiz Qs" to retry.`, 'error');
+    }
   } catch (err) {
     showToast('Draft generation error: ' + err.message, 'error');
   } finally {

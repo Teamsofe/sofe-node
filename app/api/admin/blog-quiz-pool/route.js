@@ -69,12 +69,7 @@ export async function PUT(req) {
     blogRef,
     {
       quiz_pool_count: parsedQuestions.length,
-      quiz_questions: parsedQuestions.slice(0, 3).map((q) => ({
-        question: q.questionText.trim(),
-        options: q.options.map((o) => o.trim()),
-        correctIndex: q.correctIndex,
-        explanation: q.explanation.trim(),
-      })),
+      quiz_questions: FieldValue.delete(),
       updated_at: FieldValue.serverTimestamp(),
     },
     { merge: true }

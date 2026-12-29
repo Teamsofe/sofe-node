@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { adminDb, FieldValue } from '@/lib/firebaseAdmin';
 import { verifySignedInUser } from '@/lib/aiEditorialAdapter';
-import { getQuizForArticle } from '@/lib/sprint2Data';
+import { getQuizForArticle } from '@/lib/blogQuizServer';
 import { slugifyPost } from '@/lib/editorialData';
 
 export const dynamic = 'force-dynamic';

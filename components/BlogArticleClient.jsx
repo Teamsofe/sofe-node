@@ -31,6 +31,7 @@ export default function BlogArticleClient({
   relatedPosts = [],
   monetization = {},
   quizQuestions = [],
+  quizPoolCount = 3,
   isDailyFeatured = false,
 }) {
   const fmt = ARTICLE_FORMATS[post.format] || ARTICLE_FORMATS.deep_dive;
@@ -54,19 +55,17 @@ export default function BlogArticleClient({
   const [currentUser, setCurrentUser] = useState(null);
   const [alreadyClaimedToday, setAlreadyClaimedToday] = useState(false);
 
-  // Server-authoritative 3-question slice from 9-question pool (when signed in)
+  // Server-authoritative 3-question slice (never includes correctIndex or explanations)
   const [activeQuestions, setActiveQuestions] = useState(
     quizQuestions.map((q, idx) => ({
       id: q.id || `inline_${idx + 1}`,
-      questionText: q.question || q.questionText || '',
+      questionText: q.questionText || q.question || '',
       options: q.options || [],
       difficulty: q.difficulty || 'medium',
-      correctIndex: q.correctIndex,
-      explanation: q.explanation,
     }))
   );
   const [loadingQuiz, setLoadingQuiz] = useState(false);
-  const [poolSize, setPoolSize] = useState(Number(post.quiz_pool_count || quizQuestions.length || 3));
+  const [poolSize, setPoolSize] = useState(Number(quizPoolCount || quizQuestions.length || 3));
   const [answers, setAnswers] = useState({});
   const [submittingQuiz, setSubmittingQuiz] = useState(false);
   const [quizResult, setQuizResult] = useState(null); // { passed, score, total, explanations }
@@ -145,29 +144,13 @@ export default function BlogArticleClient({
       return;
     }
 
-    if (!currentUser) {
-      // Guest preview local check
-      let correctCount = 0;
-      activeQuestions.forEach((q, i) => {
-        if (Number(answers[i]) === Number(q.correctIndex)) correctCount += 1;
-      });
-      const total = activeQuestions.length || 3;
-      setQuizResult({
-        passed: correctCount >= Math.min(2, total),
-        score: correctCount,
-        total,
-        explanations: activeQuestions.map((q, i) => ({
-          questionId: q.id,
-          isCorrect: Number(answers[i]) === Number(q.correctIndex),
-          explanation: q.explanation || '',
-        })),
-      });
-      return;
-    }
-
     setSubmittingQuiz(true);
     try {
-      const token = await currentUser.getIdToken();
+      const headers = { 'Content-Type': 'application/json' };
+      if (currentUser) {
+        const token = await currentUser.getIdToken();
+        headers.Authorization = `Bearer ${token}`;
+      }
       const payload = {
         answers: activeQuestions.map((q, i) => ({
           questionId: q.id,
@@ -176,10 +159,7 @@ export default function BlogArticleClient({
       };
       const res = await fetch(`/api/blog/${encodeURIComponent(post.slug)}/quiz/submit`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+        headers,
         body: JSON.stringify(payload),
       });
       const data = await res.json();
@@ -546,9 +526,11 @@ export default function BlogArticleClient({
                                 );
                               })}
                             </div>
-                            {expItem && expItem.explanation && (
+                            {expItem && (
                               <div style={{ marginTop: '0.5rem', fontSize: '0.76rem', color: expItem.isCorrect ? '#10b981' : '#f87171' }}>
-                                {expItem.isCorrect ? '✓ ' : '✗ '} {expItem.explanation}
+                                {expItem.isCorrect
+                                  ? `✓ ${expItem.explanation || 'Correct!'}`
+                                  : `✗ ${expItem.explanation || 'Incorrect — review the article and try again.'}`}
                               </div>
                             )}
                           </div>

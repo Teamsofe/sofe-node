@@ -26,6 +26,7 @@ export async function POST(req) {
       dailyBriefDate: body.dailyBriefDate || '',
       dailyBriefSlot: body.dailyBriefSlot || null,
       autoSchedule: Boolean(body.autoSchedule),
+      skipQuiz: Boolean(body.skipQuiz),
       conditions: body.conditions || {},
     });
 

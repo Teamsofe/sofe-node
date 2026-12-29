@@ -117,6 +117,21 @@ ${candidateText.slice(0, 8000)}
       selectedStories = parsed.stories.slice(0, 3);
     }
 
+    if (body.mode === 'discover') {
+      return NextResponse.json({
+        ok: true,
+        targetDate,
+        stories: selectedStories.map((story, idx) => ({
+          slot: idx + 1,
+          headline: story.headline,
+          summary: story.summary || '',
+          sourceName: story.sourceName || 'Verified Industry Source',
+          sourceUrl: story.sourceUrl && /^https?:\/\//i.test(story.sourceUrl) ? story.sourceUrl : '',
+          pillar: story.pillar || CONTENT_PILLARS[idx % CONTENT_PILLARS.length],
+        })),
+      });
+    }
+
     // Generate all 3 full AdSense-length daily briefs + 9-question quizzes in parallel
     const settled = await Promise.allSettled(
       selectedStories.map((story, idx) =>

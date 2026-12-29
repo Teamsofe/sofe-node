@@ -42,6 +42,8 @@ export default function AcademyAIAssistant() {
   // Quiz State
   const [selectedQuizLesson, setSelectedQuizLesson] = useState(DEFAULT_LESSONS[0]?.id || '');
   const [quizQuestions, setQuizQuestions] = useState([]);
+  const [quizToken, setQuizToken] = useState('');
+  const [gradedMap, setGradedMap] = useState({});
   const [quizLoading, setQuizLoading] = useState(false);
   const [userAnswers, setUserAnswers] = useState({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
@@ -168,6 +170,8 @@ export default function AcademyAIAssistant() {
     setQuizLoading(true);
     setQuizError('');
     setQuizQuestions([]);
+    setQuizToken('');
+    setGradedMap({});
     setUserAnswers({});
     setQuizSubmitted(false);
     setQuizScore(null);
@@ -181,6 +185,7 @@ export default function AcademyAIAssistant() {
       if (!res.ok || data.error) {
         throw new Error(data.error || 'Failed to generate quiz');
       }
+      setQuizToken(data.quiz_token || '');
       setQuizQuestions(data.questions || []);
     } catch (err) {
       setQuizError(err.message || 'Error generating quiz.');
@@ -189,45 +194,43 @@ export default function AcademyAIAssistant() {
     }
   };
 
-  // Handle Quiz Submission
+  // Handle Quiz Submission (graded strictly server-side using encrypted quiz_token)
   const handleSubmitQuiz = async (e) => {
     e.preventDefault();
     if (quizQuestions.length === 0) return;
 
-    let correctCount = 0;
-    const attempts = quizQuestions.map((q, idx) => {
-      const selected = userAnswers[idx];
-      const isCorrect = selected === q.correct_answer;
-      if (isCorrect) correctCount++;
-      return {
-        topic: q.topic,
-        correct: isCorrect,
-      };
-    });
-
-    setQuizScore({
-      correct: correctCount,
-      total: quizQuestions.length,
-      percentage: Math.round((correctCount / quizQuestions.length) * 100),
-    });
-    setQuizSubmitted(true);
-
-    // Write attempts to quiz_attempts collection via server Admin SDK
     try {
+      const answers = quizQuestions.map((q, idx) => ({
+        id: q.id || `q${idx + 1}`,
+        selected: userAnswers[idx] || '',
+      }));
       const res = await fetch('/api/quiz/result', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           student_id: studentId,
-          attempts,
+          quiz_token: quizToken,
+          answers,
         }),
       });
       const data = await res.json();
+      if (!res.ok || data.error) {
+        setQuizError(data.error || 'Could not grade quiz.');
+        return;
+      }
+      const nextMap = {};
+      (data.graded || []).forEach((item) => {
+        nextMap[item.id] = item;
+      });
+      setGradedMap(nextMap);
+      if (data.score) setQuizScore(data.score);
+      setQuizSubmitted(true);
       if (data.weakest_topics) {
         setWeakestTopics(data.weakest_topics);
       }
     } catch (err) {
       console.error('Error posting quiz results:', err);
+      setQuizError('Network error grading quiz.');
     }
   };
 
@@ -681,7 +684,8 @@ export default function AcademyAIAssistant() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginTop: '0.5rem' }}>
                       {q.options.map((opt, optIdx) => {
                         const isSelected = userAnswers[qIdx] === opt;
-                        const isCorrectAnswer = opt === q.correct_answer;
+                        const g = gradedMap[q.id || `q${qIdx + 1}`];
+                        const isCorrectAnswer = Boolean(quizSubmitted && g && opt === g.correct_answer);
                         let optionBg = isSelected ? 'rgba(20,40,255,0.2)' : 'rgba(255,255,255,0.03)';
                         let optionBorder = isSelected ? '1px solid #1428FF' : '1px solid rgba(255,255,255,0.08)';
 
@@ -724,9 +728,9 @@ export default function AcademyAIAssistant() {
                       })}
                     </div>
 
-                    {quizSubmitted && q.explanation && (
+                    {quizSubmitted && gradedMap[q.id || `q${qIdx + 1}`]?.explanation && (
                       <div style={{ marginTop: '0.75rem', fontSize: '0.74rem', color: 'rgba(200,215,240,0.8)', background: 'rgba(255,255,255,0.03)', padding: '0.5rem 0.75rem', borderRadius: 4 }}>
-                        <strong>Explanation:</strong> {q.explanation}
+                        <strong>Explanation:</strong> {gradedMap[q.id || `q${qIdx + 1}`].explanation}
                       </div>
                     )}
                   </div>

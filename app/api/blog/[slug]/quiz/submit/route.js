@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { adminDb, FieldValue } from '@/lib/firebaseAdmin';
 import { verifySignedInUser } from '@/lib/aiEditorialAdapter';
-import { getQuizForArticle } from '@/lib/sprint2Data';
+import { getQuizForArticle } from '@/lib/blogQuizServer';
 import { slugifyPost } from '@/lib/editorialData';
 
 export const dynamic = 'force-dynamic';
@@ -21,9 +21,6 @@ const SubmitSchema = z.object({
 
 export async function POST(req, { params }) {
   const user = await verifySignedInUser(req);
-  if (!user) {
-    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
-  }
 
   const slug = slugifyPost(decodeURIComponent(params?.slug || ''));
   if (!slug) {
@@ -38,13 +35,71 @@ export async function POST(req, { params }) {
   }
 
   const blogRef = adminDb.collection('blog').doc(slug);
-  const attemptRef = adminDb.collection('blog_quiz_attempts').doc(`${user.uid}_${slug}`);
-
-  const [attemptSnap, poolSnap, blogSnap] = await Promise.all([
-    attemptRef.get(),
-    blogRef.collection('quizPool').get().catch(() => null),
+  const [poolSnap, blogSnap] = await Promise.all([
+    blogRef.collection('quizPool').orderBy('order', 'asc').get().catch(() => null),
     blogRef.get(),
   ]);
+
+  // Load authoritative answer key strictly on the server
+  const keyById = new Map();
+  if (poolSnap && !poolSnap.empty) {
+    poolSnap.docs.forEach((d) => {
+      keyById.set(d.id, d.data());
+    });
+  } else {
+    const blogData = blogSnap.exists ? blogSnap.data() || {} : {};
+    getQuizForArticle({ slug, ...blogData }).forEach((q, idx) => {
+      keyById.set(`inline_${idx + 1}`, {
+        questionText: q.question || q.questionText,
+        correctIndex: q.correctIndex,
+        explanation: q.explanation || '',
+      });
+    });
+  }
+
+  const submittedMap = new Map(body.answers.map((a) => [a.questionId, a.selectedIndex]));
+
+  // Guest preview grading (does not persist attempts, never exposes answer key on failure)
+  if (!user) {
+    const gradedIds = body.answers
+      .map((a) => a.questionId)
+      .filter((qId) => keyById.has(qId))
+      .slice(0, 3);
+    if (!gradedIds.length) {
+      return NextResponse.json({ error: 'Quiz questions could not be matched. Please reload.' }, { status: 400 });
+    }
+
+    let score = 0;
+    const rawExplanations = gradedIds.map((qId) => {
+      const q = keyById.get(qId);
+      const isCorrect = Number(submittedMap.get(qId)) === Number(q.correctIndex);
+      if (isCorrect) score += 1;
+      return {
+        questionId: qId,
+        isCorrect,
+        rawExplanation: q.explanation || '',
+      };
+    });
+
+    const total = gradedIds.length;
+    const passed = score >= Math.min(2, total);
+    const explanations = rawExplanations.map((item) => ({
+      questionId: item.questionId,
+      isCorrect: item.isCorrect,
+      explanation: passed || item.isCorrect ? item.rawExplanation : '',
+    }));
+
+    return NextResponse.json({
+      ok: true,
+      score,
+      total,
+      passed,
+      explanations,
+    });
+  }
+
+  const attemptRef = adminDb.collection('blog_quiz_attempts').doc(`${user.uid}_${slug}`);
+  const attemptSnap = await attemptRef.get();
 
   if (!attemptSnap.exists) {
     return NextResponse.json({ error: 'No active quiz attempt found. Refresh questions first.' }, { status: 400 });
@@ -65,26 +120,8 @@ export async function POST(req, { params }) {
     return NextResponse.json({ error: 'Quiz questions already graded. Load fresh questions to retry.' }, { status: 400 });
   }
 
-  // Load authoritative answer key from server only
-  const keyById = new Map();
-  if (poolSnap && !poolSnap.empty) {
-    poolSnap.docs.forEach((d) => {
-      keyById.set(d.id, d.data());
-    });
-  } else {
-    const blogData = blogSnap.exists ? blogSnap.data() || {} : {};
-    getQuizForArticle({ slug, ...blogData }).forEach((q, idx) => {
-      keyById.set(`inline_${idx + 1}`, {
-        questionText: q.question,
-        correctIndex: q.correctIndex,
-        explanation: q.explanation || '',
-      });
-    });
-  }
-
-  const submittedMap = new Map(body.answers.map((a) => [a.questionId, a.selectedIndex]));
   let score = 0;
-  const explanations = [];
+  const rawExplanations = [];
 
   for (const qId of activeIds) {
     const q = keyById.get(qId);
@@ -92,17 +129,23 @@ export async function POST(req, { params }) {
     const chosen = submittedMap.get(qId);
     const isCorrect = Number(chosen) === Number(q.correctIndex);
     if (isCorrect) score += 1;
-    explanations.push({
+    rawExplanations.push({
       questionId: qId,
       isCorrect,
-      correctIndex: q.correctIndex,
-      explanation: q.explanation || '',
+      rawExplanation: q.explanation || '',
     });
   }
 
   const total = activeIds.length;
   const passed = score >= Math.min(2, total); // Strictly 2/3 pass rule
   const prevBest = Number(attempt.bestScore || 0);
+
+  // Never leak correctIndex; only reveal explanations for all questions once passed
+  const explanations = rawExplanations.map((item) => ({
+    questionId: item.questionId,
+    isCorrect: item.isCorrect,
+    explanation: passed || item.isCorrect ? item.rawExplanation : '',
+  }));
 
   await attemptRef.set(
     {
