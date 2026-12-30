@@ -620,8 +620,77 @@
   .overview-bottom-grid { grid-template-columns: 1fr; }
 }
 
+/* ── LIGHT MODE & MOBILE OVERRIDES FOR INLINE ADMIN WIDGETS ── */
+body.light #studentLifecycleDrawer {
+  background: #ffffff;
+  border-left: 1px solid rgba(15, 23, 42, 0.12);
+  box-shadow: -14px 0 45px rgba(15, 23, 42, 0.18);
+}
+body.light #studentLifecycleDrawerOverlay {
+  background: rgba(15, 23, 42, 0.48);
+}
+body.light .sld-header {
+  background: linear-gradient(180deg, rgba(20, 40, 255, 0.06) 0%, #ffffff 100%);
+}
+body.light .sld-tabs {
+  background: #f8fafc;
+}
+body.light .sld-tab-btn.active {
+  color: #1428FF;
+  background: rgba(20, 40, 255, 0.08);
+}
+body.light .sld-kpi-card {
+  background: #f8fafc;
+}
+body.light .stalled-pill {
+  background: #f1f5f9;
+  color: #475569;
+  border-color: rgba(15, 23, 42, 0.12);
+}
+body.light .stalled-pill:hover {
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.28);
+}
+body.light .x-range-pills {
+  background: #e8eef8;
+  border-color: rgba(15, 23, 42, 0.12);
+}
+body.light .x-range-pill.active {
+  background: #0f172a;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+}
+body.light .x-chart-bars {
+  border-bottom-color: rgba(15, 23, 42, 0.14);
+  background-image: linear-gradient(to top, rgba(15, 23, 42, 0.06) 1px, transparent 1px);
+}
+body.light .x-hbar-track {
+  background: rgba(15, 23, 42, 0.08);
+}
+body.light .x-donut-hole {
+  background: #ffffff;
+}
+body.light .x-hm-cell {
+  background: rgba(29, 155, 240, 0.12);
+}
+body.light .mob-banner-card,
+body.light .mob-grid-card,
+body.light .mob-search-wrap input {
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+}
+@media (max-width: 768px) {
+  #studentLifecycleDrawer {
+    width: 100vw;
+    max-width: 100vw;
+  }
+  .sld-header, .sld-body {
+    padding: 1rem;
+  }
+}
+
 </style></head>
 <body>
+<script>(function(){try{if(localStorage.getItem('sofe_theme')==='light'){document.body.classList.add('light');}}catch(e){}})();</script>
 
 <!-- SIDEBAR -->
 <aside class="sidebar" id="sidebar">
@@ -663,8 +732,11 @@
       <span class="topbar-title" id="topbarTitle">Admin Dashboard</span>
     </div>
     <div class="topbar-right">
+      <button type="button" id="adminThemeToggle" class="theme-toggle-btn" onclick="toggleAdminTheme()" title="Switch to Light Mode" aria-label="Toggle Light/Dark Mode">
+        <i class="fa-solid fa-sun" aria-hidden="true"></i>
+      </button>
       <a href="/dashboard" class="btn btn-primary btn-sm" onclick="if(window.top){window.top.location.href='/dashboard';return false;}" style="background:linear-gradient(135deg,#FF8A00,#E07800);border:none;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:0.4rem;padding:0.4rem 0.85rem;border-radius:6px;text-decoration:none;font-size:0.75rem;box-shadow:0 2px 10px rgba(255,138,0,0.3);cursor:pointer;">
-        <i class="fa-solid fa-graduation-cap"></i> <span>User Dashboard</span> <i class="fa-solid fa-arrow-right"></i>
+        <i class="fa-solid fa-graduation-cap"></i> <span class="topbar-user-dash-label">User Dashboard</span> <i class="fa-solid fa-arrow-right"></i>
       </a>
       <span class="topbar-role-badge" id="topbarRoleBadge">—</span>
       <div class="topbar-avatar" id="adminAvatar">A</div>
@@ -698,6 +770,7 @@
       <div><div class="section-title">Overview</div><div class="section-sub" id="overviewDate"></div></div>
       <div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;">
         <div class="x-range-pills" id="overviewRangePills" role="group" aria-label="Growth window">
+          <button type="button" class="x-range-pill" onclick="setOverviewRange('1d', this)">1D</button>
           <button type="button" class="x-range-pill active" onclick="setOverviewRange('7d', this)">7D</button>
           <button type="button" class="x-range-pill" onclick="setOverviewRange('28d', this)">28D</button>
           <button type="button" class="x-range-pill" onclick="setOverviewRange('3m', this)">3M</button>
@@ -833,7 +906,7 @@
           <!-- Month / Season Selector -->
           <div style="display: flex; align-items: center; gap: 0.4rem; background: rgba(8,14,26,0.8); border: 1px solid rgba(255,184,0,0.4); border-radius: 6px; padding: 0.25rem 0.6rem;">
             <span style="font-size: 0.72rem; color: #FFB800; font-weight: 800;"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> Month:</span>
-            <select id="podiumMonthSelect" onchange="renderPodiumWinners(this.value)" style="background: transparent; border: none; color: #fff; font-size: 0.74rem; font-weight: 700; cursor: pointer; outline: none;"></select>
+            <select id="podiumMonthSelect" onchange="renderPodiumWinners(this.value)" style="background: transparent; border: none; color: var(--white); font-size: 0.74rem; font-weight: 700; cursor: pointer; outline: none;"></select>
           </div>
           <button class="btn btn-ghost btn-sm" onclick="if(window.showPanel) window.showPanel('payments', document.querySelector('[data-panel=\'payments\']')); if(window.switchPayTab) switchPayTab('rewards', document.getElementById('payTabBtnRewards'));" style="border: 1px solid rgba(16,185,129,0.4); color: #10b981;">
             <i class="fa-solid fa-scroll" aria-hidden="true"></i> Financial Rewards Log &rarr;
@@ -914,7 +987,7 @@
       </div>
     </div>
     <div id="course-tab-modules" style="display:none;">
-      <div style="display:grid;grid-template-columns:300px 1fr;gap:1.2rem;">
+      <div class="admin-split-2col" style="display:grid;grid-template-columns:300px 1fr;gap:1.2rem;">
 
         <!-- LEFT: Course → Module selector -->
         <div>
@@ -1115,7 +1188,7 @@
       <div class="modal-body" style="padding:1.5rem;">
 
         <!-- Student & Payment Info -->
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.5rem;">
+        <div class="admin-split-2col" style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.5rem;">
           <div>
             <div style="font-size:.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.3rem;">Student</div>
             <div id="prStudentName" style="font-weight:700;font-size:.95rem;">—</div>
@@ -1146,7 +1219,7 @@
         <!-- Receipt Image -->
         <div style="margin-bottom:1.2rem;">
           <div style="font-size:.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.6rem;">Payment Receipt</div>
-          <div id="prReceiptWrap" style="background:#0a0a0a;border:1px solid var(--border);border-radius:10px;min-height:160px;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+          <div id="prReceiptWrap" style="background:var(--deep);border:1px solid var(--border);border-radius:10px;min-height:160px;display:flex;align-items:center;justify-content:center;overflow:hidden;">
             <div id="prReceiptLoading" style="color:var(--muted);font-size:.8rem;">Loading receipt…</div>
             <img id="prReceiptImg" src="" alt="Payment Receipt" style="display:none;max-width:100%;max-height:360px;object-fit:contain;cursor:zoom-in;" onclick="window.open(this.src,'_blank')" title="Click to open full size" />
             <div id="prReceiptNone" style="display:none;color:var(--muted);font-size:.8rem;text-align:center;padding:2rem;">
@@ -1528,7 +1601,7 @@
               Platform-wide completion breakdown across all enrolled students, published courses, and active cohorts. Click any tier below to filter the student list.
             </div>
           </div>
-          <div style="display:flex;align-items:center;gap:1.2rem;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:8px;padding:.5rem 1rem;">
+          <div style="display:flex;align-items:center;gap:1.2rem;background:var(--deep);border:1px solid var(--border);border-radius:8px;padding:.5rem 1rem;">
             <div style="text-align:right;">
               <div style="font-size:.6rem;text-transform:uppercase;color:var(--muted);font-weight:700;">Total Enrolled</div>
               <div style="font-size:1.15rem;font-weight:800;color:var(--white);" id="generalProgressTotalCount">—</div>
@@ -1548,7 +1621,7 @@
 
         <!-- Macro Segmented Bar (Proportional Progress Spectrum) -->
         <div style="margin-bottom:1.1rem;">
-          <div id="generalProgressBarSpectrum" style="height:14px;background:rgba(255,255,255,0.06);border-radius:50px;overflow:hidden;display:flex;width:100%;box-shadow:inset 0 1px 3px rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.05);">
+          <div id="generalProgressBarSpectrum" style="height:14px;background:var(--border);border-radius:50px;overflow:hidden;display:flex;width:100%;box-shadow:inset 0 1px 3px rgba(0,0,0,0.18);border:1px solid var(--border);">
             <!-- Rendered dynamically as proportional colored segments -->
           </div>
         </div>
@@ -1760,10 +1833,10 @@
         </div>
 
         <div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;">
-          <select id="stalledCourseFilter" class="form-select" onchange="applyStalledFilters()" style="background:rgba(255,255,255,0.05);border:1px solid var(--border);color:var(--white);border-radius:6px;padding:.35rem .65rem;font-size:.75rem;">
+          <select id="stalledCourseFilter" class="form-select" onchange="applyStalledFilters()" style="background:var(--deep);border:1px solid var(--border);color:var(--white);border-radius:6px;padding:.35rem .65rem;font-size:.75rem;">
             <option value="all">All Stalled Courses</option>
           </select>
-          <input id="stalledSearchInput" class="form-input" placeholder="🔍 Search name, email, Sofian ID…" oninput="applyStalledFilters()" style="background:rgba(255,255,255,0.05);border:1px solid var(--border);color:var(--white);border-radius:6px;padding:.35rem .65rem;font-size:.75rem;min-width:200px;" />
+          <input id="stalledSearchInput" class="form-input" placeholder="🔍 Search name, email, Sofian ID…" oninput="applyStalledFilters()" style="background:var(--deep);border:1px solid var(--border);color:var(--white);border-radius:6px;padding:.35rem .65rem;font-size:.75rem;min-width:200px;" />
         </div>
       </div>
 
@@ -2128,7 +2201,7 @@
         </div>
         <div class="modal-body" style="display:flex;flex-direction:column;gap:.9rem;">
           <input type="hidden" id="markPaidRequestId" />
-          <div id="markPaidSummaryBox" style="background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:8px;padding:.8rem;font-size:.78rem;line-height:1.5;"></div>
+          <div id="markPaidSummaryBox" style="background:var(--deep);border:1px solid var(--border);border-radius:8px;padding:.8rem;font-size:.78rem;line-height:1.5;"></div>
           <div class="form-group">
             <label class="form-label">Upload Payment Receipt / Screenshot (Image or PDF)</label>
             <input type="file" class="form-input" id="payoutProofFile" accept="image/*,application/pdf" />
@@ -2164,7 +2237,7 @@
 
     <!-- AWARD XP TAB -->
     <div id="xp-tab-award">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;align-items:start;">
+      <div class="admin-split-2col" style="display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;align-items:start;">
         <!-- Award / deduct form -->
         <div class="card">
           <div class="card-title">Award or deduct XP</div>
@@ -2335,7 +2408,7 @@
         </select>
         <span id="lbPeriodMeta" style="font-size:.68rem;color:var(--muted);"></span>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 280px;gap:1.2rem;align-items:start;">
+      <div class="admin-split-2col" style="display:grid;grid-template-columns:1fr 280px;gap:1.2rem;align-items:start;">
         <div>
           <div class="table-wrap">
             <div class="table-head">
@@ -2380,6 +2453,7 @@
 
     <div class="sub-tabs" id="blogSubTabs">
       <button class="sub-tab active" onclick="switchBlogTab('articles',this)">Articles &amp; SEO Gate</button>
+      <button class="sub-tab" onclick="switchBlogTab('analytics',this)">Analytics &amp; Reports</button>
       <button class="sub-tab" onclick="switchBlogTab('news',this)">Daily News Desk</button>
       <button class="sub-tab" onclick="switchBlogTab('glossary',this)">Word of the Day</button>
       <button class="sub-tab" onclick="switchBlogTab('social',this)">Social Studio</button>
@@ -3047,6 +3121,123 @@
         </div>
       </div>
     </div>
+
+    <div id="blog-tab-analytics" style="display:none;">
+      <div class="section-header" style="margin-bottom:1rem;">
+        <div>
+          <div style="font-size:.95rem;font-weight:800;color:var(--white);">Blog Performance &amp; Reporting</div>
+          <div class="section-sub" id="baRangeSubtitle">Track article reach, quiz pass rates, Daily +2 XP claims &amp; export stakeholder reports</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;">
+          <div class="x-range-pills" id="blogAnalyticsRangePills" role="group" aria-label="Blog analytics window">
+            <button type="button" class="x-range-pill" onclick="setBlogAnalyticsRange('1d', this)">1D</button>
+            <button type="button" class="x-range-pill active" onclick="setBlogAnalyticsRange('7d', this)">7D</button>
+            <button type="button" class="x-range-pill" onclick="setBlogAnalyticsRange('28d', this)">28D</button>
+            <button type="button" class="x-range-pill" onclick="setBlogAnalyticsRange('3m', this)">3M</button>
+            <button type="button" class="x-range-pill" onclick="setBlogAnalyticsRange('all', this)">All</button>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="loadBlogAnalytics()"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="copyBlogPerformanceReport()"><i class="fa-regular fa-copy" aria-hidden="true"></i> Copy Report</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="exportBlogAnalyticsCsv()"><i class="fa-solid fa-file-csv" aria-hidden="true"></i> Export CSV</button>
+        </div>
+      </div>
+
+      <div class="stats-grid" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:1rem;">
+        <div class="stat-card blue">
+          <div class="stat-label">Blog Views</div>
+          <div class="stat-num-row"><div class="stat-num" id="baViews">—</div><span class="x-kpi-delta flat" id="baViewsDelta"></span></div>
+          <div class="stat-sub" id="baViewsSub">Today: — · All-time: —</div>
+        </div>
+        <div class="stat-card green">
+          <div class="stat-label">Published &amp; SEO</div>
+          <div class="stat-num-row"><div class="stat-num" id="baPublished">—</div></div>
+          <div class="stat-sub" id="baPublishedSub">—/25 &gt;=600w AdSense · — drafts</div>
+        </div>
+        <div class="stat-card orange">
+          <div class="stat-label">Quiz Pass Rate</div>
+          <div class="stat-num-row"><div class="stat-num" id="baQuizRate">—</div></div>
+          <div class="stat-sub" id="baQuizSub">—/— passed · — Daily XP claims</div>
+        </div>
+        <div class="stat-card purple">
+          <div class="stat-label">Glossary &amp; Subs</div>
+          <div class="stat-num-row"><div class="stat-num" id="baGlossaryViews">—</div></div>
+          <div class="stat-sub" id="baSubsSub">— subscribers (+— in window)</div>
+        </div>
+      </div>
+
+      <div class="x-charts-row" style="margin-bottom:1rem;">
+        <div class="x-chart-card">
+          <div class="x-chart-head">
+            <div class="x-chart-title"><i class="fa-solid fa-chart-column" style="color:#1d9bf0;" aria-hidden="true"></i> Blog &amp; Glossary Views Trend</div>
+            <div class="x-chart-legend">
+              <span><i class="x-legend-dot" style="background:#1d9bf0;"></i>Blog</span>
+              <span><i class="x-legend-dot" style="background:#00ba7c;"></i>Glossary</span>
+              <span id="baTrendDelta" class="x-kpi-delta flat"></span>
+            </div>
+          </div>
+          <div class="x-chart-plot">
+            <div class="x-chart-yaxis" id="baTrendY"><span>—</span><span>0</span></div>
+            <div class="x-chart-bars-wrap">
+              <div class="x-chart-bars" id="baTrendBars"></div>
+              <div class="x-chart-xaxis" id="baTrendX"><span>—</span><span>Today</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="x-chart-card">
+          <div class="x-chart-head">
+            <div class="x-chart-title"><i class="fa-solid fa-layer-group" style="color:#FF8A00;" aria-hidden="true"></i> Category Performance</div>
+            <div class="x-chart-legend" id="baDeviceSummary" style="font-size:.66rem;color:var(--muted);"></div>
+          </div>
+          <div id="baCategoryBars" style="display:flex;flex-direction:column;gap:.55rem;padding-top:.25rem;">
+            <div style="font-size:.74rem;color:var(--muted);">Loading category metrics…</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:1rem;padding:.9rem 1.1rem;">
+        <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:.6rem;">Performance by Article Format</div>
+        <div id="baFormatCards" style="display:flex;flex-wrap:wrap;gap:.6rem;">
+          <span style="font-size:.74rem;color:var(--muted);">Loading format breakdown…</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.65rem;margin-bottom:.85rem;">
+          <div class="card-title" style="margin-bottom:0;">Per-Post Performance Leaderboard</div>
+          <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;">
+            <input class="search-input" id="baPostSearch" placeholder="Search title, slug or author…" oninput="renderBlogAnalyticsTable()" style="max-width:220px;" />
+            <select class="form-select" id="baPostSort" onchange="renderBlogAnalyticsTable()" style="width:auto;min-width:155px;font-size:.76rem;">
+              <option value="periodViews">Sort: Period Views</option>
+              <option value="allTimeViews">Sort: All-Time Views</option>
+              <option value="quizPassRate">Sort: Quiz Pass Rate</option>
+              <option value="xpClaims">Sort: Daily XP Claims</option>
+              <option value="wordCount">Sort: Word Count</option>
+              <option value="newest">Sort: Newest</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap" style="margin-bottom:0;">
+          <table>
+            <thead>
+              <tr>
+                <th>Article &amp; Author</th>
+                <th>Category / Format</th>
+                <th style="text-align:right;">Period Views</th>
+                <th style="text-align:right;">All-Time</th>
+                <th style="text-align:right;">Quiz Pass</th>
+                <th style="text-align:right;">XP Claims</th>
+                <th>SEO / Words</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="baPostsTable">
+              <tr><td colspan="8"><div class="empty-state"><div class="empty-state-text">Open this tab or click Refresh to load live blog performance metrics…</div></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- ═══ SETTINGS ═══ -->
@@ -3372,7 +3563,7 @@
     <div class="section-header">
       <div><div class="section-title">Notifications</div><div class="section-sub">Send announcements to students</div></div>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 360px;gap:1.2rem;align-items:start;">
+    <div class="admin-split-2col" style="display:grid;grid-template-columns:1fr 360px;gap:1.2rem;align-items:start;">
 
       <!-- Send form -->
       <div class="card">
@@ -4243,11 +4434,11 @@
       <input type="hidden" id="editAdminUid" />
       <div class="form-group" style="margin-bottom:.75rem;">
         <label class="form-label">Admin Name</label>
-        <input class="form-input" id="editAdminName" readonly style="opacity:0.8;background:rgba(255,255,255,0.03);" />
+        <input class="form-input" id="editAdminName" readonly style="opacity:0.8;background:var(--deep);" />
       </div>
       <div class="form-group" style="margin-bottom:.75rem;">
         <label class="form-label">Email address</label>
-        <input class="form-input" id="editAdminEmail" readonly style="opacity:0.8;background:rgba(255,255,255,0.03);" />
+        <input class="form-input" id="editAdminEmail" readonly style="opacity:0.8;background:var(--deep);" />
       </div>
       <div class="form-group">
         <label class="form-label">Admin role privilege</label>
@@ -4364,35 +4555,35 @@
       <div class="form-group full" style="margin-bottom:.85rem;">
         <label class="form-label">Who can participate?</label>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:0.5rem;margin-top:0.5rem;">
-          <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
+          <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:var(--deep);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
             <input type="checkbox" id="trackAll" onchange="toggleAllTracks(this)" checked style="width:16px;height:16px;cursor:pointer;"/>
             <span style="font-size:0.8rem;font-weight:600;color:var(--orange);"><i class="fa-solid fa-globe" aria-hidden="true"></i> Open to All</span>
           </label>
-          <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
+          <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:var(--deep);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
             <input type="checkbox" class="track-checkbox" value="Development" disabled style="width:16px;height:16px;cursor:pointer;"/>
             <span style="font-size:0.8rem;"><i class="fa-solid fa-laptop-code" aria-hidden="true"></i> Development</span>
           </label>
-          <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
+          <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:var(--deep);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
             <input type="checkbox" class="track-checkbox" value="Data & Security" disabled style="width:16px;height:16px;cursor:pointer;"/>
             <span style="font-size:0.8rem;"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> Data & Security</span>
           </label>
-          <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
+          <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:var(--deep);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
             <input type="checkbox" class="track-checkbox" value="AI & Automation" disabled style="width:16px;height:16px;cursor:pointer;"/>
             <span style="font-size:0.8rem;"><i class="fa-solid fa-robot" aria-hidden="true"></i> AI & Automation</span>
           </label>
-          <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
+          <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:var(--deep);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
             <input type="checkbox" class="track-checkbox" value="Design" disabled style="width:16px;height:16px;cursor:pointer;"/>
             <span style="font-size:0.8rem;"><i class="fa-solid fa-palette" aria-hidden="true"></i> Design</span>
           </label>
-          <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
+          <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:var(--deep);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
             <input type="checkbox" class="track-checkbox" value="Management" disabled style="width:16px;height:16px;cursor:pointer;"/>
             <span style="font-size:0.8rem;"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Management</span>
           </label>
-          <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
+          <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:var(--deep);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
             <input type="checkbox" class="track-checkbox" value="Growth & Media" disabled style="width:16px;height:16px;cursor:pointer;"/>
             <span style="font-size:0.8rem;"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Growth & Media</span>
           </label>
-          <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
+          <label style="display:flex;align-items:center;gap:0.5rem;padding:0.5rem;background:var(--deep);border:1px solid var(--border);border-radius:6px;cursor:pointer;">
             <input type="checkbox" class="track-checkbox" value="Trading" disabled style="width:16px;height:16px;cursor:pointer;"/>
             <span style="font-size:0.8rem;"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Trading</span>
           </label>
@@ -4554,7 +4745,7 @@
       <div style="display:flex;align-items:center;gap:.35rem;font-size:.65rem;font-weight:700;color:var(--orange);letter-spacing:.08em;text-transform:uppercase;">
         <span><i class="fa-solid fa-user" aria-hidden="true"></i></span> <span>STUDENT LIFECYCLE &amp; AUDIT TRAIL</span>
       </div>
-      <button onclick="closeStudentLifecycleDrawer()" style="background:rgba(255,255,255,0.08);border:1px solid var(--border);color:var(--muted);width:28px;height:28px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:1rem;line-height:1;transition:all .15s ease;" onmouseover="this.style.color='#fff';this.style.background='rgba(255,255,255,0.15)'" onmouseout="this.style.color='var(--muted)';this.style.background='rgba(255,255,255,0.08)'">✕</button>
+      <button onclick="closeStudentLifecycleDrawer()" style="background:var(--border);border:1px solid var(--border);color:var(--muted);width:28px;height:28px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:1rem;line-height:1;transition:all .15s ease;">✕</button>
     </div>
 
     <!-- Student Identity Profile Card -->
@@ -4734,6 +4925,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Load dashboard immediately using role stored during login
   // Firebase module below will verify auth in background and redirect if invalid
+  syncAdminThemeIcon();
   const savedRole = sessionStorage.getItem('admin_role') || 'super_admin';
   initDashboard(savedRole);
 });
@@ -4832,10 +5024,18 @@ function buildMobileGrid(allowedPanels, searchQuery = '') {
     </div>`;
   });
 
-  if (!q || 'user dashboard logout portal'.includes(q)) {
+  if (!q || 'user dashboard logout portal theme light dark mode'.includes(q)) {
+    const isLight = document.body.classList.contains('light');
     html += `<div class="mob-section-group">
       <div class="mob-section-head"><i class="fa-solid fa-compass"></i><span>Portal &amp; Account</span></div>
       <div class="mob-action-grid">
+        <button type="button" class="mob-grid-card" onclick="toggleAdminTheme()">
+          <div class="mob-grid-icon" style="background:${isLight ? 'rgba(20,40,255,0.12);color:#1428FF;' : 'rgba(255,184,0,0.16);color:#FFB800;'}"><i class="fa-solid ${isLight ? 'fa-moon' : 'fa-sun'}"></i></div>
+          <div>
+            <div class="mob-grid-title">${isLight ? 'Dark Mode' : 'Light Mode'}</div>
+            <div class="mob-grid-desc">Switch panel appearance</div>
+          </div>
+        </button>
         <a href="/dashboard" class="mob-grid-card" onclick="if(window.top){window.top.location.href='/dashboard';return false;}">
           <div class="mob-grid-icon" style="background:rgba(255,138,0,0.16);color:#FF8A00;"><i class="fa-solid fa-graduation-cap"></i></div>
           <div>
@@ -4930,6 +5130,36 @@ function toggleSidebar() {
   document.getElementById('sbToggle').textContent = sidebarOpen ? '‹' : '›';
 }
 
+function syncAdminThemeIcon() {
+  const btn = document.getElementById('adminThemeToggle');
+  const isLight = document.body.classList.contains('light');
+  if (btn) {
+    btn.innerHTML = isLight
+      ? '<i class="fa-solid fa-moon" aria-hidden="true"></i>'
+      : '<i class="fa-solid fa-sun" aria-hidden="true"></i>';
+    btn.title = isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode';
+  }
+}
+
+window.toggleAdminTheme = function() {
+  const isLight = document.body.classList.toggle('light');
+  try { localStorage.setItem('sofe_theme', isLight ? 'light' : 'dark'); } catch (_) {}
+  syncAdminThemeIcon();
+  if (ROLES[currentRole]?.panels) {
+    buildMobileGrid(ROLES[currentRole].panels, document.getElementById('mobAdminSearch')?.value || '');
+  }
+};
+
+window.addEventListener('storage', (e) => {
+  if (e.key === 'sofe_theme') {
+    document.body.classList.toggle('light', e.newValue === 'light');
+    syncAdminThemeIcon();
+    if (ROLES[currentRole]?.panels) {
+      buildMobileGrid(ROLES[currentRole].panels, document.getElementById('mobAdminSearch')?.value || '');
+    }
+  }
+});
+
 // ════════════════════════════════════════════════════
 // DATA LOADERS (stub — wire to Firebase)
 // ════════════════════════════════════════════════════
@@ -4965,8 +5195,8 @@ function renderOverviewAnalytics(range) {
   overviewRange = range || overviewRange || '7d';
   const { students, enrols, allPayments, apps, xpLogDates, dailyAnalytics = [], verifiedCount, validatedCount, activeUidsSize } = overviewCache;
   const now = new Date();
-  const days = overviewRange === '7d' ? 7 : overviewRange === '28d' ? 28 : overviewRange === '3m' ? 84 : 180;
-  const buckets = overviewRange === '7d' ? 7 : overviewRange === '28d' ? 7 : overviewRange === '3m' ? 12 : 6;
+  const days = overviewRange === '1d' ? 1 : overviewRange === '7d' ? 7 : overviewRange === '28d' ? 28 : overviewRange === '3m' ? 84 : 180;
+  const buckets = overviewRange === '1d' ? 6 : overviewRange === '7d' ? 7 : overviewRange === '28d' ? 7 : overviewRange === '3m' ? 12 : 6;
   const bucketMs = (days * 86400000) / buckets;
   const winEnd = now.getTime();
   const winStart = winEnd - days * 86400000;
@@ -5034,7 +5264,9 @@ function renderOverviewAnalytics(range) {
     if (idx >= 0 && idx < buckets) paySeries[idx]++;
   });
 
-  const fmtAxisDate = (ms) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const fmtAxisDate = (ms) => overviewRange === '1d'
+    ? new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+    : new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   const maxSign = Math.max(1, ...signSeries);
   const signYEl = document.getElementById('signupChartY');
   const signXEl = document.getElementById('signupChartX');
@@ -5142,16 +5374,20 @@ function renderOverviewAnalytics(range) {
 
   // Daily Page Visits Chart + Top Pages Breakdown (from daily_analytics collection)
   const watToday = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
-  const todayDoc = dailyAnalytics.find(d => d.date === watToday) || {};
+  const watYesterday = new Date(Date.now() + 3600000 - 86400000).toISOString().slice(0, 10);
+  const todayDoc = dailyAnalytics.find(d => (d.date || d.id) === watToday) || {};
+  const yesterdayDoc = dailyAnalytics.find(d => (d.date || d.id) === watYesterday) || {};
   const todayViews = Number(todayDoc.total_views || 0);
   const todayUnique = Number(todayDoc.unique_visitors || 0);
+  const yesterdayViews = Number(yesterdayDoc.total_views || 0);
+  const yesterdayUnique = Number(yesterdayDoc.unique_visitors || 0);
   const visitsTodayEl = document.getElementById('statDailyVisits');
   const uniqueTodayEl = document.getElementById('statUniqueToday');
   if (visitsTodayEl) visitsTodayEl.textContent = todayViews.toLocaleString('en-NG');
   if (uniqueTodayEl) uniqueTodayEl.textContent = todayUnique.toLocaleString('en-NG');
 
-  const viewsSeries = Array(buckets).fill(0);
-  const uniqSeries = Array(buckets).fill(0);
+  let viewsSeries = Array(buckets).fill(0);
+  let uniqSeries = Array(buckets).fill(0);
   const pageTotals = {};
   const pageLabels = {};
   let periodViews = 0;
@@ -5159,29 +5395,45 @@ function renderOverviewAnalytics(range) {
   let mobViews = 0;
   let deskViews = 0;
 
-  dailyAnalytics.forEach(doc => {
-    const dtStr = doc.date || doc.id;
-    if (!dtStr) return;
-    const ms = new Date(dtStr + 'T12:00:00Z').getTime();
-    if (isNaN(ms)) return;
-    const tv = Number(doc.total_views || 0);
-    const uv = Number(doc.unique_visitors || 0);
-    if (ms >= prevStart && ms < winStart) prevPeriodViews += tv;
-    if (ms >= winStart && ms <= winEnd) {
-      periodViews += tv;
-      mobViews += Number(doc.devices?.mobile || 0);
-      deskViews += Number(doc.devices?.desktop || 0);
-      const idx = Math.min(buckets - 1, Math.max(0, Math.floor((ms - winStart) / bucketMs)));
-      viewsSeries[idx] += tv;
-      uniqSeries[idx] += uv;
-      const pMap = doc.pages || {};
-      const lblMap = doc.page_paths || {};
-      Object.entries(pMap).forEach(([k, v]) => {
-        pageTotals[k] = (pageTotals[k] || 0) + Number(v || 0);
-        if (!pageLabels[k]) pageLabels[k] = lblMap[k] || (k === 'home' ? '/' : '/' + k.replace(/__/g, '/'));
-      });
-    }
-  });
+  if (overviewRange === '1d') {
+    periodViews = todayViews;
+    prevPeriodViews = yesterdayViews;
+    mobViews = Number(todayDoc.devices?.mobile || 0);
+    deskViews = Number(todayDoc.devices?.desktop || 0);
+    const pMap = todayDoc.pages || {};
+    const lblMap = todayDoc.page_paths || {};
+    Object.entries(pMap).forEach(([k, v]) => {
+      pageTotals[k] = Number(v || 0);
+      pageLabels[k] = lblMap[k] || (k === 'home' ? '/' : '/' + k.replace(/__/g, '/'));
+    });
+    viewsSeries = [yesterdayViews, todayViews];
+    uniqSeries = [yesterdayUnique, todayUnique];
+  } else {
+    const winStartWat = new Date(Date.now() + 3600000 - (days - 1) * 86400000).toISOString().slice(0, 10);
+    const prevStartWat = new Date(Date.now() + 3600000 - (days * 2 - 1) * 86400000).toISOString().slice(0, 10);
+    dailyAnalytics.forEach(doc => {
+      const dtStr = doc.date || doc.id;
+      if (!dtStr || !/^\d{4}-\d{2}-\d{2}$/.test(dtStr)) return;
+      const ms = new Date(dtStr + 'T12:00:00Z').getTime();
+      const tv = Number(doc.total_views || 0);
+      const uv = Number(doc.unique_visitors || 0);
+      if (dtStr >= prevStartWat && dtStr < winStartWat) prevPeriodViews += tv;
+      if (dtStr >= winStartWat && dtStr <= watToday) {
+        periodViews += tv;
+        mobViews += Number(doc.devices?.mobile || 0);
+        deskViews += Number(doc.devices?.desktop || 0);
+        const idx = Math.min(buckets - 1, Math.max(0, Math.floor((ms - new Date(winStartWat + 'T00:00:00Z').getTime()) / bucketMs)));
+        viewsSeries[idx] += tv;
+        uniqSeries[idx] += uv;
+        const pMap = doc.pages || {};
+        const lblMap = doc.page_paths || {};
+        Object.entries(pMap).forEach(([k, v]) => {
+          pageTotals[k] = (pageTotals[k] || 0) + Number(v || 0);
+          if (!pageLabels[k]) pageLabels[k] = lblMap[k] || (k === 'home' ? '/' : '/' + k.replace(/__/g, '/'));
+        });
+      }
+    });
+  }
 
   const periodVisitsEl = document.getElementById('statPeriodVisits');
   if (periodVisitsEl) periodVisitsEl.textContent = periodViews.toLocaleString('en-NG');
@@ -5192,13 +5444,19 @@ function renderOverviewAnalytics(range) {
   const visXEl = document.getElementById('visitsChartX');
   const visBarsEl = document.getElementById('visitsChartBars');
   if (visYEl) visYEl.innerHTML = `<span>${maxVis}</span><span>${Math.round(maxVis / 2)}</span><span>0</span>`;
-  if (visXEl) visXEl.innerHTML = `<span>${fmtAxisDate(winStart)}</span><span>${fmtAxisDate((winStart + winEnd) / 2)}</span><span>${fmtAxisDate(winEnd)}</span>`;
+  if (visXEl) {
+    visXEl.innerHTML = overviewRange === '1d'
+      ? `<span>Yesterday</span><span>Today</span>`
+      : `<span>${fmtAxisDate(winStart)}</span><span>${fmtAxisDate((winStart + winEnd) / 2)}</span><span>${fmtAxisDate(winEnd)}</span>`;
+  }
   if (visBarsEl) {
     visBarsEl.innerHTML = viewsSeries.map((vVal, i) => {
       const uVal = uniqSeries[i];
       const vH = vVal === 0 ? 3 : Math.max(10, Math.round((vVal / maxVis) * 100));
       const uH = uVal === 0 ? 3 : Math.max(10, Math.round((uVal / maxVis) * 100));
-      const label = `${fmtAxisDate(winStart + i * bucketMs)} — ${vVal} views, ${uVal} unique`;
+      const label = overviewRange === '1d'
+        ? `${i === 0 ? 'Yesterday' : 'Today'} — ${vVal} views, ${uVal} unique`
+        : `${fmtAxisDate(winStart + i * bucketMs)} — ${vVal} views, ${uVal} unique`;
       return `<div class="x-bar-col" title="${label}">
         <div class="x-bar x-bar-primary" style="height:${vH}%;opacity:${vVal === 0 ? 0.18 : 1};"></div>
         <div class="x-bar x-bar-secondary" style="height:${uH}%;opacity:${uVal === 0 ? 0.18 : 1};"></div>
@@ -9728,7 +9986,7 @@ function slugifyAdminPost(v) {
 }
 
 window.switchBlogTab = function(tab, el, opts) {
-  ['articles','news','glossary','social','directory','merchandising','newsletter'].forEach(t => {
+  ['articles','analytics','news','glossary','social','directory','merchandising','newsletter'].forEach(t => {
     const node = document.getElementById('blog-tab-' + t);
     if (node) node.style.display = 'none';
   });
@@ -9739,12 +9997,273 @@ window.switchBlogTab = function(tab, el, opts) {
   if (tab === 'articles' && !(opts && opts.keepEditor)) {
     closeBlogEditor();
   }
+  if (tab === 'analytics' && typeof window.loadBlogAnalytics === 'function') window.loadBlogAnalytics();
   if (tab === 'merchandising' && typeof window.loadMerchandisingConfig === 'function') window.loadMerchandisingConfig();
   if (tab === 'news' && typeof window.loadNewsIntake === 'function') window.loadNewsIntake();
   if (tab === 'glossary' && typeof window.loadAdminGlossary === 'function') window.loadAdminGlossary();
   if (tab === 'social' && typeof window.initSocialStudio === 'function') window.initSocialStudio();
   if (tab === 'directory' && typeof window.loadAdminDirectory === 'function') window.loadAdminDirectory();
   if (tab === 'newsletter' && typeof window.loadNewsletterDigest === 'function') window.loadNewsletterDigest();
+};
+
+// ── BLOG ANALYTICS & PERFORMANCE REPORTING ───────────────────────────────────
+window._blogAnalyticsRange = '7d';
+window._blogAnalyticsCache = null;
+
+window.setBlogAnalyticsRange = function(range, el) {
+  window._blogAnalyticsRange = range || '7d';
+  document.querySelectorAll('#blogAnalyticsRangePills .x-range-pill').forEach(p => p.classList.remove('active'));
+  if (el) el.classList.add('active');
+  window.loadBlogAnalytics(window._blogAnalyticsRange);
+};
+
+window.loadBlogAnalytics = async function(explicitRange) {
+  const range = explicitRange || window._blogAnalyticsRange || '7d';
+  window._blogAnalyticsRange = range;
+  const tbody = document.getElementById('baPostsTable');
+  if (tbody && !window._blogAnalyticsCache) {
+    tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><div class="empty-state-text">Loading blog performance metrics…</div></div></td></tr>';
+  }
+  try {
+    const token = await window._auth?.currentUser?.getIdToken?.();
+    const res = await fetch(`/api/admin/blog-analytics?range=${encodeURIComponent(range)}`, {
+      headers: { Authorization: 'Bearer ' + (token || '') },
+    });
+    const data = await parseAdminJsonResponse(res);
+    if (!res.ok || data.__nonJson) throw new Error(data.error || 'Could not load blog analytics');
+    window._blogAnalyticsCache = data;
+    renderBlogAnalyticsDashboard(data);
+  } catch (err) {
+    if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="8" style="color:var(--red);padding:1rem;font-size:.8rem;">Could not load blog analytics: ${_socEsc(err.message)}</td></tr>`;
+    }
+    showToast('Blog analytics error: ' + err.message, 'error');
+  }
+};
+
+function renderBlogAnalyticsDashboard(data) {
+  const k = data.kpis || {};
+  const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  const rangeLabel = data.range === '1d' ? 'Today (1D)' : data.range === '7d' ? 'Last 7 Days' : data.range === '28d' ? 'Last 28 Days' : data.range === '3m' ? 'Last 3 Months' : 'All Time';
+
+  setText('baRangeSubtitle', `${rangeLabel} (${data.watToday || 'WAT'}) · Track article reach, quiz pass rates, Daily +2 XP claims & export reports`);
+  setText('baViews', Number(k.blogViews || 0).toLocaleString('en-NG'));
+  setText('baViewsSub', `Today: ${Number(k.todayBlogViews || 0).toLocaleString('en-NG')} · All-time: ${Number(k.allTimeBlogViews || 0).toLocaleString('en-NG')}`);
+  setDeltaEl('baViewsDelta', Number(k.blogViews || 0), Number(k.prevBlogViews || 0));
+  setDeltaEl('baTrendDelta', Number(k.blogViews || 0), Number(k.prevBlogViews || 0));
+
+  setText('baPublished', Number(k.publishedCount || 0).toLocaleString('en-NG'));
+  setText('baPublishedSub', `${k.seoReadyCount || 0}/${k.adsenseTarget || 25} >=600w AdSense · ${k.draftCount || 0} drafts`);
+
+  setText('baQuizRate', k.quizPassRate !== null && k.quizPassRate !== undefined ? `${k.quizPassRate}%` : '—');
+  setText('baQuizSub', `${k.quizPassed || 0}/${k.quizAttempts || 0} passed · ${k.dailyXpClaims || 0} Daily XP claims`);
+
+  setText('baGlossaryViews', Number(k.glossaryViews || 0).toLocaleString('en-NG'));
+  setText('baSubsSub', `${Number(k.newsletterTotal || 0).toLocaleString('en-NG')} subscribers (+${k.newsletterNew || 0} in window)`);
+
+  // Views Trend Bar Chart
+  const series = Array.isArray(data.dailySeries) ? data.dailySeries : [];
+  const maxV = Math.max(1, ...series.map(s => Math.max(Number(s.blogViews || 0), Number(s.glossaryViews || 0))));
+  const yEl = document.getElementById('baTrendY');
+  const xEl = document.getElementById('baTrendX');
+  const barsEl = document.getElementById('baTrendBars');
+  if (yEl) yEl.innerHTML = `<span>${maxV}</span><span>${Math.round(maxV / 2)}</span><span>0</span>`;
+  if (xEl) {
+    if (series.length >= 2) {
+      xEl.innerHTML = `<span>${_socEsc(series[0].label)}</span><span>${series.length > 2 ? _socEsc(series[Math.floor(series.length / 2)].label) : ''}</span><span>${_socEsc(series[series.length - 1].label)}</span>`;
+    } else {
+      xEl.innerHTML = '<span>—</span><span>Today</span>';
+    }
+  }
+  if (barsEl) {
+    barsEl.innerHTML = series.map(s => {
+      const bv = Number(s.blogViews || 0);
+      const gv = Number(s.glossaryViews || 0);
+      const bH = bv === 0 ? 3 : Math.max(10, Math.round((bv / maxV) * 100));
+      const gH = gv === 0 ? 3 : Math.max(10, Math.round((gv / maxV) * 100));
+      const tip = `${s.label} — ${bv} blog views, ${gv} glossary views`;
+      return `<div class="x-bar-col" title="${_socEsc(tip)}">
+        <div class="x-bar x-bar-primary" style="height:${bH}%;opacity:${bv === 0 ? 0.18 : 1};"></div>
+        <div class="x-bar x-bar-secondary" style="height:${gH}%;opacity:${gv === 0 ? 0.18 : 1};"></div>
+      </div>`;
+    }).join('');
+  }
+
+  // Category Breakdown
+  const devEl = document.getElementById('baDeviceSummary');
+  if (devEl) {
+    devEl.innerHTML = (k.mobilePct || k.desktopPct)
+      ? `<span style="margin-right:8px;"><i class="fa-solid fa-mobile-screen" style="color:#1d9bf0;"></i> ${k.mobilePct}%</span><span><i class="fa-solid fa-desktop" style="color:#00ba7c;"></i> ${k.desktopPct}%</span>`
+      : 'No device data yet';
+  }
+  const catEl = document.getElementById('baCategoryBars');
+  const cats = Array.isArray(data.byCategory) ? data.byCategory : [];
+  if (catEl) {
+    if (!cats.length) {
+      catEl.innerHTML = '<div style="font-size:.74rem;color:var(--muted);">No published category data yet.</div>';
+    } else {
+      const maxCat = Math.max(1, ...cats.map(c => Number(c.periodViews || c.allTimeViews || 0)));
+      const useAllTime = cats.every(c => !c.periodViews);
+      catEl.innerHTML = cats.slice(0, 6).map(c => {
+        const val = useAllTime ? Number(c.allTimeViews || 0) : Number(c.periodViews || 0);
+        const pct = Math.max(2, Math.round((val / Math.max(1, maxCat)) * 100));
+        return `<div class="x-bar-row" style="grid-template-columns:108px 1fr auto;">
+          <span style="color:var(--white);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${_socEsc(c.label || c.category)} <span style="color:var(--muted);font-weight:400;">(${c.posts})</span></span>
+          <div class="x-hbar-track"><div class="x-hbar-fill" style="width:${pct}%;background:var(--orange);"></div></div>
+          <span style="color:var(--white);font-weight:700;white-space:nowrap;">${val.toLocaleString('en-NG')}${useAllTime ? ' total' : ''}</span>
+        </div>`;
+      }).join('');
+    }
+  }
+
+  // Format Breakdown Pills
+  const fmtEl = document.getElementById('baFormatCards');
+  const fmts = Array.isArray(data.byFormat) ? data.byFormat : [];
+  if (fmtEl) {
+    fmtEl.innerHTML = fmts.length
+      ? fmts.map(f => `<div style="padding:.5rem .8rem;border-radius:9px;background:var(--deep);border:1px solid var(--border);font-size:.74rem;display:flex;align-items:center;gap:.55rem;">
+          <strong style="color:var(--white);">${_socEsc(f.label || f.format)}</strong>
+          <span class="badge badge-gray">${f.posts} post${f.posts === 1 ? '' : 's'}</span>
+          <span style="color:var(--orange);font-weight:800;">${Number(f.periodViews || 0).toLocaleString('en-NG')} views</span>
+        </div>`).join('')
+      : '<span style="font-size:.74rem;color:var(--muted);">No published format metrics yet.</span>';
+  }
+
+  window.renderBlogAnalyticsTable();
+}
+
+window.renderBlogAnalyticsTable = function() {
+  const tbody = document.getElementById('baPostsTable');
+  const cache = window._blogAnalyticsCache;
+  if (!tbody || !cache) return;
+  const q = (document.getElementById('baPostSearch')?.value || '').trim().toLowerCase();
+  const sortKey = document.getElementById('baPostSort')?.value || 'periodViews';
+
+  let rows = (cache.posts || []).filter(p => {
+    if (!q) return true;
+    return String(p.title || '').toLowerCase().includes(q)
+      || String(p.slug || '').toLowerCase().includes(q)
+      || String(p.author || '').toLowerCase().includes(q)
+      || String(p.category || '').toLowerCase().includes(q);
+  });
+
+  rows = [...rows].sort((a, b) => {
+    if (sortKey === 'newest') return new Date(b.publishedAt || 0).getTime() - new Date(a.publishedAt || 0).getTime();
+    return (Number(b[sortKey] ?? -1) - Number(a[sortKey] ?? -1)) || (Number(b.allTimeViews || 0) - Number(a.allTimeViews || 0));
+  });
+
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><div class="empty-state-text">No matching posts found.</div></div></td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = rows.map(p => {
+    const qText = p.quizAttempts > 0 ? `${p.quizPassed}/${p.quizAttempts} (${p.quizPassRate}%)` : '—';
+    const statusBadge = p.status === 'published' ? '' : ` <span class="badge badge-orange">${_socEsc(p.status)}</span>`;
+    return `<tr>
+      <td>
+        <div style="font-weight:700;color:var(--white);max-width:280px;">${_socEsc(p.title)}${p.isFeatured ? ' <span class="badge badge-purple">Hero</span>' : ''}${statusBadge}</div>
+        <div style="font-size:.68rem;color:var(--muted);">/blog/${_socEsc(p.slug)} · ${_socEsc(p.author || 'Sofe Research')}</div>
+      </td>
+      <td>
+        <span class="badge badge-blue">${_socEsc(p.category)}</span>
+        <div style="font-size:.66rem;color:var(--muted);margin-top:3px;">${_socEsc(p.format)}</div>
+      </td>
+      <td style="text-align:right;font-weight:800;color:var(--orange);">${Number(p.periodViews || 0).toLocaleString('en-NG')}</td>
+      <td style="text-align:right;font-weight:700;">${Number(p.allTimeViews || 0).toLocaleString('en-NG')}</td>
+      <td style="text-align:right;font-size:.74rem;">${qText}</td>
+      <td style="text-align:right;font-weight:700;color:var(--green);">${Number(p.xpClaims || 0)}</td>
+      <td>
+        <span class="badge ${p.seoPassed ? 'badge-green' : 'badge-orange'}">${p.seoPassed ? 'SEO OK' : 'CHECK'}</span>
+        <div style="font-size:.66rem;color:var(--muted);margin-top:2px;">${p.wordCount}w</div>
+      </td>
+      <td>
+        <div style="display:flex;gap:.3rem;flex-wrap:nowrap;">
+          <a href="/blog/${encodeURIComponent(p.slug)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" title="Open live post">View ↗</a>
+          <button type="button" class="btn btn-primary btn-sm" onclick="sharePostFromAnalytics('${_socEsc(p.slug)}')">Share</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+};
+
+window.sharePostFromAnalytics = async function(slug) {
+  const socialBtn = Array.from(document.querySelectorAll('#blogSubTabs .sub-tab')).find(b => /Social Studio/i.test(b.textContent || ''));
+  switchBlogTab('social', socialBtn || null);
+  if (typeof window.initSocialStudio === 'function') await window.initSocialStudio();
+  const sel = document.getElementById('socialBlogPullSelect');
+  if (sel) {
+    const match = Array.from(sel.options).find(o => o.value === slug || (o.textContent || '').toLowerCase().includes(slug.toLowerCase()));
+    if (match) {
+      sel.value = match.value;
+      if (typeof window.pullArticleToSocial === 'function') window.pullArticleToSocial();
+    }
+  }
+};
+
+window.copyBlogPerformanceReport = async function() {
+  const data = window._blogAnalyticsCache;
+  if (!data) { showToast('Load Blog Analytics first.', 'error'); return; }
+  const k = data.kpis || {};
+  const deltaPct = k.prevBlogViews > 0
+    ? `${Math.round(((k.blogViews - k.prevBlogViews) / k.prevBlogViews) * 100) >= 0 ? '+' : ''}${Math.round(((k.blogViews - k.prevBlogViews) / k.prevBlogViews) * 100)}%`
+    : (k.blogViews > 0 ? '+100%' : '0%');
+  const top5 = (data.posts || []).filter(p => p.status === 'published').slice(0, 5)
+    .map((p, i) => `${i + 1}. ${p.title} — ${p.periodViews} views (${p.allTimeViews} total)${p.quizAttempts ? ` · Quiz: ${p.quizPassRate}%` : ''}`)
+    .join('\n');
+  const bestCat = (data.byCategory || [])[0];
+  const report = [
+    `SOFE NODE BLOG PERFORMANCE REPORT (${data.range.toUpperCase()} · ${data.watToday} WAT)`,
+    `--------------------------------------------------`,
+    `• Blog Views (${data.range.toUpperCase()}): ${k.blogViews} (${deltaPct} vs prior window)`,
+    `• Today's Blog Views: ${k.todayBlogViews} | All-Time: ${k.allTimeBlogViews}`,
+    `• Glossary Views: ${k.glossaryViews} | Blog Hub Views: ${k.blogHubViews}`,
+    `• Published Posts: ${k.publishedCount} (AdSense >=600w: ${k.seoReadyCount}/${k.adsenseTarget})`,
+    `• Quiz Pass Rate: ${k.quizPassRate !== null ? k.quizPassRate + '%' : 'N/A'} (${k.quizPassed}/${k.quizAttempts}) | Daily +2 XP Claims: ${k.dailyXpClaims}`,
+    `• Newsletter Subscribers: ${k.newsletterTotal} (+${k.newsletterNew} new)`,
+    `• Device Split: ${k.mobilePct}% Mobile / ${k.desktopPct}% Desktop`,
+    bestCat ? `• Top Category: ${bestCat.label} (${bestCat.periodViews} views across ${bestCat.posts} posts)` : '',
+    ``,
+    `TOP PERFORMING POSTS:`,
+    top5 || 'No published posts yet.',
+  ].filter(Boolean).join('\n');
+
+  try {
+    await navigator.clipboard.writeText(report);
+    showToast('✓ Blog Performance Report copied to clipboard!', 'success');
+  } catch (_) {
+    showToast('Could not copy automatically — please try Export CSV.', 'error');
+  }
+};
+
+window.exportBlogAnalyticsCsv = function() {
+  const data = window._blogAnalyticsCache;
+  if (!data) { showToast('Load Blog Analytics first.', 'error'); return; }
+  const escCsv = (val) => {
+    const s = String(val ?? '');
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const header = ['Slug','Title','Category','Format','Author','Status','Words','SEO Passed','Period Views','All-Time Views','Quiz Attempts','Quiz Passed','Quiz Pass Rate %','Daily XP Claims','Published At'];
+  const lines = [header.join(',')];
+  (data.posts || []).forEach(p => {
+    lines.push([
+      p.slug, p.title, p.category, p.format, p.author, p.status,
+      p.wordCount, p.seoPassed ? 'Yes' : 'No',
+      p.periodViews, p.allTimeViews,
+      p.quizAttempts, p.quizPassed, p.quizPassRate ?? '',
+      p.xpClaims, p.publishedAt,
+    ].map(escCsv).join(','));
+  });
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `sofe-node-blog-report-${data.range}-${data.watToday || 'today'}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast('✓ CSV report downloaded!', 'success');
 };
 
 window.toggleSponsoredInput = function() {

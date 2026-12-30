@@ -32,6 +32,12 @@ let sa = null;
 const raw = (process.env.FIREBASE_SERVICE_ACCOUNT_KEY || '').trim();
 if (raw.startsWith('{')) {
   sa = JSON.parse(raw);
+} else if (raw.includes('BEGIN PRIVATE KEY')) {
+  sa = {
+    projectId: process.env.FIREBASE_PROJECT_ID || 'sofe-node',
+    clientEmail: process.env.FIREBASE_CLIENT_EMAIL || '94711284647-compute@developer.gserviceaccount.com',
+    privateKey: raw.replace(/\\n/g, '\n'),
+  };
 } else if (process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY) {
   sa = {
     projectId: process.env.FIREBASE_PROJECT_ID || 'sofe-node',
