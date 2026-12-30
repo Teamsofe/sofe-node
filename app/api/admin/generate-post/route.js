@@ -19,6 +19,7 @@ export async function POST(req) {
       sourceName: body.sourceName || '',
       existingSummary: body.existingSummary || '',
       slug: body.slug || '',
+      category: body.category || '',
       regenerate: body.regenerate !== false,
       format: body.format || 'deep_dive',
       pillar: body.pillar || 'auto',

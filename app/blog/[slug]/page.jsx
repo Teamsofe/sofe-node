@@ -87,6 +87,16 @@ export default async function BlogArticlePage({ params }) {
     .filter((item) => item.slug !== post.slug)
     .slice(0, 4);
 
+  const otherPosts = allPosts.filter((item) => item.slug !== post.slug);
+  const heroFirst = otherPosts.filter((item) => item.slug === heroSlug);
+  const otherFeatured = otherPosts.filter((item) => item.slug !== heroSlug && item.is_featured);
+  const fallbackFeatured = otherPosts.filter((item) => item.slug !== heroSlug && !item.is_featured);
+  const featuredPosts = [...heroFirst, ...otherFeatured, ...fallbackFeatured].slice(0, 4);
+
+  const latestPosts = [...otherPosts]
+    .sort((a, b) => new Date(b.published_at || 0).getTime() - new Date(a.published_at || 0).getTime())
+    .slice(0, 7);
+
   const articleUrl = canonicalUrl(`/blog/${encodeURIComponent(post.slug)}`);
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -139,6 +149,8 @@ export default async function BlogArticlePage({ params }) {
         sanitizedHtml={sanitizedHtml}
         authorProfile={authorProfile}
         relatedPosts={relatedPosts}
+        featuredPosts={featuredPosts}
+        latestPosts={latestPosts}
         monetization={monetization}
         quizQuestions={quizQuestions}
         quizPoolCount={quizPoolCount}

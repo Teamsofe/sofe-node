@@ -3,13 +3,28 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { auth, db, callFunction, onAuthStateChanged, doc, getDoc } from '@/lib/firebase';
-import { ARTICLE_FORMATS, DEFAULT_AUTHORS } from '@/lib/editorialData';
+import { ARTICLE_FORMATS, DEFAULT_AUTHORS, getCategoryLabel } from '@/lib/editorialData';
 import { getWatTodayDate } from '@/lib/sprint2Data';
 import { buildArticleShareCaption } from '@/lib/unicodeFormatter';
 import { canonicalUrl } from '@/lib/siteUrl';
 import AdSlot from '@/components/AdSlot';
 import RewardedAdPlayer from '@/components/RewardedAdPlayer';
 import NewsletterBox from '@/components/NewsletterBox';
+import BlogNavHeader from '@/components/BlogNavHeader';
+import MarketTickerBar from '@/components/MarketTickerBar';
+
+function formatShortDate(iso) {
+  if (!iso) return 'Recent';
+  try {
+    return new Date(iso).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  } catch {
+    return 'Recent';
+  }
+}
 
 function formatReadableDate(iso) {
   if (!iso) return null;
@@ -29,6 +44,8 @@ export default function BlogArticleClient({
   sanitizedHtml,
   authorProfile,
   relatedPosts = [],
+  featuredPosts = [],
+  latestPosts = [],
   monetization = {},
   quizQuestions = [],
   quizPoolCount = 3,
@@ -119,6 +136,11 @@ export default function BlogArticleClient({
     });
     return () => unsub();
   }, [post.slug]);
+
+  useEffect(() => {
+    document.body.classList.add('blog-page-has-bottom-nav');
+    return () => document.body.classList.remove('blog-page-has-bottom-nav');
+  }, []);
 
   useEffect(() => {
     const iv = setInterval(() => {
@@ -245,33 +267,105 @@ export default function BlogArticleClient({
     setShareMsg('Formatted article caption & cover link copied to clipboard!');
   };
 
+  const leftFeatured = featuredPosts.length ? featuredPosts : relatedPosts.slice(0, 3);
+  const rightLatest = latestPosts.length ? latestPosts : relatedPosts;
+  const leadFeatured = leftFeatured[0] || null;
+  const restFeatured = leftFeatured.slice(1, 4);
+
   return (
-    <div className="editorial-shell">
+    <div className="editorial-page-wrap">
+      <link rel="stylesheet" href="/css/blog.css" />
       <link rel="stylesheet" href="/css/editorial.css" />
 
-      <div className="editorial-grid">
-        <article className="editorial-article">
-          <nav className="editorial-breadcrumb" aria-label="Breadcrumb">
-            <Link href="/">Home</Link>
-            <span aria-hidden="true">/</span>
-            <Link href="/blog">Blog</Link>
-            <span aria-hidden="true">/</span>
-            <span style={{ color: 'var(--white)', fontWeight: 600 }}>{post.category}</span>
-          </nav>
+      <BlogNavHeader
+        mode="article"
+        activeCat={post.category}
+        activeFormat={post.format}
+        wide
+      />
 
-          <div className="editorial-meta-row">
-            <span
-              className="editorial-pill"
-              style={{ background: fmt.bg, color: fmt.color, border: `1px solid ${fmt.border}` }}
-            >
-              {fmt.label}
-            </span>
-            <span
-              className="editorial-pill"
-              style={{ background: 'var(--blue-dim)', color: 'var(--blue)', border: '1px solid var(--border)' }}
-            >
-              {post.category}
-            </span>
+      <div className="editorial-shell-3col">
+        <MarketTickerBar />
+
+        <div className="editorial-grid-3col">
+          {/* LEFT RAIL (CoinDesk-style Featured Posts) */}
+          <aside className="editorial-left-rail" aria-label="Featured Posts">
+            <div className="editorial-rail-card">
+              <div className="rail-section-head">
+                <div className="rail-section-title">
+                  <i className="fa-solid fa-star" aria-hidden="true" style={{ color: 'var(--orange)' }} />
+                  Featured Posts
+                </div>
+                <Link href="/blog?category=featured" className="rail-section-link">
+                  All &rsaquo;
+                </Link>
+              </div>
+
+              {leadFeatured && (
+                <Link
+                  href={`/blog/${encodeURIComponent(leadFeatured.slug)}`}
+                  className="rail-feat-lead"
+                >
+                  <div className="rail-feat-thumb">
+                    {leadFeatured.cover_image_url ? (
+                      <img
+                        src={leadFeatured.cover_image_url}
+                        alt={leadFeatured.cover_alt || leadFeatured.title}
+                        loading="lazy"
+                      />
+                    ) : (
+                      <i className="fa-solid fa-earth-africa" aria-hidden="true" style={{ fontSize: '2rem', color: '#6b8cff' }} />
+                    )}
+                  </div>
+                  <div className="rail-item-kicker">{getCategoryLabel(leadFeatured.category)}</div>
+                  <div className="rail-feat-lead-title">{leadFeatured.title}</div>
+                  {leadFeatured.excerpt && (
+                    <p className="rail-feat-lead-excerpt">{leadFeatured.excerpt}</p>
+                  )}
+                </Link>
+              )}
+
+              {restFeatured.map((feat) => (
+                <Link
+                  key={`lfeat-${feat.slug}`}
+                  href={`/blog/${encodeURIComponent(feat.slug)}`}
+                  className="rail-item-link"
+                >
+                  <div className="rail-item-kicker">{getCategoryLabel(feat.category)}</div>
+                  <div className="rail-item-title">{feat.title}</div>
+                  <div className="rail-item-meta">
+                    {formatShortDate(feat.published_at)} &middot; {feat.read_time}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </aside>
+
+          {/* CENTER: Main Open Article */}
+          <article className="editorial-article">
+            <div className="editorial-breadcrumb" role="navigation" aria-label="Breadcrumb">
+              <Link href="/">Home</Link>
+              <span aria-hidden="true">/</span>
+              <Link href="/blog">Blog</Link>
+              <span aria-hidden="true">/</span>
+              <Link href={`/blog?category=${encodeURIComponent(post.category)}`} style={{ color: 'var(--white)', fontWeight: 600 }}>
+                {getCategoryLabel(post.category)}
+              </Link>
+            </div>
+
+            <div className="editorial-meta-row">
+              <span
+                className="editorial-pill"
+                style={{ background: fmt.bg, color: fmt.color, border: `1px solid ${fmt.border}` }}
+              >
+                {fmt.label}
+              </span>
+              <span
+                className="editorial-pill"
+                style={{ background: 'var(--blue-dim)', color: 'var(--blue)', border: '1px solid var(--border)' }}
+              >
+                {getCategoryLabel(post.category)}
+              </span>
             {isDailyFeatured && (
               <span
                 className="editorial-pill"
@@ -723,55 +817,60 @@ export default function BlogArticleClient({
           </section>
         </article>
 
-        <aside aria-label="Related Sofe Node Resources">
-          <div className="editorial-rail-card">
-            <div style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--orange)', marginBottom: '0.6rem' }}>
-              Web3 Glossary
-            </div>
-            <h2 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--white)', marginBottom: '0.55rem', textWrap: 'balance' }}>
-              Word of the Day &amp; Dictionary
-            </h2>
-            <p style={{ fontSize: '0.82rem', color: 'var(--muted)', lineHeight: 1.6, marginBottom: '1rem' }}>
-              Master daily blockchain terms with African examples and claim optional +1 XP bonus rewards.
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-              <Link href="/glossary" className="btn-primary" style={{ textAlign: 'center', fontSize: '0.8rem', padding: '0.65rem 1rem' }}>
-                Open Word of the Day &rarr;
-              </Link>
-              <Link href="/academy" className="btn-outline" style={{ textAlign: 'center', fontSize: '0.8rem', padding: '0.6rem 1rem' }}>
-                Explore Academy
-              </Link>
-            </div>
-          </div>
-
-          {relatedPosts.length > 0 && (
+        {/* RIGHT RAIL (CoinDesk-style Latest News + Glossary/Academy) */}
+        <aside className="editorial-right-rail" aria-label="Latest News and Sofe Node Resources">
+          {rightLatest.length > 0 && (
             <div className="editorial-rail-card">
-              <div style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--blue)', marginBottom: '0.85rem' }}>
-                More From Sofe Node
+              <div className="rail-section-head">
+                <div className="rail-section-title">
+                  <span className="coindesk-live-dot" aria-hidden="true" />
+                  Latest News
+                </div>
+                <Link href="/blog?category=news" className="rail-section-link">
+                  View all &rsaquo;
+                </Link>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-                {relatedPosts.map((rel) => (
+              <div>
+                {rightLatest.slice(0, 6).map((item) => (
                   <Link
-                    key={rel.slug}
-                    href={`/blog/${encodeURIComponent(rel.slug)}`}
-                    style={{
-                      textDecoration: 'none',
-                      paddingBottom: '0.85rem',
-                      borderBottom: '1px solid var(--border)',
-                    }}
+                    key={`rlat-${item.slug}`}
+                    href={`/blog/${encodeURIComponent(item.slug)}`}
+                    className="rail-item-link"
                   >
-                    <div style={{ fontSize: '0.68rem', color: 'var(--orange)', fontWeight: 700, textTransform: 'uppercase', marginBottom: '0.2rem' }}>
-                      {rel.category} &middot; {rel.read_time}
-                    </div>
-                    <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--white)', lineHeight: 1.38 }}>
-                      {rel.title}
+                    <div className="rail-item-title">{item.title}</div>
+                    <div className="rail-item-meta">
+                      <span style={{ color: 'var(--orange)', fontWeight: 700, textTransform: 'uppercase' }}>
+                        {getCategoryLabel(item.category)}
+                      </span>
+                      {' '}&middot; {formatShortDate(item.published_at)} &middot; {item.read_time}
                     </div>
                   </Link>
                 ))}
               </div>
             </div>
           )}
+
+          <div className="editorial-rail-card">
+            <div style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--orange)', marginBottom: '0.6rem' }}>
+              Web3 Glossary
+            </div>
+            <h2 style={{ fontSize: '1.02rem', fontWeight: 700, color: 'var(--white)', marginBottom: '0.5rem', textWrap: 'balance' }}>
+              Word of the Day &amp; Dictionary
+            </h2>
+            <p style={{ fontSize: '0.8rem', color: 'var(--muted)', lineHeight: 1.6, marginBottom: '0.9rem' }}>
+              Master daily blockchain terms with African examples and claim optional +1 XP bonus rewards.
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+              <Link href="/glossary" className="btn-primary" style={{ textAlign: 'center', fontSize: '0.8rem', padding: '0.62rem 1rem' }}>
+                Open Word of the Day &rarr;
+              </Link>
+              <Link href="/academy" className="btn-outline" style={{ textAlign: 'center', fontSize: '0.8rem', padding: '0.58rem 1rem' }}>
+                Explore Academy
+              </Link>
+            </div>
+          </div>
         </aside>
+        </div>
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebaseAdmin';
 import { verifyEditorialAdmin } from '@/lib/aiEditorialAdapter';
-import { ARTICLE_FORMATS, BLOG_CATEGORIES, evaluateSeoReadiness, normalizePostDoc } from '@/lib/editorialData';
+import { ARTICLE_FORMATS, evaluateSeoReadiness, getCategoryLabel, normalizePostDoc } from '@/lib/editorialData';
 
 export const dynamic = 'force-dynamic';
 
@@ -262,12 +262,11 @@ export async function GET(req) {
     // Group by Category & Format
     const catMap = {};
     const fmtMap = {};
-    const catLabelMap = Object.fromEntries(BLOG_CATEGORIES.map((c) => [c.id, c.label]));
 
     for (const p of posts) {
       if (p.status !== 'published') continue;
       if (!catMap[p.category]) {
-        catMap[p.category] = { category: p.category, label: catLabelMap[p.category] || p.category, posts: 0, periodViews: 0, allTimeViews: 0 };
+        catMap[p.category] = { category: p.category, label: getCategoryLabel(p.category), posts: 0, periodViews: 0, allTimeViews: 0 };
       }
       catMap[p.category].posts += 1;
       catMap[p.category].periodViews += p.periodViews;

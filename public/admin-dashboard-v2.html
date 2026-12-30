@@ -2529,13 +2529,17 @@ body.light .mob-search-wrap input {
               <div class="form-group">
                 <label class="form-label">Category Hub</label>
                 <select class="form-select" id="blogCategory" onchange="updateBlogSeoChecklist()">
+                  <option value="news">News</option>
+                  <option value="africa">African Focus</option>
+                  <option value="education">Education (incl. Beginner Primers)</option>
+                  <option value="career">Career &amp; Jobs</option>
+                  <option value="research">Research</option>
                   <option value="announcements">Announcements (Official Updates)</option>
-                  <option value="africa">Africa Focus</option>
-                  <option value="web3">Web3 &amp; Nodes</option>
-                  <option value="education">Beginner Primers</option>
-                  <option value="defi">Stablecoins &amp; DeFi</option>
-                  <option value="career">Web3 Careers</option>
-                  <option value="policy">Policy &amp; Regulation</option>
+                  <optgroup label="Legacy (Auto-Mapped)">
+                    <option value="web3">Web3 &amp; Nodes (&rarr; News)</option>
+                    <option value="defi">Stablecoins &amp; DeFi (&rarr; Research)</option>
+                    <option value="policy">Policy &amp; Regulation (&rarr; News)</option>
+                  </optgroup>
                 </select>
               </div>
             </div>
@@ -2797,6 +2801,18 @@ body.light .mob-search-wrap input {
         <div style="padding:.85rem;border-radius:10px;background:var(--deep);border:1px solid var(--border);margin-bottom:1rem;">
           <div style="font-size:.74rem;font-weight:700;color:var(--white);margin-bottom:.6rem;">2. Prompt Conditions &amp; Grounded Headline Discovery</div>
           <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.65rem;margin-bottom:.65rem;">
+            <div class="form-group">
+              <label class="form-label">Category Focus</label>
+              <select class="form-select" id="aiCondCategory">
+                <option value="all">General (All Categories)</option>
+                <option value="news">News</option>
+                <option value="africa">African Focus</option>
+                <option value="education">Education &amp; Beginner Primers</option>
+                <option value="career">Career &amp; Jobs</option>
+                <option value="research">Research &amp; Deep Dives</option>
+                <option value="announcements">Announcements</option>
+              </select>
+            </div>
             <div class="form-group"><label class="form-label">Niche / Topic</label><input class="form-input" id="aiCondNiche" value="crypto stablecoins web3" /></div>
             <div class="form-group"><label class="form-label">Region</label><input class="form-input" id="aiCondRegion" value="africa and global" /></div>
             <div class="form-group"><label class="form-label">Tone</label><input class="form-input" id="aiCondTone" value="analytical, no-hype" /></div>
@@ -11119,6 +11135,7 @@ window.generateFullArticleFromEditor = async function() {
       body: JSON.stringify({
         selectedHeadline: titleVal,
         slug: slugVal,
+        category: document.getElementById('blogCategory')?.value || '',
         sourceUrl: (document.getElementById('blogSourceUrl')?.value || '').trim(),
         existingSummary: (document.getElementById('blogExcerpt')?.value || rawHtml.slice(0, 400)).trim(),
         format: document.getElementById('blogFormat')?.value || 'deep_dive',
@@ -11303,10 +11320,12 @@ window.discoverAiHeadlines = async function() {
   if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Searching…'; }
   try {
     const token = await window._auth?.currentUser?.getIdToken?.();
+    const selectedCat = document.getElementById('aiCondCategory')?.value || 'all';
     const res = await fetch('/api/admin/trending-headlines', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || '') },
       body: JSON.stringify({
+        category: selectedCat,
         niche: document.getElementById('aiCondNiche')?.value || 'crypto web3',
         region: document.getElementById('aiCondRegion')?.value || 'africa and global',
         tone: document.getElementById('aiCondTone')?.value || 'analytical, no-hype',
@@ -11320,9 +11339,12 @@ window.discoverAiHeadlines = async function() {
       out.innerHTML = _aiCandidateHeadlines.map((h, i) => `
         <div style="padding:.8rem .95rem;border-radius:10px;background:var(--deep);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:.85rem;flex-wrap:wrap;">
           <div style="flex:1 1 320px;min-width:0;">
-            <div style="font-size:.86rem;font-weight:700;color:var(--white);">${_socEsc(h.headline)}</div>
+            <div style="display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin-bottom:.2rem;">
+              <span class="badge badge-blue" style="text-transform:uppercase;font-size:.6rem;">${_socEsc(h.suggestedCategory || (selectedCat !== 'all' ? selectedCat : 'news'))}</span>
+              <span style="font-size:.86rem;font-weight:700;color:var(--white);">${_socEsc(h.headline)}</span>
+            </div>
             <div style="font-size:.74rem;color:var(--muted);margin:.25rem 0;">${_socEsc(h.summary)}</div>
-            <div style="font-size:.71rem;color:var(--orange);">Angle: ${_socEsc(h.angle)} · <a href="${_socEsc(h.sourceUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--blue);text-decoration:underline;">Source ↗</a></div>
+            <div style="font-size:.71rem;color:var(--orange);">Angle: ${_socEsc(h.angle)} · <a href="${_socEsc(h.sourceUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--blue);text-decoration:underline;">Verify Ref ↗</a></div>
           </div>
           <button type="button" class="btn btn-primary btn-sm" id="btnGenPost_${i}" onclick="generateAiDraftFromHeadline(${i})">Generate Draft + 9 Quiz Qs</button>
         </div>
@@ -11353,11 +11375,13 @@ window.generateDailyTrendingTrio = async function() {
       bannedWords: document.getElementById('aiCondBanned')?.value || '',
     };
 
+    const selectedCat = document.getElementById('aiCondCategory')?.value || 'all';
     const discoverRes = await fetch('/api/admin/daily-trio', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || '') },
       body: JSON.stringify({
         mode: 'discover',
+        category: selectedCat,
         targetDate: targetDateInput,
         autoSchedule,
         niche: document.getElementById('aiCondNiche')?.value || 'crypto stablecoins web3',
@@ -11411,6 +11435,7 @@ window.generateDailyTrendingTrio = async function() {
             sourceName: story.sourceName || 'Verified Industry Source',
             existingSummary: story.summary || '',
             slug: `${story.headline}-${targetDate}`,
+            category: selectedCat !== 'all' ? selectedCat : (story.suggestedCategory || 'news'),
             regenerate: true,
             format: 'daily_brief',
             pillar: story.pillar || 'auto',
@@ -11471,6 +11496,7 @@ window.generateAiDraftFromHeadline = async function(idx) {
   if (btn) { btn.disabled = true; btn.textContent = '1/2 Writing Article…'; }
   try {
     const token = await window._auth?.currentUser?.getIdToken?.();
+    const selectedCat = document.getElementById('aiCondCategory')?.value || 'all';
     const res = await fetch('/api/admin/generate-post', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || '') },
@@ -11478,7 +11504,8 @@ window.generateAiDraftFromHeadline = async function(idx) {
         selectedHeadline: h.headline,
         sourceUrl: h.sourceUrl,
         existingSummary: h.summary || '',
-        format: 'daily_brief',
+        category: h.suggestedCategory || (selectedCat !== 'all' ? selectedCat : ''),
+        format: selectedCat === 'education' ? 'beginner_primer' : selectedCat === 'research' ? 'deep_dive' : 'daily_brief',
         regenerate: true,
         skipQuiz: true,
         conditions: {

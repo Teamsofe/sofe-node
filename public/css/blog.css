@@ -359,3 +359,571 @@ body.light .cat-btn.active {
   border-color: var(--blue) !important;
   color: #ffffff !important;
 }
+
+/* ── COMPACT PERSISTENT BLOG NAV HEADER (Hub + Open Article) ── */
+.blog-nav-header {
+  position: relative;
+  z-index: 20;
+  padding: 5.15rem 1.25rem 0.5rem;
+  background: var(--deep);
+  border-bottom: 1px solid var(--border);
+}
+
+.blog-nav-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.blog-nav-header.is-wide .blog-nav-inner {
+  max-width: 1380px;
+}
+
+.blog-nav-main-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.4rem 0 0.6rem;
+}
+
+.blog-nav-brand-slot {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+.blog-nav-title {
+  font-size: 1.32rem;
+  font-weight: 800;
+  color: var(--white);
+  margin: 0;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.blog-nav-title span {
+  color: var(--orange);
+}
+
+.blog-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.38rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--white);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.18s ease, color 0.18s ease;
+}
+
+.blog-back-link:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.blog-back-text-mob {
+  display: none;
+}
+
+.blog-nav-cats-desktop {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  min-width: 0;
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+.blog-nav-cats-desktop::-webkit-scrollbar {
+  display: none;
+}
+
+.blog-nav-cat-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.38rem 0.78rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--muted);
+  font-family: 'Poppins', sans-serif;
+  font-size: 0.73rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.18s ease;
+}
+
+.blog-nav-cat-btn:hover {
+  border-color: var(--blue);
+  color: var(--white);
+}
+
+.blog-nav-cat-btn.active {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #ffffff;
+}
+
+.blog-nav-cat-btn.is-featured.active {
+  background: var(--orange);
+  border-color: var(--orange);
+  color: #ffffff;
+}
+
+.blog-nav-search-form {
+  position: relative;
+  flex: 0 0 215px;
+  min-width: 140px;
+}
+
+.blog-nav-search-icon {
+  position: absolute;
+  left: 0.72rem;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.72rem;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.blog-nav-search-input {
+  width: 100%;
+  padding: 0.4rem 0.75rem 0.4rem 2rem;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--white);
+  font-family: 'Poppins', sans-serif;
+  font-size: 0.76rem;
+  outline: none;
+  transition: border-color 0.18s ease;
+}
+
+.blog-nav-search-input:focus {
+  border-color: var(--blue);
+}
+
+.blog-nav-search-input::placeholder {
+  color: var(--muted);
+}
+
+.blog-nav-sub-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  padding: 0.45rem 0 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.blog-sub-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.24rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-family: 'Poppins', sans-serif;
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.16s ease;
+}
+
+.blog-sub-pill:hover {
+  color: var(--white);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.blog-sub-pill.active {
+  color: var(--orange);
+  border-color: rgba(255, 138, 0, 0.35);
+  background: rgba(255, 138, 0, 0.12);
+}
+
+.blog-sub-pill.is-announce.active {
+  color: var(--blue);
+  border-color: rgba(20, 40, 255, 0.35);
+  background: var(--blue-dim);
+}
+
+.blog-sub-reset-mob {
+  display: none;
+  border-color: var(--border);
+  color: var(--white);
+  background: var(--panel);
+}
+
+/* ── COINDESK-INSPIRED HUB MASTHEAD (Featured Left + Latest News Right) ── */
+.blog-coindesk-masthead {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) 340px;
+  gap: 1.5rem;
+  align-items: stretch;
+  margin-bottom: 1.85rem;
+}
+
+.coindesk-featured-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  text-decoration: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.coindesk-featured-card:hover {
+  border-color: rgba(20, 40, 255, 0.45);
+}
+
+.coindesk-featured-head {
+  padding: 1.25rem 1.4rem 0.9rem;
+}
+
+.coindesk-featured-head h2 {
+  font-size: clamp(1.38rem, 2.5vw, 2.1rem);
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  color: var(--white);
+  margin: 0.65rem 0 0.55rem;
+  text-wrap: balance;
+}
+
+.coindesk-featured-head p {
+  font-size: 0.9rem;
+  color: var(--muted);
+  line-height: 1.6;
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.coindesk-featured-media {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 360px;
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(20, 40, 255, 0.18), rgba(255, 138, 0, 0.12));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.coindesk-featured-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.coindesk-featured-foot {
+  padding: 0.85rem 1.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.coindesk-latest-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.15rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.coindesk-latest-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 0.25rem;
+}
+
+.coindesk-latest-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--white);
+}
+
+.coindesk-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--orange);
+  box-shadow: 0 0 8px var(--orange);
+}
+
+.coindesk-latest-more {
+  background: transparent;
+  border: none;
+  color: var(--blue);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  padding: 0;
+}
+
+.coindesk-latest-more:hover {
+  text-decoration: underline;
+}
+
+.coindesk-latest-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.coindesk-latest-item {
+  display: block;
+  text-decoration: none;
+  padding: 0.78rem 0;
+  border-bottom: 1px solid var(--border);
+  transition: opacity 0.16s ease;
+}
+
+.coindesk-latest-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0.2rem;
+}
+
+.coindesk-latest-item:hover {
+  opacity: 0.82;
+}
+
+.coindesk-latest-item-title {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--white);
+  line-height: 1.38;
+  margin-bottom: 0.3rem;
+}
+
+.coindesk-latest-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.69rem;
+  color: var(--muted);
+}
+
+.coindesk-latest-item-cat {
+  color: var(--orange);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* ── MOBILE FIXED BOTTOM CATEGORY BAR (Mirrors Student Dashboard) ── */
+.blog-mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 1024px) {
+  .blog-coindesk-masthead {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .blog-nav-header {
+    padding: 4.85rem 0.85rem 0.4rem;
+  }
+
+  .blog-nav-main-row {
+    gap: 0.6rem;
+    padding: 0.25rem 0 0.45rem;
+  }
+
+  .blog-nav-title {
+    font-size: 1.08rem;
+  }
+
+  .blog-back-text-desk {
+    display: none;
+  }
+
+  .blog-back-text-mob {
+    display: inline;
+  }
+
+  .blog-nav-cats-desktop {
+    display: none;
+  }
+
+  .blog-nav-search-form {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .blog-nav-sub-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 0.4rem 0 0.45rem;
+  }
+
+  .blog-nav-sub-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .blog-sub-reset-mob {
+    display: inline-flex;
+  }
+
+  .blog-mobile-bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 64px;
+    z-index: 190;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: stretch;
+    backdrop-filter: blur(18px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .blog-mob-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.22rem;
+    padding: 0.35rem 0.12rem;
+    border: none;
+    border-top: 3px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-family: 'Poppins', sans-serif;
+    font-size: 0.54rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .blog-mob-tab i {
+    font-size: 1rem;
+  }
+
+  .blog-mob-tab span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+
+  .blog-mob-tab.active {
+    color: var(--blue);
+    border-top-color: var(--blue);
+  }
+
+  .blog-page-root {
+    padding-bottom: 74px;
+  }
+
+  body.blog-page-has-bottom-nav footer {
+    padding-bottom: 84px;
+  }
+}
+
+/* ── LIGHT MODE: Blog Nav, CoinDesk Masthead & Mobile Bottom Nav ── */
+body.light .blog-nav-header {
+  background: rgba(232, 238, 255, 0.96);
+  border-bottom-color: rgba(20, 40, 255, 0.14);
+}
+
+body.light .blog-nav-title,
+body.light .coindesk-featured-head h2,
+body.light .coindesk-latest-title,
+body.light .coindesk-latest-item-title {
+  color: #0A0F24 !important;
+}
+
+body.light .blog-back-link,
+body.light .blog-nav-cat-btn:not(.active),
+body.light .blog-nav-search-input,
+body.light .coindesk-featured-card,
+body.light .coindesk-latest-card {
+  background: #FFFFFF !important;
+  border-color: rgba(20, 40, 255, 0.16) !important;
+  color: #0A0F24 !important;
+}
+
+body.light .blog-nav-cat-btn:not(.active):hover,
+body.light .blog-back-link:hover {
+  border-color: var(--blue) !important;
+  color: var(--blue) !important;
+}
+
+body.light .blog-nav-cat-btn.active {
+  background: var(--blue) !important;
+  border-color: var(--blue) !important;
+  color: #FFFFFF !important;
+}
+
+body.light .blog-nav-cat-btn.is-featured.active {
+  background: var(--orange) !important;
+  border-color: var(--orange) !important;
+  color: #FFFFFF !important;
+}
+
+body.light .blog-sub-pill:hover {
+  background: rgba(20, 40, 255, 0.06);
+  color: #0A0F24;
+}
+
+body.light .blog-sub-reset-mob {
+  background: #FFFFFF;
+  color: #0A0F24;
+}
+
+body.light .blog-mobile-bottom-nav {
+  background: rgba(255, 255, 255, 0.98) !important;
+  border-top-color: rgba(20, 40, 255, 0.16) !important;
+  box-shadow: 0 -4px 18px rgba(10, 15, 36, 0.06);
+}
+
+body.light .blog-mob-tab {
+  color: rgba(20, 30, 70, 0.65);
+}
+
+body.light .blog-mob-tab.active {
+  color: var(--blue) !important;
+  border-top-color: var(--blue) !important;
+}

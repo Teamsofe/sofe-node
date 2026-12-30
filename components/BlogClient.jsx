@@ -7,12 +7,15 @@ import {
   STARTER_POSTS,
   BLOG_CATEGORIES,
   ARTICLE_FORMATS,
+  getCategoryLabel,
+  matchesBlogCategory,
   normalizePostDoc,
   isPostLiveNow,
   resolveActiveHeroSlug,
 } from '@/lib/editorialData';
 import AdSlot from '@/components/AdSlot';
 import MarketTickerBar from '@/components/MarketTickerBar';
+import BlogNavHeader from '@/components/BlogNavHeader';
 
 function formatDate(iso) {
   try {
@@ -40,12 +43,42 @@ export default function BlogClient({ initialPosts = [], merchandising = {}, mone
   const [slidePaused, setSlidePaused] = useState(false);
 
   useEffect(() => {
-    try {
-      const catParam = (new URLSearchParams(window.location.search).get('category') || '').trim().toLowerCase();
-      if (catParam && BLOG_CATEGORIES.some((c) => c.id === catParam)) {
-        setActiveCat(catParam);
-      }
-    } catch (_) {}
+    const syncFromUrl = () => {
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        const catParam = (sp.get('category') || '').trim().toLowerCase();
+        const fmtParam = (sp.get('format') || '').trim().toLowerCase();
+        const qParam = (sp.get('q') || '').trim();
+        const validCats = new Set([
+          ...BLOG_CATEGORIES.map((c) => c.id),
+          'announcements',
+          'web3',
+          'defi',
+          'policy',
+        ]);
+        if (catParam && validCats.has(catParam)) {
+          setActiveCat(catParam);
+        } else if (!catParam) {
+          setActiveCat('all');
+        }
+        if (fmtParam && fmtParam in ARTICLE_FORMATS) {
+          setActiveFormat(fmtParam);
+        } else if (!fmtParam) {
+          setActiveFormat('all');
+        }
+        if (qParam) {
+          setSearchTerm(qParam);
+        }
+      } catch (_) {}
+    };
+    syncFromUrl();
+    window.addEventListener('popstate', syncFromUrl);
+    return () => window.removeEventListener('popstate', syncFromUrl);
+  }, []);
+
+  useEffect(() => {
+    document.body.classList.add('blog-page-has-bottom-nav');
+    return () => document.body.classList.remove('blog-page-has-bottom-nav');
   }, []);
 
   useEffect(() => {
@@ -82,6 +115,12 @@ export default function BlogClient({ initialPosts = [], merchandising = {}, mone
     const bySlug = posts.find((p) => p.slug === activeHeroSlug);
     return bySlug || posts.find((p) => p.is_featured) || posts[0] || null;
   }, [posts, activeHeroSlug]);
+
+  const latestNewsPosts = useMemo(() => {
+    return [...posts]
+      .sort((a, b) => new Date(b.published_at || 0).getTime() - new Date(a.published_at || 0).getTime())
+      .slice(0, 6);
+  }, [posts]);
 
   const slideshowPosts = useMemo(() => {
     const list = [...posts];
@@ -123,18 +162,20 @@ export default function BlogClient({ initialPosts = [], merchandising = {}, mone
   const filtered = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     return posts.filter((p) => {
-      if (activeCat !== 'all' && p.category !== activeCat) return false;
+      if (!matchesBlogCategory(p, activeCat, activeHeroSlug)) return false;
       if (activeFormat !== 'all' && p.format !== activeFormat) return false;
       if (!q) return true;
       return (
         p.title.toLowerCase().includes(q) ||
         p.excerpt.toLowerCase().includes(q) ||
+        getCategoryLabel(p.category).toLowerCase().includes(q) ||
         (p.tags || []).some((t) => String(t).toLowerCase().includes(q))
       );
     });
-  }, [posts, activeCat, activeFormat, searchTerm]);
+  }, [posts, activeCat, activeFormat, searchTerm, activeHeroSlug]);
 
   const adsEnabled = Boolean(monetization?.global_enabled && monetization?.templates?.blog_hub);
+  const isDefaultView = activeCat === 'all' && activeFormat === 'all' && !searchTerm.trim();
 
   return (
     <div
@@ -148,134 +189,17 @@ export default function BlogClient({ initialPosts = [], merchandising = {}, mone
     >
       <link rel="stylesheet" href="/css/blog.css" />
 
-      <section
-        className="blog-hero"
-        style={{
-          padding: '8.75rem 1.5rem 2.25rem',
-          textAlign: 'center',
-          background: 'radial-gradient(circle at 50% 20%, rgba(20,40,255,.12), transparent 60%)',
-        }}
-      >
-        <div
-          style={{
-            fontSize: '0.72rem',
-            fontWeight: 700,
-            letterSpacing: '0.15em',
-            textTransform: 'uppercase',
-            color: 'var(--orange)',
-            marginBottom: '0.7rem',
-          }}
-        >
-          Web3 Insights &amp; News for Africa
-        </div>
-        <h1
-          style={{
-            fontSize: 'clamp(2rem, 5vw, 3.1rem)',
-            fontWeight: 800,
-            color: 'var(--white)',
-            marginBottom: '0.8rem',
-            lineHeight: 1.12,
-            textWrap: 'balance',
-          }}
-        >
-          Sofe Node <span style={{ color: 'var(--orange)' }}>Blog</span>
-        </h1>
-        <p
-          style={{
-            fontSize: '0.96rem',
-            color: 'var(--muted)',
-            maxWidth: 620,
-            margin: '0 auto 1.65rem',
-            lineHeight: 1.65,
-            textWrap: 'pretty',
-          }}
-        >
-          Deep dives, beginner security primers, regional stablecoin analysis, and career playbooks — written with verifiable builder context.
-        </p>
+      <BlogNavHeader
+        mode="hub"
+        activeCat={activeCat}
+        activeFormat={activeFormat}
+        searchTerm={searchTerm}
+        onSelectCategory={(catId) => setActiveCat(catId)}
+        onSelectFormat={(fmtId) => setActiveFormat(fmtId)}
+        onSearchChange={(val) => setSearchTerm(val)}
+      />
 
-        <div style={{ maxWidth: 460, margin: '0 auto 1.5rem' }}>
-          <input
-            type="search"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search articles, topics, or tags…"
-            aria-label="Search blog articles"
-            style={{
-              width: '100%',
-              padding: '0.68rem 1.1rem',
-              borderRadius: 999,
-              background: 'var(--panel)',
-              border: '1px solid var(--border)',
-              color: 'var(--white)',
-              fontSize: '0.86rem',
-              outline: 'none',
-            }}
-          />
-        </div>
-
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center', marginBottom: '0.75rem' }}>
-          {BLOG_CATEGORIES.map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => setActiveCat(cat.id)}
-              className={`blog-cat-btn ${activeCat === cat.id ? 'active' : ''}`}
-              style={{
-                background: activeCat === cat.id ? 'var(--blue)' : 'var(--panel)',
-                border: activeCat === cat.id ? '1px solid var(--blue)' : '1px solid var(--border)',
-                color: activeCat === cat.id ? '#ffffff' : 'var(--white)',
-                borderRadius: 50,
-                padding: '0.45rem 1.05rem',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                transition: 'all 0.2s ease',
-              }}
-            >
-              {cat.label}
-            </button>
-          ))}
-        </div>
-
-        <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', justifyContent: 'center' }}>
-          <button
-            type="button"
-            onClick={() => setActiveFormat('all')}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: activeFormat === 'all' ? 'var(--orange)' : 'var(--muted)',
-              fontSize: '0.72rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              padding: '0.2rem 0.55rem',
-            }}
-          >
-            All Formats
-          </button>
-          {Object.entries(ARTICLE_FORMATS).map(([fId, meta]) => (
-            <button
-              key={fId}
-              type="button"
-              onClick={() => setActiveFormat(fId)}
-              style={{
-                background: activeFormat === fId ? meta.bg : 'transparent',
-                border: activeFormat === fId ? `1px solid ${meta.border}` : '1px solid transparent',
-                color: activeFormat === fId ? meta.color : 'var(--muted)',
-                borderRadius: 999,
-                fontSize: '0.72rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                padding: '0.2rem 0.65rem',
-              }}
-            >
-              {meta.label}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section style={{ maxWidth: 1200, margin: '0 auto', padding: '1rem 1.5rem 5rem' }}>
+      <section style={{ maxWidth: 1280, margin: '0 auto', padding: '1rem 1.25rem 5rem' }}>
         <MarketTickerBar />
 
         {activeSlide && (
@@ -292,11 +216,11 @@ export default function BlogClient({ initialPosts = [], merchandising = {}, mone
               justifyContent: 'space-between',
               gap: '0.85rem',
               flexWrap: 'wrap',
-              padding: '0.7rem 1rem',
+              padding: '0.62rem 0.95rem',
               borderRadius: 12,
               background: 'var(--panel)',
               border: '1px solid rgba(255,138,0,0.3)',
-              marginBottom: '1.5rem',
+              marginBottom: '1.25rem',
             }}
           >
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
@@ -350,7 +274,7 @@ export default function BlogClient({ initialPosts = [], merchandising = {}, mone
                   flexShrink: 0,
                 }}
               >
-                {activeSlide.category}
+                {getCategoryLabel(activeSlide.category)}
               </span>
               <span
                 style={{
@@ -414,30 +338,15 @@ export default function BlogClient({ initialPosts = [], merchandising = {}, mone
           </div>
         )}
 
-        {heroPost && activeCat === 'all' && activeFormat === 'all' && !searchTerm.trim() && (
-          <Link
-            href={`/blog/${encodeURIComponent(heroPost.slug)}`}
-            className="featured-post"
-            style={{ textDecoration: 'none', marginBottom: '2.25rem' }}
-          >
-            <div className="feat-img">
-              {heroPost.cover_image_url ? (
-                <img
-                  src={heroPost.cover_image_url}
-                  alt={heroPost.cover_alt || heroPost.title}
-                  loading="eager"
-                  fetchPriority="high"
-                  style={{ width: '100%', height: '100%', minHeight: 300, objectFit: 'cover', position: 'relative', zIndex: 1 }}
-                />
-              ) : (
-                <span className="feat-img-emoji" aria-hidden="true">
-                  <i className="fa-solid fa-earth-africa" style={{ color: '#6b8cff' }} />
-                </span>
-              )}
-            </div>
-            <div className="feat-content">
-              <div>
-                <div className="feat-meta">
+        {isDefaultView && heroPost && (
+          <div className="blog-coindesk-masthead">
+            {/* LEFT: Featured Post */}
+            <Link
+              href={`/blog/${encodeURIComponent(heroPost.slug)}`}
+              className="coindesk-featured-card"
+            >
+              <div className="coindesk-featured-head">
+                <div className="feat-meta" style={{ marginBottom: 0 }}>
                   <span
                     className="post-cat"
                     style={{
@@ -446,7 +355,7 @@ export default function BlogClient({ initialPosts = [], merchandising = {}, mone
                       border: '1px solid rgba(255,138,0,0.35)',
                     }}
                   >
-                    <i className="fa-solid fa-star" aria-hidden="true" /> Featured Briefing
+                    <i className="fa-solid fa-star" aria-hidden="true" /> Featured
                   </span>
                   <span
                     className="post-cat"
@@ -460,23 +369,72 @@ export default function BlogClient({ initialPosts = [], merchandising = {}, mone
                   </span>
                   <span className="post-date">{formatDate(heroPost.published_at)}</span>
                 </div>
-                <h2 style={{ textWrap: 'balance' }}>{heroPost.title}</h2>
-                <p style={{ textWrap: 'pretty' }}>{heroPost.excerpt}</p>
+                <h2>{heroPost.title}</h2>
+                <p>{heroPost.excerpt}</p>
               </div>
-              <div className="feat-footer">
+
+              <div className="coindesk-featured-media">
+                {heroPost.cover_image_url ? (
+                  <img
+                    src={heroPost.cover_image_url}
+                    alt={heroPost.cover_alt || heroPost.title}
+                    loading="eager"
+                    fetchPriority="high"
+                  />
+                ) : (
+                  <i className="fa-solid fa-earth-africa" aria-hidden="true" style={{ fontSize: '4.5rem', color: '#6b8cff' }} />
+                )}
+              </div>
+
+              <div className="coindesk-featured-foot">
                 <div className="author-row">
                   <div className="author-avatar">{(heroPost.author || 'S')[0]}</div>
                   <div>
                     <div className="author-name">{heroPost.author}</div>
-                    <div className="read-time">{heroPost.read_time}</div>
+                    <div className="read-time">{getCategoryLabel(heroPost.category)} &middot; {heroPost.read_time}</div>
                   </div>
                 </div>
                 <span className="read-btn">
                   Read Full Briefing <i className="fa-solid fa-arrow-right" aria-hidden="true" />
                 </span>
               </div>
-            </div>
-          </Link>
+            </Link>
+
+            {/* RIGHT: Latest News Feed (CoinDesk-style) */}
+            <aside className="coindesk-latest-card" aria-label="Latest News">
+              <div className="coindesk-latest-head">
+                <div className="coindesk-latest-title">
+                  <span className="coindesk-live-dot" aria-hidden="true" />
+                  Latest News
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveCat('news')}
+                  className="coindesk-latest-more"
+                >
+                  View all &rsaquo;
+                </button>
+              </div>
+              <div className="coindesk-latest-list">
+                {latestNewsPosts.map((item) => (
+                  <Link
+                    key={`latest-${item.slug}`}
+                    href={`/blog/${encodeURIComponent(item.slug)}`}
+                    className="coindesk-latest-item"
+                  >
+                    <div className="coindesk-latest-item-title">{item.title}</div>
+                    <div className="coindesk-latest-item-meta">
+                      <span className="coindesk-latest-item-cat">{getCategoryLabel(item.category)}</span>
+                      <span>&middot;</span>
+                      <span>{formatDate(item.published_at)}</span>
+                      <span>&middot;</span>
+                      <span>{item.read_time}</span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </aside>
+          </div>
         )}
 
         <AdSlot
@@ -630,7 +588,7 @@ export default function BlogClient({ initialPosts = [], merchandising = {}, mone
                             textTransform: 'uppercase',
                           }}
                         >
-                          {p.category}
+                          {getCategoryLabel(p.category)}
                         </span>
                       </div>
 
