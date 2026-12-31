@@ -935,10 +935,6 @@ export default function DashboardClient() {
     } catch (_) {}
   };
 
-  useEffect(() => {
-    loadChapterLeaderboard();
-  }, []);
-
   const handleClaimReferralMilestone = async (milestone) => {
     if (!currentUser) return;
     setClaimingMilestone(milestone);
@@ -974,7 +970,6 @@ export default function DashboardClient() {
   };
 
   const loadLeaderboardData = async (type = 'xp') => {
-    loadChapterLeaderboard();
     setLbLoading(true);
     try {
       let sortField = 'xp_this_period';
@@ -1479,7 +1474,7 @@ export default function DashboardClient() {
     if (wsId === 'protocol') {
       await loadProtocolConsoleData(uid);
     } else if (wsId === 'node_lead') {
-      await loadNodeCommandData(uid, u);
+      await Promise.all([loadNodeCommandData(uid, u), loadChapterLeaderboard()]);
     } else if (wsId === 'partner') {
       await loadPartnerPortalData(uid, u);
     } else if (wsId === 'tutor') {
@@ -4191,54 +4186,6 @@ export default function DashboardClient() {
                   </table>
                 )}
               </div>
-
-              {/* Inter-Campus Battle Standings */}
-              {chapterLeaderboard.length > 0 && (
-                <div className="dash-card lb-table-card" style={{
-                  background: '#0D1526',
-                  border: '1px solid rgba(20,40,255,0.28)',
-                  borderRadius: 12,
-                  padding: '1.25rem 1.5rem',
-                  marginTop: '1.5rem',
-                  overflowX: 'auto'
-                }}>
-                  <div style={{ marginBottom: '0.85rem' }}>
-                    <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--white, #fff)', margin: 0 }}>
-                      <i className="fa-solid fa-landmark" style={{ color: '#FF8A00', marginRight: 6 }} aria-hidden="true" />
-                      Inter-Campus Chapter Standings (Q1 2027 Battle)
-                    </h3>
-                    <p style={{ color: 'rgba(200,215,240,0.65)', fontSize: '0.74rem', margin: '0.2rem 0 0' }}>
-                      Ranked by verified members, Foundation graduates, paid builders, and total chapter XP.
-                    </p>
-                  </div>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.76rem' }}>
-                    <thead>
-                      <tr style={{ borderBottom: '1px solid rgba(200,215,240,0.12)', textAlign: 'left', color: 'rgba(200,215,240,0.65)' }}>
-                        <th style={{ padding: '0.55rem' }}>Rank</th>
-                        <th style={{ padding: '0.55rem' }}>Chapter</th>
-                        <th style={{ padding: '0.55rem' }}>Members</th>
-                        <th style={{ padding: '0.55rem' }}>Verified</th>
-                        <th style={{ padding: '0.55rem' }}>Grads</th>
-                        <th style={{ padding: '0.55rem' }}>Paid</th>
-                        <th style={{ padding: '0.55rem', textAlign: 'right' }}>Score</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {chapterLeaderboard.map((ch) => (
-                        <tr key={ch.id} style={{ borderBottom: '1px solid rgba(200,215,240,0.06)' }}>
-                          <td style={{ padding: '0.55rem', fontWeight: 800, color: ch.rank <= 3 ? '#FF8A00' : '#94a3b8' }}>#{ch.rank}</td>
-                          <td style={{ padding: '0.55rem', fontWeight: 700, color: 'var(--white, #fff)' }}>{ch.name}</td>
-                          <td style={{ padding: '0.55rem' }}>{ch.membersCount}</td>
-                          <td style={{ padding: '0.55rem', color: '#10b981' }}>{ch.verifiedCount} ({ch.verifiedPct}%)</td>
-                          <td style={{ padding: '0.55rem', color: '#FF8A00' }}>{ch.foundationCertifiedCount}</td>
-                          <td style={{ padding: '0.55rem', color: '#a78bfa' }}>{ch.paidStudentsCount}</td>
-                          <td style={{ padding: '0.55rem', textAlign: 'right', fontWeight: 800, color: '#5B8CFF' }}>{ch.score}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
 
               {/* XP Transaction History Ledger */}
               <div className="dash-card lb-table-card" style={{
