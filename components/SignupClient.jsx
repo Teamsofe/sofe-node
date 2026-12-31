@@ -562,11 +562,37 @@ export default function SignupClient() {
             </div>
 
             <Link
-              href="/dashboard"
-              style={{ display: 'block', padding: '.85rem', background: 'var(--blue)', color: '#fff', borderRadius: '8px', fontWeight: 700, textDecoration: 'none', fontSize: '.95rem' }}
+              href={
+                (() => {
+                  const rawRedir = searchParams.get('redirect') || '';
+                  return rawRedir.startsWith('/') && !rawRedir.startsWith('//') ? rawRedir : '';
+                })() || '/dashboard'
+              }
+              style={{ display: 'block', padding: '.85rem', background: 'var(--blue)', color: '#fff', borderRadius: '8px', fontWeight: 700, textDecoration: 'none', fontSize: '.95rem', marginBottom: searchParams.get('redirect') ? '0.65rem' : 0 }}
             >
-              Continue to Dashboard →
+              {(() => {
+                const rawRedir = searchParams.get('redirect') || '';
+                return rawRedir.startsWith('/events/')
+                  ? 'Continue & Claim Event Ticket →'
+                  : rawRedir.startsWith('/') && !rawRedir.startsWith('//')
+                    ? 'Continue →'
+                    : 'Continue to Dashboard →';
+              })()}
             </Link>
+            {(() => {
+              const rawRedir = searchParams.get('redirect') || '';
+              if (rawRedir.startsWith('/') && !rawRedir.startsWith('//')) {
+                return (
+                  <Link
+                    href="/dashboard"
+                    style={{ display: 'block', padding: '.7rem', background: 'transparent', border: '1px solid var(--border)', color: 'var(--white)', borderRadius: '8px', fontWeight: 600, textDecoration: 'none', fontSize: '.85rem' }}
+                  >
+                    Go to Dashboard Instead
+                  </Link>
+                );
+              }
+              return null;
+            })()}
           </div>
         </div>
       </>

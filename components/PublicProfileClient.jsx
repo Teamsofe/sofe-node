@@ -10,6 +10,7 @@ export default function PublicProfileClient({ usernameParam }) {
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState(null);
   const [certificates, setCertificates] = useState([]);
+  const [verifiedEvents, setVerifiedEvents] = useState([]);
   const [copied, setCopied] = useState(false);
   const [notFound, setNotFound] = useState(false);
 
@@ -36,6 +37,7 @@ export default function PublicProfileClient({ usernameParam }) {
             if (data.success && data.profile) {
               setProfile(data.profile);
               setCertificates(data.certificates || []);
+              setVerifiedEvents(data.verified_events || []);
               setLoading(false);
               return;
             }
@@ -436,6 +438,49 @@ export default function PublicProfileClient({ usernameParam }) {
                   <i className="fa-solid fa-award" style={{ color: '#F59E0B', marginRight: 4 }} aria-hidden="true" />
                   {badge}
                 </span>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* ── VERIFIED IRL EVENTS ATTENDED ─────────────────────────── */}
+        {verifiedEvents.length > 0 && (
+          <section className="profile-certs-section" style={{ marginBottom: '1.5rem' }} aria-label="Verified IRL Events Attended">
+            <div className="profile-certs-header">
+              <h2 className="profile-section-title">
+                <i className="fa-solid fa-ticket" style={{ color: '#FF8A00', marginRight: 8 }} aria-hidden="true" />
+                Verified IRL Events Attended ({verifiedEvents.length})
+              </h2>
+              <span className="profile-section-sub">
+                Verified via Sofe Events QR Door Check-In (+5 XP each)
+              </span>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem' }}>
+              {verifiedEvents.map((ev) => (
+                <Link
+                  key={`${ev.event_slug}-${ev.checked_in_at}`}
+                  href={`/events/${ev.event_slug}`}
+                  style={{
+                    textDecoration: 'none',
+                    background: 'var(--panel)',
+                    border: '1px solid rgba(255,138,0,0.3)',
+                    borderRadius: 12,
+                    padding: '0.7rem 0.95rem',
+                    display: 'inline-flex',
+                    flexDirection: 'column',
+                    gap: '0.2rem',
+                    minWidth: 200,
+                    color: 'var(--white)',
+                  }}
+                >
+                  <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#10b981' }}>
+                    <i className="fa-solid fa-circle-check" aria-hidden="true" /> Checked In · {ev.tier_name}
+                  </span>
+                  <span style={{ fontSize: '0.88rem', fontWeight: 700 }}>{ev.event_title}</span>
+                  <span style={{ fontSize: '0.72rem', color: 'var(--muted)' }}>
+                    {ev.event_city || 'Sofe Node'}{ev.checked_in_at ? ` · ${new Date(ev.checked_in_at).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
+                  </span>
+                </Link>
               ))}
             </div>
           </section>

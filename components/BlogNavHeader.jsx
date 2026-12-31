@@ -9,6 +9,14 @@ import {
   ARTICLE_FORMATS,
 } from '@/lib/editorialData';
 
+const SEO_VERTICAL_PILLS = [
+  { label: 'Web3 & Crypto', href: '/blog?category=news', cat: 'news' },
+  { label: 'African Tech', href: '/blog?category=africa', cat: 'africa' },
+  { label: 'Regulation', href: '/blog?category=research&q=policy', cat: 'research', q: 'policy' },
+  { label: 'Bounties & Jobs', href: '/blog?category=career', cat: 'career' },
+  { label: 'Beginner Guides', href: '/blog?category=education&format=beginner_primer', cat: 'education', format: 'beginner_primer' },
+];
+
 export default function BlogNavHeader({
   mode = 'hub',
   activeCat = 'all',
@@ -38,10 +46,12 @@ export default function BlogNavHeader({
     router.push(qs ? `/blog?${qs}` : '/blog');
   };
 
-  const handleCategoryClick = (catId) => {
+  const handleCategoryClick = (catId, e) => {
     if (onSelectCategory) {
+      if (e) e.preventDefault();
       onSelectCategory(catId);
-    } else {
+    } else if (e) {
+      e.preventDefault();
       navigateWithParams({ category: catId, format: 'all' });
     }
   };
@@ -84,44 +94,88 @@ export default function BlogNavHeader({
 
   return (
     <>
-      <header className={`blog-nav-header ${wide ? 'is-wide' : ''}`} aria-label="Blog navigation">
+      <header className={`blog-nav-header ${wide ? 'is-wide' : ''} ${mode === 'hub' ? 'is-hub' : 'is-article'}`} aria-label="Blog navigation">
         <div className="blog-nav-inner">
-          {/* Row 1: Brand/Back + Main Categories (desktop) + Horizontal Search */}
-          <div className="blog-nav-main-row">
-            <div className="blog-nav-brand-slot">
+          {/* Mobile Top Row: Brand LEFT next to Search RIGHT */}
+          <div className="blog-mob-top-row">
+            <div className="blog-mob-brand-left">
               {mode === 'article' ? (
                 <Link href="/blog" className="blog-back-link">
                   <i className="fa-solid fa-arrow-left" aria-hidden="true" />
-                  <span className="blog-back-text-desk">Back to Blog</span>
-                  <span className="blog-back-text-mob">Blog</span>
+                  <span>Blog</span>
                 </Link>
               ) : (
-                <h1 className="blog-nav-title">
+                <span className="blog-nav-title blog-nav-title-mob">
                   Sofe Node <span>Blog</span>
-                </h1>
+                </span>
               )}
             </div>
+            <form
+              className="blog-mob-search-form"
+              onSubmit={handleSearchSubmit}
+              role="search"
+              aria-label="Search blog articles"
+            >
+              <i className="fa-solid fa-magnifying-glass blog-nav-search-icon" aria-hidden="true" />
+              <input
+                type="search"
+                value={localSearch}
+                onChange={handleSearchInput}
+                placeholder="Search…"
+                aria-label="Search blog articles mobile"
+                className="blog-nav-search-input"
+              />
+            </form>
+          </div>
 
-            <div className="blog-nav-cats-desktop" role="navigation" aria-label="Blog categories">
-              {BLOG_CATEGORIES.map((cat) => {
-                const isActive = activeCat === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => handleCategoryClick(cat.id)}
-                    className={`blog-nav-cat-btn ${isActive ? 'active' : ''}${cat.id === 'featured' ? ' is-featured' : ''}`}
-                    aria-pressed={isActive}
-                  >
-                    {cat.id === 'featured' && (
-                      <i className="fa-solid fa-star" aria-hidden="true" style={{ fontSize: '0.66rem' }} />
-                    )}
-                    <span>{cat.label}</span>
-                  </button>
-                );
-              })}
+          {/* Hub Header Row (Desktop: brand pill left + H1 & subheadline right) */}
+          {mode === 'hub' ? (
+            <div className="blog-hub-hero-row">
+              <div className="blog-hub-brand-pill">
+                <i className="fa-solid fa-newspaper" aria-hidden="true" />
+                <span>Sofe Node <strong>Blog</strong></span>
+              </div>
+              <div className="blog-hub-heading-col">
+                <h1 className="blog-hub-h1">
+                  High-Signal <span>Web3 &amp; Tech Intelligence</span> for Africa
+                </h1>
+                <p className="blog-hub-sub">
+                  Sharp reporting across African tech startups, blockchain infrastructure, AI, and Web3 careers.
+                </p>
+                <div className="blog-seo-pills" role="navigation" aria-label="Explore core topics">
+                  {SEO_VERTICAL_PILLS.map((pill) => (
+                    <Link
+                      key={pill.label}
+                      href={pill.href}
+                      className="blog-seo-pill"
+                      onClick={(e) => {
+                        if (onSelectCategory) {
+                          e.preventDefault();
+                          onSelectCategory(pill.cat);
+                          if (pill.format && onSelectFormat) onSelectFormat(pill.format);
+                          else if (onSelectFormat) onSelectFormat('all');
+                          if (pill.q && onSearchChange) onSearchChange(pill.q);
+                          else if (onSearchChange) onSearchChange('');
+                        }
+                      }}
+                    >
+                      {pill.label}
+                    </Link>
+                  ))}
+                </div>
+              </div>
             </div>
+          ) : (
+            <div className="blog-article-back-row-desk">
+              <Link href="/blog" className="blog-back-link">
+                <i className="fa-solid fa-arrow-left" aria-hidden="true" />
+                <span>Back to Sofe Node Blog</span>
+              </Link>
+            </div>
+          )}
 
+          {/* Desktop Row 2: Search FAR LEFT + Main Categories CENTERED */}
+          <div className="blog-controls-row-desk">
             <form
               className="blog-nav-search-form"
               onSubmit={handleSearchSubmit}
@@ -138,9 +192,32 @@ export default function BlogNavHeader({
                 className="blog-nav-search-input"
               />
             </form>
+
+            <div className="blog-nav-cats-desktop" role="navigation" aria-label="Blog categories">
+              {BLOG_CATEGORIES.map((cat) => {
+                const isActive = activeCat === cat.id;
+                const href = cat.id === 'all' ? '/blog' : `/blog?category=${encodeURIComponent(cat.id)}`;
+                return (
+                  <Link
+                    key={cat.id}
+                    href={href}
+                    onClick={(e) => handleCategoryClick(cat.id, e)}
+                    className={`blog-nav-cat-btn ${isActive ? 'active' : ''}${cat.id === 'featured' ? ' is-featured' : ''}`}
+                    aria-current={isActive ? 'page' : undefined}
+                  >
+                    {cat.id === 'featured' && (
+                      <i className="fa-solid fa-star" aria-hidden="true" style={{ fontSize: '0.66rem' }} />
+                    )}
+                    <span>{cat.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+
+            <div className="blog-controls-spacer" aria-hidden="true" />
           </div>
 
-          {/* Row 2: Sub-Categories (Format pills — visible on BOTH desktop & mobile top!) */}
+          {/* Row 3: Sub-Categories (Format pills — visible on BOTH desktop & mobile top) */}
           <div className="blog-nav-sub-row" role="navigation" aria-label="Article formats and sub-categories">
             {activeCat !== 'all' && (
               <button
@@ -188,7 +265,7 @@ export default function BlogNavHeader({
         </div>
       </header>
 
-      {/* Mobile Fixed Bottom Navigation Bar (Main Categories — mirrors Student Dashboard) */}
+      {/* Mobile Fixed Bottom Navigation Bar (Main Categories) */}
       <div className="blog-mobile-bottom-nav" role="navigation" aria-label="Mobile blog categories">
         {MOBILE_BLOG_MAIN_TABS.map((cat) => {
           const isActive =

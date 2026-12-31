@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { auth, db, callFunction, onAuthStateChanged, doc, getDoc } from '@/lib/firebase';
 import { ARTICLE_FORMATS, DEFAULT_AUTHORS, getCategoryLabel } from '@/lib/editorialData';
@@ -25,6 +25,42 @@ function formatShortDate(iso) {
   } catch {
     return 'Recent';
   }
+}
+
+function getRecommendedAcademyModule(post = {}) {
+  const cat = String(post.category || '').toLowerCase();
+  const fmt = String(post.format || '').toLowerCase();
+  const tags = Array.isArray(post.tags) ? post.tags.join(' ').toLowerCase() : '';
+  if (cat === 'education' || fmt === 'beginner_primer' || tags.includes('beginner')) {
+    return {
+      title: 'Blockchain & Cryptocurrency Foundation',
+      desc: 'Turn this briefing into structured, hands-on Web3 mastery and earn a verified certificate.',
+      href: '/course-detail?id=foundation',
+      cta: 'Open Foundation Track',
+    };
+  }
+  if (cat === 'career' || tags.includes('job') || tags.includes('career')) {
+    return {
+      title: 'Web3 Career Tracks & CBIE Certification',
+      desc: 'Build employer-verified proof of work, complete bounties, and unlock paid fellowships.',
+      href: '/academy',
+      cta: 'Explore Career Tracks',
+    };
+  }
+  if (cat === 'research' || cat === 'defi' || tags.includes('smart contract') || tags.includes('solidity')) {
+    return {
+      title: 'Smart Contract & Data Security Tracks',
+      desc: 'Go deeper with practical protocol architecture, auditing, and on-chain analysis.',
+      href: '/academy?track=development',
+      cta: 'View Development Track',
+    };
+  }
+  return {
+    title: 'Sofe Node Academy — Learn by Building',
+    desc: 'Move beyond news into structured Web3 tracks, XP rewards, and vetted protocol bounties.',
+    href: '/academy',
+    cta: 'Explore Sofe Academy',
+  };
 }
 
 function formatReadableDate(iso) {
@@ -91,6 +127,105 @@ export default function BlogArticleClient({
   const [claiming, setClaiming] = useState(false);
   const [claimOutcome, setClaimOutcome] = useState(null);
   const [shareMsg, setShareMsg] = useState('');
+  const proseRef = useRef(null);
+  const leftRailRef = useRef(null);
+  const rightRailRef = useRef(null);
+
+  // Lazy YouTube autoplay-on-scroll + click-to-play unmuted inside article body
+  useEffect(() => {
+    const root = proseRef.current;
+    if (!root || typeof window === 'undefined') return;
+    const embeds = Array.from(root.querySelectorAll('.sofe-yt-lazy[data-yt-id]'));
+    if (embeds.length === 0) return;
+
+    const mountIframe = (el, mute = true) => {
+      const ytId = el.getAttribute('data-yt-id') || '';
+      const ytTitle = el.getAttribute('data-yt-title') || 'Embedded YouTube video';
+      if (!ytId || el.dataset.ytLoaded === '1') return;
+      el.dataset.ytLoaded = '1';
+      el.innerHTML = '';
+      const iframe = document.createElement('iframe');
+      iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?autoplay=1&mute=${mute ? 1 : 0}&playsinline=1&rel=0&enablejsapi=1`;
+      iframe.title = ytTitle;
+      iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+      iframe.allowFullscreen = true;
+      iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+      el.appendChild(iframe);
+    };
+
+    const sendYtCmd = (el, func) => {
+      try {
+        const frame = el.querySelector('iframe');
+        frame?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*');
+      } catch (_) {}
+    };
+
+    const clickHandlers = [];
+    embeds.forEach((el) => {
+      const onClick = () => mountIframe(el, false);
+      el.addEventListener('click', onClick);
+      clickHandlers.push([el, onClick]);
+    });
+
+    const obs = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          const el = entry.target;
+          if (entry.isIntersecting) {
+            if (el.dataset.ytLoaded !== '1') {
+              mountIframe(el, true);
+            } else {
+              sendYtCmd(el, 'playVideo');
+            }
+          } else if (el.dataset.ytLoaded === '1') {
+            sendYtCmd(el, 'pauseVideo');
+          }
+        });
+      },
+      { threshold: 0.45 }
+    );
+    embeds.forEach((el) => obs.observe(el));
+
+    return () => {
+      obs.disconnect();
+      clickHandlers.forEach(([el, fn]) => el.removeEventListener('click', fn));
+    };
+  }, [sanitizedHtml]);
+
+  // Dual-scroll sticky sidebars: scroll tall rails with content, pause when bottom reaches viewport bottom
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncStickyOffsets = () => {
+      const vh = window.innerHeight || 800;
+      const vw = window.innerWidth || 1280;
+      if (leftRailRef.current) {
+        if (vw >= 1180) {
+          const h = leftRailRef.current.offsetHeight;
+          leftRailRef.current.style.top = h > vh - 108 ? `${Math.round(vh - h - 24)}px` : '84px';
+        } else {
+          leftRailRef.current.style.top = '';
+        }
+      }
+      if (rightRailRef.current) {
+        if (vw >= 960) {
+          const h = rightRailRef.current.offsetHeight;
+          rightRailRef.current.style.top = h > vh - 108 ? `${Math.round(vh - h - 24)}px` : '84px';
+        } else {
+          rightRailRef.current.style.top = '';
+        }
+      }
+    };
+
+    syncStickyOffsets();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncStickyOffsets) : null;
+    if (ro && leftRailRef.current) ro.observe(leftRailRef.current);
+    if (ro && rightRailRef.current) ro.observe(rightRailRef.current);
+    window.addEventListener('resize', syncStickyOffsets);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', syncStickyOffsets);
+    };
+  }, [post.slug, featuredPosts.length, latestPosts.length, monetization]);
 
   const loadServerQuizQuestions = async (u) => {
     if (!u || !post?.slug) return;
@@ -268,6 +403,67 @@ export default function BlogArticleClient({
     setShareMsg('Formatted article caption & cover link copied to clipboard!');
   };
 
+  const renderShareCard = (position = 'top') => (
+    <div
+      key={`share-card-${position}`}
+      aria-label={position === 'bottom' ? 'Share this article at end of post' : 'Share this briefing'}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: '0.6rem',
+        padding: position === 'bottom' ? '0.85rem 1rem' : '0.6rem 0.9rem',
+        borderRadius: 10,
+        background: 'var(--deep)',
+        border: '1px solid var(--border)',
+        marginBottom: position === 'bottom' ? '0.5rem' : '1.25rem',
+        marginTop: position === 'bottom' ? '2rem' : 0,
+      }}
+    >
+      <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--muted)' }}>
+        {position === 'bottom' ? 'Enjoyed this briefing? Share (with cover card):' : 'Share Brief (with cover card):'}
+      </span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+        {[
+          { id: 'x', label: 'X / Twitter', icon: 'fa-brands fa-x-twitter' },
+          { id: 'linkedin', label: 'LinkedIn', icon: 'fa-brands fa-linkedin' },
+          { id: 'facebook', label: 'Facebook', icon: 'fa-brands fa-facebook' },
+          { id: 'whatsapp', label: 'WhatsApp', icon: 'fa-brands fa-whatsapp' },
+          { id: 'copy', label: 'Copy Post', icon: 'fa-regular fa-copy' },
+        ].map((btn) => (
+          <button
+            key={`${position}-${btn.id}`}
+            type="button"
+            onClick={() => handleShareArticle(btn.id)}
+            style={{
+              minBlockSize: 30,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.35rem',
+              padding: '0.3rem 0.65rem',
+              borderRadius: 7,
+              background: 'var(--panel)',
+              border: '1px solid var(--border)',
+              color: 'var(--white)',
+              fontSize: '0.73rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <i className={btn.icon} aria-hidden="true" />
+            <span>{btn.label}</span>
+          </button>
+        ))}
+      </div>
+      {shareMsg && (
+        <div role="status" aria-live="polite" style={{ width: '100%', fontSize: '0.74rem', color: '#10b981', fontWeight: 600 }}>
+          {shareMsg}
+        </div>
+      )}
+    </div>
+  );
+
   const leftFeatured = featuredPosts.length ? featuredPosts : relatedPosts.slice(0, 3);
   const rightLatest = latestPosts.length ? latestPosts : relatedPosts;
   const leadFeatured = leftFeatured[0] || null;
@@ -290,7 +486,7 @@ export default function BlogArticleClient({
 
         <div className="editorial-grid-3col">
           {/* LEFT RAIL (CoinDesk-style Featured Posts) */}
-          <aside className="editorial-left-rail" aria-label="Featured Posts">
+          <aside ref={leftRailRef} className="editorial-left-rail" aria-label="Featured Posts">
             <div className="editorial-rail-card">
               <div className="rail-section-head">
                 <div className="rail-section-title">
@@ -414,62 +610,7 @@ export default function BlogArticleClient({
             </div>
           </div>
 
-          <div
-            aria-label="Share this briefing"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '0.6rem',
-              padding: '0.6rem 0.9rem',
-              borderRadius: 10,
-              background: 'var(--deep)',
-              border: '1px solid var(--border)',
-              marginBottom: '1.25rem',
-            }}
-          >
-            <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--muted)' }}>
-              Share Brief (with cover card):
-            </span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-              {[
-                { id: 'x', label: 'X / Twitter', icon: 'fa-brands fa-x-twitter' },
-                { id: 'linkedin', label: 'LinkedIn', icon: 'fa-brands fa-linkedin' },
-                { id: 'facebook', label: 'Facebook', icon: 'fa-brands fa-facebook' },
-                { id: 'whatsapp', label: 'WhatsApp', icon: 'fa-brands fa-whatsapp' },
-                { id: 'copy', label: 'Copy Post', icon: 'fa-regular fa-copy' },
-              ].map((btn) => (
-                <button
-                  key={btn.id}
-                  type="button"
-                  onClick={() => handleShareArticle(btn.id)}
-                  style={{
-                    minBlockSize: 30,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    padding: '0.3rem 0.65rem',
-                    borderRadius: 7,
-                    background: 'var(--panel)',
-                    border: '1px solid var(--border)',
-                    color: 'var(--white)',
-                    fontSize: '0.73rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <i className={btn.icon} aria-hidden="true" />
-                  <span>{btn.label}</span>
-                </button>
-              ))}
-            </div>
-            {shareMsg && (
-              <div role="status" aria-live="polite" style={{ width: '100%', fontSize: '0.74rem', color: '#10b981', fontWeight: 600 }}>
-                {shareMsg}
-              </div>
-            )}
-          </div>
+          {renderShareCard('top')}
 
           {post.is_sponsored && (
             <div className="editorial-sponsor-banner">
@@ -516,6 +657,7 @@ export default function BlogArticleClient({
           )}
 
           <div
+            ref={proseRef}
             className="editorial-prose"
             dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
           />
@@ -727,6 +869,40 @@ export default function BlogArticleClient({
                               )}
                             </div>
                           )}
+
+                          {/* Cross-link blog quiz completion to matching Academy module */}
+                          {(() => {
+                            const rec = getRecommendedAcademyModule(post);
+                            return (
+                              <div
+                                style={{
+                                  marginTop: '0.95rem',
+                                  paddingTop: '0.85rem',
+                                  borderTop: '1px solid rgba(16,185,129,0.28)',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  flexWrap: 'wrap',
+                                  gap: '0.65rem',
+                                }}
+                              >
+                                <div style={{ minWidth: 200, flex: '1 1 auto' }}>
+                                  <div style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--orange)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                                    Continue Learning in Sofe Academy
+                                  </div>
+                                  <div style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--white)' }}>{rec.title}</div>
+                                  <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>{rec.desc}</div>
+                                </div>
+                                <Link
+                                  href={rec.href}
+                                  className="btn-outline"
+                                  style={{ fontSize: '0.76rem', fontWeight: 700, padding: '0.5rem 0.9rem', textDecoration: 'none', whiteSpace: 'nowrap' }}
+                                >
+                                  {rec.cta} &rarr;
+                                </Link>
+                              </div>
+                            );
+                          })()}
                         </div>
                       )}
                     </>
@@ -744,6 +920,8 @@ export default function BlogArticleClient({
           />
 
           <NewsletterBox source={`article:${post.slug}`} />
+
+          {renderShareCard('bottom')}
 
           {(post.tags || []).length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '2rem' }}>
@@ -818,8 +996,32 @@ export default function BlogArticleClient({
           </section>
         </article>
 
-        {/* RIGHT RAIL (CoinDesk-style Latest News + Glossary/Academy) */}
-        <aside className="editorial-right-rail" aria-label="Latest News and Sofe Node Resources">
+        {/* RIGHT RAIL (Sponsored Top → Latest News → Web3 Glossary) */}
+        <aside ref={rightRailRef} className="editorial-right-rail" aria-label="Sponsored, Latest News and Sofe Node Resources">
+          {(() => {
+            const seen = new Set();
+            const cards = [];
+            if (post.sidebar_video_ad?.youtube_url) {
+              seen.add(post.sidebar_video_ad.youtube_url.trim());
+              cards.push({ id: 'post_video', ...post.sidebar_video_ad });
+            }
+            const globalAds = Array.isArray(monetization?.sidebar_video_ads)
+              ? monetization.sidebar_video_ads.filter((a) => a && a.enabled !== false && a.youtube_url)
+              : (monetization?.sidebar_video_ad?.enabled && monetization?.sidebar_video_ad?.youtube_url
+                  ? [monetization.sidebar_video_ad]
+                  : []);
+            for (const gAd of globalAds) {
+              const key = String(gAd.youtube_url || '').trim();
+              if (!key || seen.has(key)) continue;
+              seen.add(key);
+              cards.push(gAd);
+              if (cards.length >= 3) break;
+            }
+            return cards.map((ad, idx) => (
+              <SidebarVideoAdCard key={ad.id || `svad_${idx}`} videoAd={ad} />
+            ));
+          })()}
+
           {rightLatest.length > 0 && (
             <div className="editorial-rail-card">
               <div className="rail-section-head">
@@ -870,30 +1072,6 @@ export default function BlogArticleClient({
               </Link>
             </div>
           </div>
-
-          {(() => {
-            const seen = new Set();
-            const cards = [];
-            if (post.sidebar_video_ad?.youtube_url) {
-              seen.add(post.sidebar_video_ad.youtube_url.trim());
-              cards.push({ id: 'post_video', ...post.sidebar_video_ad });
-            }
-            const globalAds = Array.isArray(monetization?.sidebar_video_ads)
-              ? monetization.sidebar_video_ads.filter((a) => a && a.enabled !== false && a.youtube_url)
-              : (monetization?.sidebar_video_ad?.enabled && monetization?.sidebar_video_ad?.youtube_url
-                  ? [monetization.sidebar_video_ad]
-                  : []);
-            for (const gAd of globalAds) {
-              const key = String(gAd.youtube_url || '').trim();
-              if (!key || seen.has(key)) continue;
-              seen.add(key);
-              cards.push(gAd);
-              if (cards.length >= 3) break;
-            }
-            return cards.map((ad, idx) => (
-              <SidebarVideoAdCard key={ad.id || `svad_${idx}`} videoAd={ad} />
-            ));
-          })()}
         </aside>
         </div>
       </div>

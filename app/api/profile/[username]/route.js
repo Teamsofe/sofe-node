@@ -237,6 +237,29 @@ export async function GET(request, { params }) {
       console.warn('[Profile API] Node Lead achievement calc skipped:', leadErr.message);
     }
 
+    // 6b. Query verified checked-in IRL event attendance tickets
+    let verifiedEvents = [];
+    try {
+      const evtSnap = await adminDb
+        .collection('event_tickets')
+        .where('user_id', '==', userId)
+        .limit(50)
+        .get();
+      verifiedEvents = evtSnap.docs
+        .map((d) => d.data() || {})
+        .filter((t) => t.checked_in === true && t.status === 'confirmed')
+        .map((t) => ({
+          event_slug: t.event_slug || '',
+          event_title: t.event_title || 'Sofe Node Event',
+          tier_name: t.tier_name || 'Attendee',
+          event_city: t.event_city || '',
+          checked_in_at: t.checked_in_at?.toDate ? t.checked_in_at.toDate().toISOString() : t.checked_in_at || null,
+        }))
+        .sort((a, b) => new Date(b.checked_in_at || 0).getTime() - new Date(a.checked_in_at || 0).getTime());
+    } catch (evtErr) {
+      console.warn('[Profile API] Could not load verified events:', evtErr.message);
+    }
+
     // 7. Sanitize and package public profile
     const firstName = (data.first_name || '').trim();
     const lastName = (data.last_name || '').trim();
@@ -286,6 +309,7 @@ export async function GET(request, { params }) {
         success: true,
         profile: sanitizedProfile,
         certificates,
+        verified_events: verifiedEvents,
       },
       {
         status: 200,

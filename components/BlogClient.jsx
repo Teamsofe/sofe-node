@@ -120,7 +120,7 @@ export default function BlogClient({ initialPosts = [], merchandising = {}, mone
   const latestNewsPosts = useMemo(() => {
     return [...posts]
       .sort((a, b) => new Date(b.published_at || 0).getTime() - new Date(a.published_at || 0).getTime())
-      .slice(0, 6);
+      .slice(0, 3);
   }, [posts]);
 
   const slideshowPosts = useMemo(() => {
@@ -200,7 +200,7 @@ export default function BlogClient({ initialPosts = [], merchandising = {}, mone
         onSearchChange={(val) => setSearchTerm(val)}
       />
 
-      <section style={{ maxWidth: 1280, margin: '0 auto', padding: '1rem 1.25rem 5rem' }}>
+      <section style={{ maxWidth: 1280, margin: '0 auto', padding: '0.6rem 1.25rem 5rem' }}>
         <MarketTickerBar />
 
         {activeSlide && (
@@ -215,13 +215,13 @@ export default function BlogClient({ initialPosts = [], merchandising = {}, mone
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: '0.85rem',
+              gap: '0.75rem',
               flexWrap: 'wrap',
-              padding: '0.62rem 0.95rem',
+              padding: '0.45rem 0.85rem',
               borderRadius: 12,
               background: 'var(--panel)',
               border: '1px solid rgba(255,138,0,0.3)',
-              marginBottom: '1.25rem',
+              marginBottom: '0.75rem',
             }}
           >
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
@@ -401,8 +401,23 @@ export default function BlogClient({ initialPosts = [], merchandising = {}, mone
               </div>
             </Link>
 
-            {/* RIGHT: Latest News Feed (CoinDesk-style) */}
-            <aside className="coindesk-latest-card" aria-label="Latest News">
+            {/* RIGHT: Sponsored Video Ad (Top) + Latest News Feed */}
+            <aside className="coindesk-latest-card" aria-label="Sponsored and Latest News">
+              {(() => {
+                const activeAds = Array.isArray(monetization?.sidebar_video_ads)
+                  ? monetization.sidebar_video_ads.filter((a) => a && a.enabled !== false && a.youtube_url).slice(0, 1)
+                  : (monetization?.sidebar_video_ad?.enabled && monetization?.sidebar_video_ad?.youtube_url
+                      ? [monetization.sidebar_video_ad]
+                      : []);
+                if (!activeAds.length) return null;
+                return (
+                  <div style={{ marginBottom: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                    {activeAds.map((ad, idx) => (
+                      <SidebarVideoAdCard key={ad.id || `hub_svad_${idx}`} videoAd={ad} />
+                    ))}
+                  </div>
+                );
+              })()}
               <div className="coindesk-latest-head">
                 <div className="coindesk-latest-title">
                   <span className="coindesk-live-dot" aria-hidden="true" />
@@ -434,21 +449,6 @@ export default function BlogClient({ initialPosts = [], merchandising = {}, mone
                   </Link>
                 ))}
               </div>
-              {(() => {
-                const activeAds = Array.isArray(monetization?.sidebar_video_ads)
-                  ? monetization.sidebar_video_ads.filter((a) => a && a.enabled !== false && a.youtube_url).slice(0, 2)
-                  : (monetization?.sidebar_video_ad?.enabled && monetization?.sidebar_video_ad?.youtube_url
-                      ? [monetization.sidebar_video_ad]
-                      : []);
-                if (!activeAds.length) return null;
-                return (
-                  <div style={{ marginTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                    {activeAds.map((ad, idx) => (
-                      <SidebarVideoAdCard key={ad.id || `hub_svad_${idx}`} videoAd={ad} />
-                    ))}
-                  </div>
-                );
-              })()}
             </aside>
           </div>
         )}
