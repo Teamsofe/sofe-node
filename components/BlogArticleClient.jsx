@@ -871,15 +871,29 @@ export default function BlogArticleClient({
             </div>
           </div>
 
-          <SidebarVideoAdCard
-            videoAd={
-              post.sidebar_video_ad?.youtube_url
-                ? post.sidebar_video_ad
-                : monetization?.sidebar_video_ad?.enabled
-                  ? monetization.sidebar_video_ad
-                  : null
+          {(() => {
+            const seen = new Set();
+            const cards = [];
+            if (post.sidebar_video_ad?.youtube_url) {
+              seen.add(post.sidebar_video_ad.youtube_url.trim());
+              cards.push({ id: 'post_video', ...post.sidebar_video_ad });
             }
-          />
+            const globalAds = Array.isArray(monetization?.sidebar_video_ads)
+              ? monetization.sidebar_video_ads.filter((a) => a && a.enabled !== false && a.youtube_url)
+              : (monetization?.sidebar_video_ad?.enabled && monetization?.sidebar_video_ad?.youtube_url
+                  ? [monetization.sidebar_video_ad]
+                  : []);
+            for (const gAd of globalAds) {
+              const key = String(gAd.youtube_url || '').trim();
+              if (!key || seen.has(key)) continue;
+              seen.add(key);
+              cards.push(gAd);
+              if (cards.length >= 3) break;
+            }
+            return cards.map((ad, idx) => (
+              <SidebarVideoAdCard key={ad.id || `svad_${idx}`} videoAd={ad} />
+            ));
+          })()}
         </aside>
         </div>
       </div>

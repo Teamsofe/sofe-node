@@ -1,10 +1,16 @@
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebaseAdmin';
+import { verifyEditorialAdmin, verifySignedInUser } from '@/lib/aiEditorialAdapter';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request) {
   try {
+    const actor = await verifySignedInUser(request);
+    if (!actor) {
+      return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
+    }
+
     const { searchParams } = new URL(request.url);
     const userId = (searchParams.get('userId') || searchParams.get('uid') || '').trim();
     const refCode = (searchParams.get('ref') || searchParams.get('referral_code') || '').trim();
@@ -19,7 +25,15 @@ export async function GET(request) {
     }
 
     if (!targetUid) {
-      return NextResponse.json({ success: false, error: 'User ID or referral code is required' }, { status: 400 });
+      targetUid = actor.uid;
+    }
+
+    // Only the account owner or an editorial/platform admin can inspect XP ledger history
+    if (targetUid !== actor.uid) {
+      const adminActor = await verifyEditorialAdmin(request, false);
+      if (!adminActor) {
+        return NextResponse.json({ success: false, error: 'Forbidden.' }, { status: 403 });
+      }
     }
 
     // 1. Fetch user document

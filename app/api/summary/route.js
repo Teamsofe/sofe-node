@@ -1,6 +1,7 @@
 import { generateText } from 'ai';
 import { getMetaModel } from '@/lib/metaModel';
 import { adminDb, FieldValue } from '@/lib/firebaseAdmin';
+import { verifySignedInUser } from '@/lib/aiEditorialAdapter';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,6 +59,13 @@ function parseSummaryAndTerms(rawText) {
 
 export async function POST(req) {
   try {
+    const actor = await verifySignedInUser(req);
+    if (!actor) {
+      return new Response(JSON.stringify({ error: 'Authentication required to generate lesson summaries.' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
     const body = await req.json().catch(() => ({}));
     const { lesson_id, course_id, topic } = body;
 

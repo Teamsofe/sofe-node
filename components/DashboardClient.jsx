@@ -142,6 +142,7 @@ export default function DashboardClient() {
   const [nodeTreasuryBalance, setNodeTreasuryBalance] = useState(150000);
   const [nodeLoading, setNodeLoading] = useState(false);
   const [chapterLeaderboard, setChapterLeaderboard] = useState([]);
+  const [regionalCountryFilter, setRegionalCountryFilter] = useState('Nigeria');
   const [claimingMilestone, setClaimingMilestone] = useState(null);
   const [milestoneFeedback, setMilestoneFeedback] = useState('');
   const [showNodeDisbModal, setShowNodeDisbModal] = useState(false);
@@ -1071,7 +1072,10 @@ export default function DashboardClient() {
     if (!currentUser?.uid) return;
     setXpLogsLoading(true);
     try {
-      const res = await fetch(`/api/xp?userId=${encodeURIComponent(currentUser.uid)}`);
+      const token = await currentUser.getIdToken?.();
+      const res = await fetch(`/api/xp?userId=${encodeURIComponent(currentUser.uid)}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       const data = await res.json();
       if (data?.success && Array.isArray(data.logs)) {
         setXpLogs(data.logs);
@@ -1391,9 +1395,10 @@ export default function DashboardClient() {
     const hasAdminPanel = isSuperAdminUser || ['super_admin', 'admin', 'course_manager', 'finance_admin', 'community_manager', 'social_media_manager'].includes(adminRole);
     const isTutor = !isSuperAdminUser && (u?.role === 'tutor' || u?.admin_role === 'tutor');
     const isNodeLead = !isSuperAdminUser && (!!u?.node_lead_for || u?.role === 'node_lead' || u?.is_node_lead);
+    const isRegionalLead = isSuperAdminUser || u?.role === 'regional_lead' || u?.admin_role === 'regional_lead';
 
-    // Protocol and Partner accounts only see 'Learner' if they have an assigned role (admin/tutor/node_lead)
-    const isRestrictedExclusive = (isProtocol || isPartner) && !hasAdminPanel && !isTutor && !isNodeLead;
+    // Protocol and Partner accounts only see 'Learner' if they have an assigned role (admin/tutor/node_lead/regional_lead)
+    const isRestrictedExclusive = (isProtocol || isPartner) && !hasAdminPanel && !isTutor && !isNodeLead && !isRegionalLead;
 
     if (!isRestrictedExclusive) {
       list.push({ id: 'learner', label: 'Learner Hub', fa: 'fa-solid fa-graduation-cap', defaultTab: 'classroom' });
@@ -1407,6 +1412,9 @@ export default function DashboardClient() {
     }
     if (isPartner && !isSuperAdminUser) {
       list.push({ id: 'partner', label: 'Partner Portal', fa: 'fa-solid fa-handshake', defaultTab: 'partner-analytics' });
+    }
+    if (isRegionalLead) {
+      list.push({ id: 'regional_lead', label: 'Regional Command', fa: 'fa-solid fa-map-location-dot', defaultTab: 'regional-analytics' });
     }
     if (isNodeLead) {
       list.push({ id: 'node_lead', label: 'Node Command', fa: 'fa-solid fa-earth-africa', defaultTab: 'node-metrics' });
@@ -1448,6 +1456,8 @@ export default function DashboardClient() {
       await loadPartnerPortalData(uid, u);
     } else if (wsId === 'tutor') {
       await loadTutorDeskData();
+    } else if (wsId === 'regional_lead') {
+      await loadChapterLeaderboard();
     }
   };
 
@@ -1868,6 +1878,9 @@ export default function DashboardClient() {
               { id: 'protocol-bounties', icon: <i className="fa-solid fa-bullseye" aria-hidden="true" />, label: 'Active Bounties' },
               { id: 'protocol-review', icon: <i className="fa-solid fa-users" aria-hidden="true" />, label: 'Review Talent' },
               { id: 'protocol-analytics', icon: <i className="fa-solid fa-chart-column" aria-hidden="true" />, label: 'Ecosystem Reach' },
+              { id: 'settings', icon: <i className="fa-solid fa-gear" aria-hidden="true" />, label: 'Settings' }
+            ] : activeWorkspace === 'regional_lead' ? [
+              { id: 'regional-analytics', icon: <i className="fa-solid fa-map-location-dot" aria-hidden="true" />, label: 'Regional Analytics' },
               { id: 'settings', icon: <i className="fa-solid fa-gear" aria-hidden="true" />, label: 'Settings' }
             ] : activeWorkspace === 'node_lead' ? [
               { id: 'node-metrics', icon: <i className="fa-solid fa-chart-column" aria-hidden="true" />, label: 'Chapter Overview' },
@@ -5458,6 +5471,164 @@ export default function DashboardClient() {
           {/* ═══════════════════════════════════════════ */}
           {/* ── WORKSPACE PANELS: NODE COMMAND ── */}
           {/* ═══════════════════════════════════════════ */}
+
+          {/* ═══════════════════════════════════════════ */}
+          {/* ── WORKSPACE PANELS: REGIONAL LEAD COMMAND ── */}
+          {/* ═══════════════════════════════════════════ */}
+          {activeTab === 'regional-analytics' && (() => {
+            const isSuperAdminViewer =
+              ['admin@sofenode.com', 'admin@sofegroup.com', 'superadmin@sofenode.com'].includes(userData?.email?.toLowerCase()) ||
+              userData?.role === 'admin' ||
+              userData?.admin_role === 'super_admin';
+            const availableCountries = Array.from(
+              new Set([
+                'All Africa',
+                'Nigeria',
+                'Kenya',
+                'Ghana',
+                'South Africa',
+                ...chapterLeaderboard.map((c) => String(c.country || 'Nigeria').trim()).filter(Boolean),
+              ])
+            );
+            const regionCountry = isSuperAdminViewer
+              ? (regionalCountryFilter || 'Nigeria')
+              : (String(userData?.region_country || 'Nigeria').trim() || 'Nigeria');
+            const scopedChapters = chapterLeaderboard.filter((c) => {
+              if (!regionCountry || regionCountry.toLowerCase() === 'all africa') return true;
+              return String(c.country || 'Nigeria').toLowerCase() === regionCountry.toLowerCase();
+            });
+            const regMembers = scopedChapters.reduce((s, c) => s + (c.membersCount || 0), 0);
+            const regVerified = scopedChapters.reduce((s, c) => s + (c.verifiedCount || 0), 0);
+            const regVerifiedPct = regMembers > 0 ? Math.round((regVerified / regMembers) * 100) : 0;
+            const regGrads = scopedChapters.reduce((s, c) => s + (c.foundationCertifiedCount || 0), 0);
+            const regPaid = scopedChapters.reduce((s, c) => s + (c.paidStudentsCount || 0), 0);
+            const regTreasury = scopedChapters.reduce((s, c) => s + (c.treasury_balance || 0), 0);
+            return (
+              <section>
+                <div style={{ marginBottom: '1.35rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '0.75rem' }}>
+                  <div>
+                    <div style={{ fontSize: '0.72rem', color: '#10b981', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      <i className="fa-solid fa-map-location-dot" aria-hidden="true" /> Regional Lead Command
+                    </div>
+                    <h2 style={{ fontSize: '1.35rem', fontWeight: 800, marginTop: '0.2rem' }}>
+                      {regionCountry} Chapters Overview
+                    </h2>
+                    <p style={{ color: 'rgba(200,215,240,0.7)', fontSize: '0.78rem' }}>
+                      Combined performance across every Sofe Node campus chapter in {regionCountry}.
+                    </p>
+                  </div>
+                  {isSuperAdminViewer && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <label htmlFor="regionalCountrySelect" style={{ fontSize: '0.72rem', fontWeight: 700, color: 'rgba(200,215,240,0.75)' }}>Country:</label>
+                      <select
+                        id="regionalCountrySelect"
+                        value={regionCountry}
+                        onChange={(e) => setRegionalCountryFilter(e.target.value)}
+                        style={{
+                          padding: '0.45rem 0.7rem',
+                          borderRadius: 8,
+                          background: 'var(--panel, #0D1526)',
+                          border: '1px solid rgba(16,185,129,0.4)',
+                          color: 'var(--white, #fff)',
+                          fontSize: '0.78rem',
+                          fontWeight: 600,
+                        }}
+                      >
+                        {availableCountries.map((countryName) => (
+                          <option key={countryName} value={countryName}>{countryName}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: '0.85rem', marginBottom: '1.25rem' }}>
+                  <div style={{ background: 'var(--panel, #0D1526)', border: '1px solid rgba(16,185,129,0.28)', borderRadius: 10, padding: '1rem' }}>
+                    <div style={{ fontSize: '0.66rem', color: 'var(--muted, rgba(200,215,240,0.6))', textTransform: 'uppercase', fontWeight: 600 }}>Active Chapters</div>
+                    <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#10b981', marginTop: '0.25rem' }}>{scopedChapters.length} <span style={{ fontSize: '0.76rem', opacity: 0.7 }}>/ 10</span></div>
+                  </div>
+                  <div style={{ background: 'var(--panel, #0D1526)', border: '1px solid rgba(20,40,255,0.25)', borderRadius: 10, padding: '1rem' }}>
+                    <div style={{ fontSize: '0.66rem', color: 'var(--muted, rgba(200,215,240,0.6))', textTransform: 'uppercase', fontWeight: 600 }}>Total Members</div>
+                    <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#5B8CFF', marginTop: '0.25rem' }}>{regMembers}</div>
+                  </div>
+                  <div style={{ background: 'var(--panel, #0D1526)', border: '1px solid rgba(16,185,129,0.25)', borderRadius: 10, padding: '1rem' }}>
+                    <div style={{ fontSize: '0.66rem', color: 'var(--muted, rgba(200,215,240,0.6))', textTransform: 'uppercase', fontWeight: 600 }}>Email Verified</div>
+                    <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#10b981', marginTop: '0.25rem' }}>{regVerified} <span style={{ fontSize: '0.76rem', opacity: 0.8 }}>({regVerifiedPct}%)</span></div>
+                  </div>
+                  <div style={{ background: 'var(--panel, #0D1526)', border: '1px solid rgba(255,138,0,0.25)', borderRadius: 10, padding: '1rem' }}>
+                    <div style={{ fontSize: '0.66rem', color: 'var(--muted, rgba(200,215,240,0.6))', textTransform: 'uppercase', fontWeight: 600 }}>Foundation Grads</div>
+                    <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#FF8A00', marginTop: '0.25rem' }}>{regGrads}</div>
+                  </div>
+                  <div style={{ background: 'var(--panel, #0D1526)', border: '1px solid rgba(167,139,250,0.3)', borderRadius: 10, padding: '1rem' }}>
+                    <div style={{ fontSize: '0.66rem', color: 'var(--muted, rgba(200,215,240,0.6))', textTransform: 'uppercase', fontWeight: 600 }}>Paid Students</div>
+                    <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#a78bfa', marginTop: '0.25rem' }}>{regPaid}</div>
+                  </div>
+                  <div style={{ background: 'var(--panel, #0D1526)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: 10, padding: '1rem' }}>
+                    <div style={{ fontSize: '0.66rem', color: 'var(--muted, rgba(200,215,240,0.6))', textTransform: 'uppercase', fontWeight: 600 }}>Combined Treasury</div>
+                    <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#F59E0B', marginTop: '0.25rem' }}>₦{regTreasury.toLocaleString('en-NG')}</div>
+                  </div>
+                </div>
+
+                <div style={{ background: 'var(--panel, #0D1526)', border: '1px solid rgba(20,40,255,0.25)', borderRadius: 12, padding: '1.15rem 1.3rem', marginBottom: '1.25rem' }}>
+                  <div style={{ fontSize: '0.84rem', fontWeight: 700, marginBottom: '0.75rem' }}>Q1 2027 National Targets ({regionCountry})</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '1rem' }}>
+                    {[
+                      { label: 'Active Chapters', val: scopedChapters.length, target: 10, color: '#10b981' },
+                      { label: 'Total Members', val: regMembers, target: 5000, color: '#5B8CFF' },
+                      { label: 'Paying Students', val: regPaid, target: 200, color: '#a78bfa' },
+                    ].map((t) => (
+                      <div key={t.label}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', marginBottom: '0.3rem' }}>
+                          <span>{t.label}</span>
+                          <strong>{t.val.toLocaleString()} / {t.target.toLocaleString()}</strong>
+                        </div>
+                        <div style={{ height: 7, borderRadius: 99, background: 'rgba(200,215,240,0.12)', overflow: 'hidden' }}>
+                          <div style={{ width: `${Math.min(100, Math.round((t.val / t.target) * 100))}%`, height: '100%', background: t.color }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{ background: 'var(--panel, #0D1526)', border: '1px solid rgba(255,138,0,0.28)', borderRadius: 12, padding: '1.2rem 1.3rem', overflowX: 'auto' }}>
+                  <div style={{ fontSize: '0.92rem', fontWeight: 800, marginBottom: '0.75rem' }}>
+                    <i className="fa-solid fa-trophy" style={{ color: '#FF8A00', marginRight: 6 }} aria-hidden="true" />
+                    All {regionCountry} Node Chapters Performance
+                  </div>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.76rem' }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid rgba(200,215,240,0.12)', textAlign: 'left', color: 'rgba(200,215,240,0.65)' }}>
+                        <th style={{ padding: '0.55rem' }}>Rank</th>
+                        <th style={{ padding: '0.55rem' }}>Chapter</th>
+                        <th style={{ padding: '0.55rem' }}>Members</th>
+                        <th style={{ padding: '0.55rem' }}>Verified</th>
+                        <th style={{ padding: '0.55rem' }}>Grads</th>
+                        <th style={{ padding: '0.55rem' }}>Paid</th>
+                        <th style={{ padding: '0.55rem' }}>Treasury</th>
+                        <th style={{ padding: '0.55rem', textAlign: 'right' }}>Score</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {scopedChapters.length === 0 ? (
+                        <tr><td colSpan={8} style={{ padding: '1.5rem', textAlign: 'center', color: 'rgba(200,215,240,0.6)' }}>No chapters found for {regionCountry} yet.</td></tr>
+                      ) : scopedChapters.map((ch) => (
+                        <tr key={ch.id} style={{ borderBottom: '1px solid rgba(200,215,240,0.06)' }}>
+                          <td style={{ padding: '0.55rem', fontWeight: 800, color: ch.rank <= 3 ? '#FF8A00' : '#94a3b8' }}>#{ch.rank}</td>
+                          <td style={{ padding: '0.55rem', fontWeight: 700, color: 'var(--white, #fff)' }}>{ch.name}</td>
+                          <td style={{ padding: '0.55rem' }}>{ch.membersCount}</td>
+                          <td style={{ padding: '0.55rem', color: '#10b981' }}>{ch.verifiedCount} ({ch.verifiedPct}%)</td>
+                          <td style={{ padding: '0.55rem', color: '#FF8A00' }}>{ch.foundationCertifiedCount}</td>
+                          <td style={{ padding: '0.55rem', color: '#a78bfa' }}>{ch.paidStudentsCount}</td>
+                          <td style={{ padding: '0.55rem', color: '#F59E0B' }}>₦{(ch.treasury_balance || 0).toLocaleString('en-NG')}</td>
+                          <td style={{ padding: '0.55rem', textAlign: 'right', fontWeight: 800, color: '#5B8CFF' }}>{ch.score}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            );
+          })()}
 
           {/* NODE TAB 1: CHAPTER METRICS */}
           {activeTab === 'node-metrics' && (() => {

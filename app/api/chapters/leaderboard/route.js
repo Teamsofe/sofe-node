@@ -18,8 +18,12 @@ export function buildChapterBadges(stats = {}) {
   return badges;
 }
 
-export async function GET() {
+export async function GET(req) {
   try {
+    const reqUrl = req?.url ? new URL(req.url) : null;
+    const countryFilterRaw = (reqUrl?.searchParams?.get('country') || '').trim();
+    const countryFilterLow = countryFilterRaw.toLowerCase();
+
     const [chSnap, uSnap, eSnap] = await Promise.all([
       adminDb.collection('chapters').limit(100).get(),
       adminDb.collection('users').limit(2500).get(),
@@ -48,13 +52,19 @@ export async function GET() {
 
     const statsById = new Map();
     const keyToChapterId = new Map();
+    const countriesSet = new Set();
     for (const ch of chapters) {
+      const chCountry = String(ch.country || ch.region_country || 'Nigeria').trim() || 'Nigeria';
+      countriesSet.add(chCountry);
       statsById.set(ch.id, {
         id: ch.id,
         name: ch.name || ch.slug || ch.id,
         slug: ch.slug || ch.id,
+        country: chCountry,
         university: ch.university || ch.location || '',
-        status: ch.status || 'active',
+        lead_name: ch.lead_name || '',
+        treasury_balance: Math.max(0, Number(ch.wallet_balance_ngn || ch.treasury_balance || 0)),
+        status: ch.active === false ? 'inactive' : (ch.status || 'active'),
         whatsapp_link: ch.whatsapp_link || '',
         membersCount: 0,
         verifiedCount: 0,
@@ -97,7 +107,12 @@ export async function GET() {
       st.totalXp += Math.max(0, Number(u.xp_total ?? u.total_xp ?? u.xp ?? 0));
     }
 
-    const ranked = Array.from(statsById.values())
+    const filteredList = Array.from(statsById.values()).filter((s) => {
+      if (!countryFilterLow || countryFilterLow === 'all' || countryFilterLow === 'all africa') return true;
+      return String(s.country || 'Nigeria').toLowerCase() === countryFilterLow;
+    });
+
+    const ranked = filteredList
       .map((s) => {
         const verifiedPct = s.membersCount > 0 ? Math.round((s.verifiedCount / s.membersCount) * 100) : 0;
         const score =
@@ -114,9 +129,26 @@ export async function GET() {
         badges: buildChapterBadges({ ...s, rank: idx + 1 }),
       }));
 
+    const totalMembers = ranked.reduce((sum, c) => sum + c.membersCount, 0);
+    const totalVerified = ranked.reduce((sum, c) => sum + c.verifiedCount, 0);
+    const summary = {
+      country: countryFilterRaw || 'All Africa',
+      activeChapters: ranked.filter((c) => c.status !== 'inactive').length,
+      totalChapters: ranked.length,
+      totalMembers,
+      totalVerified,
+      verifiedPct: totalMembers > 0 ? Math.round((totalVerified / totalMembers) * 100) : 0,
+      totalFoundationGrads: ranked.reduce((sum, c) => sum + c.foundationCertifiedCount, 0),
+      totalPaidStudents: ranked.reduce((sum, c) => sum + c.paidStudentsCount, 0),
+      totalXp: ranked.reduce((sum, c) => sum + c.totalXp, 0),
+      totalTreasury: ranked.reduce((sum, c) => sum + c.treasury_balance, 0),
+      countries: Array.from(countriesSet).sort(),
+    };
+
     return NextResponse.json(
       {
         ok: true,
+        summary,
         chapters: ranked,
         totalChapters: ranked.length,
         q1Targets: { chapters: 10, membersPerChapter: 500, paidPerChapter: 20, totalMembers: 5000, totalPaid: 200 },

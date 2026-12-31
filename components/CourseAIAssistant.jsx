@@ -5,6 +5,7 @@ import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
 import FormattedMarkdown from '@/lib/markdownRenderer';
 import { saveOfflineSummary, getOfflineSummary } from '@/lib/offlineCache';
+import { auth } from '@/lib/firebase';
 
 const getMessageText = (m) => {
   if (typeof m?.content === 'string' && m.content) return m.content;
@@ -81,10 +82,18 @@ export default function CourseAIAssistant({
   const chatEndRef = useRef(null);
   const chatContainerRef = useRef(null);
 
-  // Setup Chat Transport with Vercel AI SDK
+  // Setup Chat Transport with Vercel AI SDK (attaches Firebase Auth Bearer token per request)
   const chatTransport = useMemo(() => {
     return new DefaultChatTransport({
       api: '/api/chat',
+      headers: async () => {
+        try {
+          const token = await auth?.currentUser?.getIdToken?.();
+          return token ? { Authorization: `Bearer ${token}` } : {};
+        } catch {
+          return {};
+        }
+      },
       body: {
         student_id: studentId || 'student',
         course_id: courseId || 'foundation',
@@ -226,9 +235,12 @@ export default function CourseAIAssistant({
     if (!offlineHit) setSummaryData(null);
 
     try {
+      const token = await auth?.currentUser?.getIdToken?.();
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
       const res = await fetch('/api/summary', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           lesson_id: targetId,
           course_id: courseId || 'foundation',
@@ -264,9 +276,12 @@ export default function CourseAIAssistant({
     setQuizSubmitted(false);
     setQuizScore(null);
     try {
+      const token = await auth?.currentUser?.getIdToken?.();
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
       const res = await fetch('/api/quiz', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           lesson_id: targetId,
           course_id: courseId || 'foundation',

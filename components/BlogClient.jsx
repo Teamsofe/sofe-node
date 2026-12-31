@@ -434,11 +434,21 @@ export default function BlogClient({ initialPosts = [], merchandising = {}, mone
                   </Link>
                 ))}
               </div>
-              {monetization?.sidebar_video_ad?.enabled && monetization?.sidebar_video_ad?.youtube_url && (
-                <div style={{ marginTop: '1rem' }}>
-                  <SidebarVideoAdCard videoAd={monetization.sidebar_video_ad} />
-                </div>
-              )}
+              {(() => {
+                const activeAds = Array.isArray(monetization?.sidebar_video_ads)
+                  ? monetization.sidebar_video_ads.filter((a) => a && a.enabled !== false && a.youtube_url).slice(0, 2)
+                  : (monetization?.sidebar_video_ad?.enabled && monetization?.sidebar_video_ad?.youtube_url
+                      ? [monetization.sidebar_video_ad]
+                      : []);
+                if (!activeAds.length) return null;
+                return (
+                  <div style={{ marginTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                    {activeAds.map((ad, idx) => (
+                      <SidebarVideoAdCard key={ad.id || `hub_svad_${idx}`} videoAd={ad} />
+                    ))}
+                  </div>
+                );
+              })()}
             </aside>
           </div>
         )}

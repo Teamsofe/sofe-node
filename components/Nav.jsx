@@ -314,7 +314,7 @@ export default function Nav() {
           <li className={`nav-dropdown${desktopResOpen ? ' open' : ''}`}>
             <a
               href="#"
-              className={isLinkActive('/blog') || isLinkActive('/events') || isLinkActive('/about') ? 'active-pill' : ''}
+              className={isLinkActive('/bounties') || isLinkActive('/glossary') || isLinkActive('/directory') || isLinkActive('/events') || isLinkActive('/about') ? 'active-pill' : ''}
               onClick={(e) => {
                 e.preventDefault();
                 setDesktopResOpen((v) => !v);
@@ -325,9 +325,9 @@ export default function Nav() {
             </a>
             <div className="nav-dropdown-menu">
               <div className="nav-dropdown-panel">
-                <Link href="/blog" onClick={() => setDesktopResOpen(false)}>
-                  <span className="dd-icon"><i className="fa-solid fa-pen-nib" /></span>
-                  <span>Blog</span>
+                <Link href="/bounties" onClick={() => setDesktopResOpen(false)}>
+                  <span className="dd-icon"><i className="fa-solid fa-bullseye" /></span>
+                  <span>Bounties</span>
                 </Link>
                 <div className="dd-sep" />
                 <Link href="/glossary" onClick={() => setDesktopResOpen(false)}>
@@ -353,8 +353,8 @@ export default function Nav() {
             </div>
           </li>
           <li>
-            <Link href="/bounties" className={isLinkActive('/bounties') ? 'active-pill' : ''}>
-              Bounties
+            <Link href="/blog" className={isLinkActive('/blog') ? 'active-pill' : ''}>
+              Blog
             </Link>
           </li>
         </ul>
@@ -571,7 +571,7 @@ export default function Nav() {
           </li>
           <li>
             <a
-              className={`mob-services-toggle${mobResOpen ? ' open' : ''}${isLinkActive('/blog') || isLinkActive('/events') || isLinkActive('/about') ? ' active-pill' : ''}`}
+              className={`mob-services-toggle${mobResOpen ? ' open' : ''}${isLinkActive('/bounties') || isLinkActive('/glossary') || isLinkActive('/directory') || isLinkActive('/events') || isLinkActive('/about') ? ' active-pill' : ''}`}
               onClick={(e) => { e.preventDefault(); setMobResOpen((v) => !v); }}
               href="#"
             >
@@ -580,8 +580,8 @@ export default function Nav() {
             {mobResOpen && (
               <ul className="mob-sub">
                 <li>
-                  <Link href="/blog" onClick={closeMenu} className={isLinkActive('/blog') ? 'active-pill' : ''}>
-                    <span className="dd-icon"><i className="fa-solid fa-pen-nib" /></span>Blog
+                  <Link href="/bounties" onClick={closeMenu} className={isLinkActive('/bounties') ? 'active-pill' : ''}>
+                    <span className="dd-icon"><i className="fa-solid fa-bullseye" /></span>Bounties
                   </Link>
                 </li>
                 <li>
@@ -607,7 +607,7 @@ export default function Nav() {
               </ul>
             )}
           </li>
-          <li><Link href="/bounties" onClick={closeMenu} className={isLinkActive('/bounties') ? 'active-pill' : ''}>Bounties</Link></li>
+          <li><Link href="/blog" onClick={closeMenu} className={isLinkActive('/blog') ? 'active-pill' : ''}>Blog</Link></li>
         </ul>
         <div className="mob-bottom" style={{ flexDirection: 'column', gap: '0.6rem', alignItems: 'stretch' }}>
           {user ? (

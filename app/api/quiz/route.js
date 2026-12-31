@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getMetaModel } from '@/lib/metaModel';
 import { adminDb } from '@/lib/firebaseAdmin';
 import { encryptQuizKey } from '@/lib/quizToken';
+import { verifySignedInUser } from '@/lib/aiEditorialAdapter';
 
 export const dynamic = 'force-dynamic';
 
@@ -80,6 +81,13 @@ JSON SCHEMA:
 
 export async function POST(req) {
   try {
+    const actor = await verifySignedInUser(req);
+    if (!actor) {
+      return new Response(JSON.stringify({ error: 'Authentication required to generate practice quizzes.' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
     const { lesson_id, topic, course_id } = await req.json().catch(() => ({}));
 
     const activeCourseId = course_id || 'foundation';

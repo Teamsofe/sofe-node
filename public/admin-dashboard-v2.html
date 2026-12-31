@@ -1458,6 +1458,19 @@ body.light .mob-search-wrap input {
             <div class="form-hint">Update this anytime — the /join/ shortlink always points to whatever is set here.</div>
           </div>
           <div class="form-group full">
+            <label class="form-label">Country / Region</label>
+            <select id="chapterCountry" class="form-select">
+              <option value="Nigeria">Nigeria</option>
+              <option value="Ghana">Ghana</option>
+              <option value="Kenya">Kenya</option>
+              <option value="South Africa">South Africa</option>
+              <option value="Rwanda">Rwanda</option>
+              <option value="Uganda">Uganda</option>
+              <option value="Egypt">Egypt</option>
+              <option value="Morocco">Morocco</option>
+            </select>
+          </div>
+          <div class="form-group full">
             <label class="form-label">Direct Commission %</label>
             <input type="number" id="chapterCommPct" class="form-input" value="10" min="0" max="50" />
             <div class="form-hint">Default: 10% direct (5% indirect is automatic)</div>
@@ -3494,23 +3507,34 @@ body.light .mob-search-wrap input {
             <div class="form-group"><label class="form-label">Article Top Slot ID</label><input class="form-input" id="monSlotArticleTop" placeholder="1234567890" /></div>
             <div class="form-group"><label class="form-label">Article Bottom Slot ID</label><input class="form-input" id="monSlotArticleBottom" placeholder="1234567890" /></div>
           </div>
-          <div style="margin:1rem 0;padding:.85rem 1rem;border-radius:10px;border:1px solid rgba(255,138,0,.3);background:var(--deep);">
-            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.6rem;">
+          <div style="margin:1rem 0;padding:.95rem 1rem;border-radius:10px;border:1px solid rgba(255,138,0,.35);background:var(--deep);">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.7rem;">
               <div>
-                <div style="font-size:.82rem;font-weight:700;color:var(--white);"><i class="fa-brands fa-youtube" style="color:#ef4444;" aria-hidden="true"></i> Global Sidebar YouTube Video Advert</div>
-                <div style="font-size:.7rem;color:var(--muted);">Shown on the side of the Blog Hub &amp; Articles (unless overridden by a per-post sidebar video).</div>
+                <div style="font-size:.84rem;font-weight:700;color:var(--white);"><i class="fa-brands fa-youtube" style="color:#ef4444;" aria-hidden="true"></i> Manual Sponsored Video Ads Manager</div>
+                <div style="font-size:.7rem;color:var(--muted);">Add, pause, edit, or delete multiple sponsored YouTube ads shown in the Blog Hub &amp; Article sidebars.</div>
               </div>
-              <label style="display:flex;align-items:center;gap:.45rem;font-size:.76rem;font-weight:700;color:var(--orange);cursor:pointer;">
-                <input type="checkbox" id="monSidebarVideoEnabled" /> Active
+              <span id="monSponsoredAdsCount" class="badge badge-orange">0 ads</span>
+            </div>
+
+            <input type="hidden" id="monAdEditId" value="" />
+            <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.55rem;margin-bottom:.65rem;">
+              <div class="form-group"><label class="form-label">YouTube URL</label><input class="form-input" id="monAdYoutubeUrl" placeholder="https://youtu.be/... or youtube.com/watch?v=..." /></div>
+              <div class="form-group"><label class="form-label">Badge Label</label><input class="form-input" id="monAdLabel" placeholder="Sponsored" value="Sponsored" /></div>
+              <div class="form-group"><label class="form-label">Headline</label><input class="form-input" id="monAdTitle" placeholder="Master Web3 with Sofe Node Academy" /></div>
+              <div class="form-group"><label class="form-label">CTA Button Text</label><input class="form-input" id="monAdCtaText" placeholder="Enroll Now" /></div>
+              <div class="form-group"><label class="form-label">CTA Link URL</label><input class="form-input" id="monAdCtaUrl" placeholder="/academy or https://..." /></div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem;margin-bottom:.9rem;">
+              <label style="display:flex;align-items:center;gap:.45rem;font-size:.75rem;font-weight:600;color:var(--white);cursor:pointer;">
+                <input type="checkbox" id="monAdEnabled" checked /> Active (show on Blog &amp; Articles)
               </label>
+              <div style="display:flex;gap:.45rem;flex-wrap:wrap;">
+                <button type="button" class="btn btn-ghost btn-sm" onclick="clearSponsoredAdForm()">Clear</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnSaveSponsoredAd" onclick="addOrUpdateSponsoredAd()"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add / Save Sponsored Ad</button>
+              </div>
             </div>
-            <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.6rem;">
-              <div class="form-group"><label class="form-label">YouTube URL</label><input class="form-input" id="monSidebarVideoUrl" placeholder="https://youtu.be/... or youtube.com/watch?v=..." /></div>
-              <div class="form-group"><label class="form-label">Badge Label</label><input class="form-input" id="monSidebarVideoLabel" placeholder="Sponsored" /></div>
-              <div class="form-group"><label class="form-label">Headline</label><input class="form-input" id="monSidebarVideoTitle" placeholder="Master Web3 with Sofe Node Academy" /></div>
-              <div class="form-group"><label class="form-label">CTA Button Text</label><input class="form-input" id="monSidebarVideoCtaText" placeholder="Enrol Now" /></div>
-              <div class="form-group"><label class="form-label">CTA Link URL</label><input class="form-input" id="monSidebarVideoCtaUrl" placeholder="/academy or https://..." /></div>
-            </div>
+
+            <div id="monSponsoredAdsList" style="display:flex;flex-direction:column;gap:.55rem;"></div>
           </div>
           <div class="form-group" style="margin-bottom:1rem;">
             <label class="form-label">Dynamic <code>/ads.txt</code> Content (published live without redeploying)</label>
@@ -3766,7 +3790,51 @@ body.light .mob-search-wrap input {
 
     <div class="sub-tabs" id="nodeSubTabs">
       <button class="sub-tab active" onclick="switchNodeTab('list',this)">Active Nodes</button>
+      <button class="sub-tab" onclick="switchNodeTab('analytics',this)">Chapter Analytics &amp; Leaderboard</button>
       <button class="sub-tab" onclick="switchNodeTab('disbursements',this)">Disbursement Requests</button>
+    </div>
+
+    <div id="node-tab-analytics" style="display:none;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.75rem;margin-bottom:1rem;">
+        <div>
+          <div style="font-size:.95rem;font-weight:800;color:var(--white);">Inter-Campus Chapter Analytics &amp; Leaderboard</div>
+          <div style="font-size:.73rem;color:var(--muted);">Live metrics across members, verification %, Foundation graduates, paid students, and treasury balances.</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;">
+          <select class="form-select" id="chapterAnalyticsCountry" onchange="loadAdminChapterAnalytics()" style="width:auto;min-width:150px;font-size:.78rem;">
+            <option value="All Africa">All Countries</option>
+            <option value="Nigeria">Nigeria</option>
+            <option value="Ghana">Ghana</option>
+            <option value="Kenya">Kenya</option>
+            <option value="South Africa">South Africa</option>
+            <option value="Rwanda">Rwanda</option>
+          </select>
+          <button class="btn btn-ghost btn-sm" onclick="loadAdminChapterAnalytics()"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh</button>
+        </div>
+      </div>
+
+      <div id="chapterAnalyticsKpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:.75rem;margin-bottom:1rem;"></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Chapter</th>
+              <th>Country</th>
+              <th>Members</th>
+              <th>Verified</th>
+              <th>Foundation Grads</th>
+              <th>Paid Students</th>
+              <th>Treasury</th>
+              <th>Score</th>
+            </tr>
+          </thead>
+          <tbody id="chapterAnalyticsTableBody">
+            <tr><td colspan="9" style="text-align:center;color:var(--muted);padding:2rem;">Click to load live chapter analytics…</td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
 
     <div id="node-tab-list">
@@ -4472,17 +4540,29 @@ body.light .mob-search-wrap input {
       </div>
       <div class="form-group">
         <label class="form-label">Admin role privilege</label>
-        <select class="form-select" id="inviteAdminRole">
+        <select class="form-select" id="inviteAdminRole" onchange="document.getElementById('inviteAdminCountryWrap').style.display=(this.value==='regional_lead'?'block':'none')">
           <option value="super_admin">👑 Super Admin — full platform access</option>
           <option value="chief_operations">💼 Chief Operations — all operations except payments/payouts</option>
           <option value="course_manager">📚 Course Manager — courses & enrolments</option>
           <option value="tutor">👨‍🏫 Tutor / Instructor — grading & course review</option>
+          <option value="regional_lead">🌍 Regional Lead — country-wide node chapters &amp; analytics</option>
           <option value="node_lead">🏛 Campus Node Lead — campus node activations</option>
           <option value="finance_admin">💰 Finance Admin — payments & commissions</option>
           <option value="community_manager">⚡ Community Manager — students, XP & badges</option>
           <option value="social_media_manager">✍ Social Media Manager — blog &amp; social</option>
           <option value="managing_editor">📰 Managing Editor — blog review, publish &amp; merchandising</option>
           <option value="writer">📝 Writer / Contributor — draft articles &amp; submit for review</option>
+        </select>
+      </div>
+      <div class="form-group" id="inviteAdminCountryWrap" style="display:none;margin-top:.75rem;">
+        <label class="form-label">Assigned Country / Region</label>
+        <select class="form-select" id="inviteAdminCountry">
+          <option value="Nigeria">Nigeria</option>
+          <option value="Ghana">Ghana</option>
+          <option value="Kenya">Kenya</option>
+          <option value="South Africa">South Africa</option>
+          <option value="Rwanda">Rwanda</option>
+          <option value="All Africa">All Africa</option>
         </select>
       </div>
     </div>
@@ -4509,17 +4589,29 @@ body.light .mob-search-wrap input {
       </div>
       <div class="form-group">
         <label class="form-label">Admin role privilege</label>
-        <select class="form-select" id="editAdminRole">
+        <select class="form-select" id="editAdminRole" onchange="document.getElementById('editAdminCountryWrap').style.display=(this.value==='regional_lead'?'block':'none')">
           <option value="super_admin">👑 Super Admin — full platform access</option>
           <option value="chief_operations">💼 Chief Operations — all operations except payments/payouts</option>
           <option value="course_manager">📚 Course Manager — courses & enrolments</option>
           <option value="tutor">👨‍🏫 Tutor / Instructor — grading & course review</option>
+          <option value="regional_lead">🌍 Regional Lead — country-wide node chapters &amp; analytics</option>
           <option value="node_lead">🏛 Campus Node Lead — campus node activations</option>
           <option value="finance_admin">💰 Finance Admin — payments & commissions</option>
           <option value="community_manager">⚡ Community Manager — students, XP & badges</option>
           <option value="social_media_manager">✍ Social Media Manager — blog &amp; social</option>
           <option value="managing_editor">📰 Managing Editor — blog review, publish &amp; merchandising</option>
           <option value="writer">📝 Writer / Contributor — draft articles &amp; submit for review</option>
+        </select>
+      </div>
+      <div class="form-group" id="editAdminCountryWrap" style="display:none;margin-top:.75rem;">
+        <label class="form-label">Assigned Country / Region</label>
+        <select class="form-select" id="editAdminCountry">
+          <option value="Nigeria">Nigeria</option>
+          <option value="Ghana">Ghana</option>
+          <option value="Kenya">Kenya</option>
+          <option value="South Africa">South Africa</option>
+          <option value="Rwanda">Rwanda</option>
+          <option value="All Africa">All Africa</option>
         </select>
       </div>
     </div>
@@ -4947,6 +5039,7 @@ const ROLES = {
   super_admin:          { label: 'Super Admin',          panels: ['overview','courses','cohorts','applications','students','enrolments','payments','discounts','xp','bounties','notifications','chapters','blog','settings'] },
   chief_operations:     { label: 'Chief Operations',     panels: ['overview','courses','cohorts','applications','students','enrolments','discounts','xp','bounties','notifications','chapters','blog','settings'] },
   admin:                { label: 'Admin',                panels: ['overview','courses','cohorts','applications','students','enrolments','discounts','xp','bounties','notifications','chapters','blog'] },
+  regional_lead:        { label: 'Regional Lead',        panels: ['overview','chapters'] },
   course_manager:       { label: 'Course Manager',       panels: ['overview','courses','cohorts','applications','students','enrolments', 'discounts'] },
   tutor:                { label: 'Tutor',                panels: ['courses'] },
   finance_admin:        { label: 'Finance Admin',        panels: ['overview','payments','discounts','chapters'] },
@@ -6375,6 +6468,7 @@ const ADMIN_ROLE_META = {
   chief_operations: { label: 'Chief Operations', color: '#00b4d8', icon: '<i class="fa-solid fa-briefcase" aria-hidden="true"></i>' },
   course_manager: { label: 'Course Manager', color: '#3b82f6', icon: '<i class="fa-solid fa-book-open" aria-hidden="true"></i>' },
   tutor: { label: 'Tutor / Instructor', color: '#6366f1', icon: '<i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i>' },
+  regional_lead: { label: 'Regional Lead', color: '#10b981', icon: '<i class="fa-solid fa-map-location-dot" aria-hidden="true"></i>' },
   node_lead: { label: 'Campus Node Lead', color: '#f59e0b', icon: '<i class="fa-solid fa-landmark" aria-hidden="true"></i>' },
   finance_admin: { label: 'Finance Admin', color: '#10b981', icon: '<i class="fa-solid fa-sack-dollar" aria-hidden="true"></i>' },
   community_manager: { label: 'Community Manager', color: '#8b5cf6', icon: '<i class="fa-solid fa-bolt" aria-hidden="true" style="color:#FF8A00"></i>' },
@@ -6429,14 +6523,17 @@ window.assignNewAdmin = async function() {
     const targetUid = targetDoc.id;
     const targetData = targetDoc.data();
 
-    // Map role: tutors and node_leads keep their primary role or become admin with admin_role
-    const primaryRole = (role === 'tutor' || role === 'node_lead') ? role : 'admin';
+    // Map role: tutors, node_leads, and regional_leads keep their primary role
+    const primaryRole = (role === 'tutor' || role === 'node_lead' || role === 'regional_lead') ? role : 'admin';
+    const regionCountry = role === 'regional_lead' ? (document.getElementById('inviteAdminCountry')?.value || 'Nigeria') : null;
 
-    await fsInstance.updateDoc(fsInstance.doc(dbInstance, 'users', targetUid), {
+    const assignPayload = {
       role: primaryRole,
       admin_role: role,
       updated_at: fsInstance.serverTimestamp()
-    });
+    };
+    if (regionCountry) assignPayload.region_country = regionCountry;
+    await fsInstance.updateDoc(fsInstance.doc(dbInstance, 'users', targetUid), assignPayload);
 
     // Send in-app notification
     const roleMeta = ADMIN_ROLE_META[role] || { label: role.toUpperCase() };
@@ -6584,6 +6681,10 @@ window.openEditAdminModal = function(uid) {
   document.getElementById('editAdminName').value = name;
   document.getElementById('editAdminEmail').value = email;
   document.getElementById('editAdminRole').value = currentAdminRole;
+  const countryWrap = document.getElementById('editAdminCountryWrap');
+  const countrySel = document.getElementById('editAdminCountry');
+  if (countryWrap) countryWrap.style.display = currentAdminRole === 'regional_lead' ? 'block' : 'none';
+  if (countrySel) countrySel.value = admin.region_country || 'Nigeria';
 
   openModal('modal-edit-admin');
 };
@@ -6606,13 +6707,16 @@ window.saveEditAdminRole = async function() {
   try {
     if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
 
-    const primaryRole = (newRole === 'tutor' || newRole === 'node_lead') ? newRole : 'admin';
+    const primaryRole = (newRole === 'tutor' || newRole === 'node_lead' || newRole === 'regional_lead') ? newRole : 'admin';
+    const regionCountry = newRole === 'regional_lead' ? (document.getElementById('editAdminCountry')?.value || 'Nigeria') : null;
 
-    await fsInstance.updateDoc(fsInstance.doc(dbInstance, 'users', uid), {
+    const updPayload = {
       role: primaryRole,
       admin_role: newRole,
       updated_at: fsInstance.serverTimestamp()
-    });
+    };
+    if (regionCountry) updPayload.region_country = regionCountry;
+    await fsInstance.updateDoc(fsInstance.doc(dbInstance, 'users', uid), updPayload);
 
     const roleMeta = ADMIN_ROLE_META[newRole] || { label: newRole.toUpperCase() };
 
@@ -11002,10 +11106,152 @@ window.saveMerchandisingConfig = async function() {
   }
 };
 
+window._sponsoredVideoAds = [];
+
+window.renderSponsoredAdsList = function() {
+  const listEl = document.getElementById('monSponsoredAdsList');
+  const countEl = document.getElementById('monSponsoredAdsCount');
+  const ads = Array.isArray(window._sponsoredVideoAds) ? window._sponsoredVideoAds : [];
+  if (countEl) countEl.textContent = `${ads.length} ad${ads.length === 1 ? '' : 's'}`;
+  if (!listEl) return;
+  if (!ads.length) {
+    listEl.innerHTML = '<div style="font-size:.74rem;color:var(--muted);padding:.65rem;border:1px dashed var(--border);border-radius:8px;text-align:center;">No manual sponsored ads yet. Paste a YouTube URL above and click Add / Save Sponsored Ad.</div>';
+    return;
+  }
+  listEl.innerHTML = ads.map(ad => {
+    const ytId = _extractAdminYouTubeId(ad.youtube_url || '');
+    const thumb = ytId ? `https://i.ytimg.com/vi/${ytId}/mqdefault.jpg` : '';
+    const isActive = ad.enabled !== false;
+    return `
+      <div style="display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;padding:.65rem .75rem;border-radius:9px;background:var(--panel);border:1px solid ${isActive ? 'rgba(16,185,129,0.35)' : 'var(--border)'};">
+        ${thumb ? `<img src="${thumb}" alt="Video thumbnail" style="width:92px;height:52px;object-fit:cover;border-radius:6px;flex-shrink:0;border:1px solid var(--border);" />` : ''}
+        <div style="flex:1 1 200px;min-width:0;">
+          <div style="display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;margin-bottom:.15rem;">
+            <span class="badge ${isActive ? 'badge-green' : 'badge-orange'}" style="font-size:.58rem;">${isActive ? 'Active' : 'Paused'}</span>
+            <span class="badge badge-blue" style="font-size:.58rem;">${_socEsc(ad.label || 'Sponsored')}</span>
+            <span style="font-size:.8rem;font-weight:700;color:var(--white);">${_socEsc(ad.title || 'Untitled Sponsored Video')}</span>
+          </div>
+          <div style="font-size:.7rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${_socEsc(ad.youtube_url || '')}${ad.cta_text ? ` · CTA: ${_socEsc(ad.cta_text)} (${_socEsc(ad.cta_url || '')})` : ''}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:.35rem;flex-shrink:0;">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="toggleSponsoredAd('${_socEsc(ad.id)}')">${isActive ? 'Pause' : 'Activate'}</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="editSponsoredAd('${_socEsc(ad.id)}')">Edit</button>
+          <button type="button" class="btn btn-ghost btn-sm" style="color:#ef4444;" onclick="deleteSponsoredAd('${_socEsc(ad.id)}')"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+        </div>
+      </div>
+    `;
+  }).join('');
+};
+
+window.clearSponsoredAdForm = function() {
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+  setVal('monAdEditId', '');
+  setVal('monAdYoutubeUrl', '');
+  setVal('monAdLabel', 'Sponsored');
+  setVal('monAdTitle', '');
+  setVal('monAdCtaText', '');
+  setVal('monAdCtaUrl', '');
+  const en = document.getElementById('monAdEnabled');
+  if (en) en.checked = true;
+  const btn = document.getElementById('btnSaveSponsoredAd');
+  if (btn) btn.innerHTML = '<i class="fa-solid fa-plus" aria-hidden="true"></i> Add / Save Sponsored Ad';
+};
+
+window.editSponsoredAd = function(id) {
+  const ad = (window._sponsoredVideoAds || []).find(a => a.id === id);
+  if (!ad) return;
+  document.getElementById('monAdEditId').value = ad.id;
+  document.getElementById('monAdYoutubeUrl').value = ad.youtube_url || '';
+  document.getElementById('monAdLabel').value = ad.label || 'Sponsored';
+  document.getElementById('monAdTitle').value = ad.title || '';
+  document.getElementById('monAdCtaText').value = ad.cta_text || '';
+  document.getElementById('monAdCtaUrl').value = ad.cta_url || '';
+  document.getElementById('monAdEnabled').checked = ad.enabled !== false;
+  const btn = document.getElementById('btnSaveSponsoredAd');
+  if (btn) btn.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i> Update Sponsored Ad';
+};
+
+async function persistSponsoredAdsToFirestore() {
+  const ads = Array.isArray(window._sponsoredVideoAds) ? window._sponsoredVideoAds : [];
+  const firstActive = ads.find(a => a.enabled !== false) || ads[0] || null;
+  await setDoc(doc(db, 'settings', 'monetization'), {
+    sidebar_video_ads: ads,
+    sidebar_video_ad: firstActive
+      ? {
+          enabled: firstActive.enabled !== false,
+          label: firstActive.label || 'Sponsored',
+          title: firstActive.title || '',
+          youtube_url: firstActive.youtube_url || '',
+          cta_text: firstActive.cta_text || '',
+          cta_url: firstActive.cta_url || '',
+        }
+      : { enabled: false, label: 'Sponsored', title: '', youtube_url: '', cta_text: '', cta_url: '' },
+    updated_at: serverTimestamp(),
+    updated_by: window._adminUid || '',
+  }, { merge: true });
+}
+
+window.addOrUpdateSponsoredAd = async function() {
+  const url = (document.getElementById('monAdYoutubeUrl')?.value || '').trim();
+  const ytId = _extractAdminYouTubeId(url);
+  if (!ytId) {
+    showToast('Please paste a valid YouTube video link.', 'error');
+    return;
+  }
+  const editId = (document.getElementById('monAdEditId')?.value || '').trim();
+  const entry = {
+    id: editId || ('ad_' + Date.now()),
+    youtube_url: url,
+    label: (document.getElementById('monAdLabel')?.value || 'Sponsored').trim() || 'Sponsored',
+    title: (document.getElementById('monAdTitle')?.value || '').trim(),
+    cta_text: (document.getElementById('monAdCtaText')?.value || '').trim(),
+    cta_url: (document.getElementById('monAdCtaUrl')?.value || '').trim(),
+    enabled: Boolean(document.getElementById('monAdEnabled')?.checked),
+  };
+  const next = [...(window._sponsoredVideoAds || [])];
+  const idx = next.findIndex(a => a.id === entry.id);
+  if (idx >= 0) next[idx] = entry;
+  else next.unshift(entry);
+  window._sponsoredVideoAds = next;
+  try {
+    await persistSponsoredAdsToFirestore();
+    renderSponsoredAdsList();
+    clearSponsoredAdForm();
+    showToast('✓ Sponsored video ad saved live!', 'success');
+  } catch (err) {
+    showToast('Error saving ad: ' + err.message, 'error');
+  }
+};
+
+window.toggleSponsoredAd = async function(id) {
+  window._sponsoredVideoAds = (window._sponsoredVideoAds || []).map(a =>
+    a.id === id ? { ...a, enabled: !(a.enabled !== false) } : a
+  );
+  try {
+    await persistSponsoredAdsToFirestore();
+    renderSponsoredAdsList();
+    showToast('✓ Ad status updated', 'success');
+  } catch (err) {
+    showToast('Error updating ad: ' + err.message, 'error');
+  }
+};
+
+window.deleteSponsoredAd = async function(id) {
+  if (!confirm('Delete this sponsored video ad?')) return;
+  window._sponsoredVideoAds = (window._sponsoredVideoAds || []).filter(a => a.id !== id);
+  try {
+    await persistSponsoredAdsToFirestore();
+    renderSponsoredAdsList();
+    showToast('✓ Sponsored ad deleted', 'success');
+  } catch (err) {
+    showToast('Error deleting ad: ' + err.message, 'error');
+  }
+};
+
 window.loadMonetizationConfig = async function() {
   try {
     const snap = await getDoc(doc(db, 'settings', 'monetization'));
-    if (!snap.exists()) return;
+    if (!snap.exists()) { window._sponsoredVideoAds = []; renderSponsoredAdsList(); return; }
     const d = snap.data() || {};
     const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
     const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
@@ -11021,13 +11267,15 @@ window.loadMonetizationConfig = async function() {
     setVal('monSlotBlogHub', d.slots?.blog_hub_top);
     setVal('monSlotArticleTop', d.slots?.article_top);
     setVal('monSlotArticleBottom', d.slots?.article_bottom);
-    setChk('monSidebarVideoEnabled', d.sidebar_video_ad?.enabled);
-    setVal('monSidebarVideoUrl', d.sidebar_video_ad?.youtube_url);
-    setVal('monSidebarVideoLabel', d.sidebar_video_ad?.label || 'Sponsored');
-    setVal('monSidebarVideoTitle', d.sidebar_video_ad?.title);
-    setVal('monSidebarVideoCtaText', d.sidebar_video_ad?.cta_text);
-    setVal('monSidebarVideoCtaUrl', d.sidebar_video_ad?.cta_url);
     setVal('monAdsTxt', d.ads_txt);
+    if (Array.isArray(d.sidebar_video_ads) && d.sidebar_video_ads.length > 0) {
+      window._sponsoredVideoAds = d.sidebar_video_ads;
+    } else if (d.sidebar_video_ad?.youtube_url) {
+      window._sponsoredVideoAds = [{ id: 'legacy_ad_1', ...d.sidebar_video_ad }];
+    } else {
+      window._sponsoredVideoAds = [];
+    }
+    renderSponsoredAdsList();
   } catch (e) { console.warn('loadMonetizationConfig:', e); }
 };
 
@@ -11038,6 +11286,8 @@ window.saveMonetizationConfig = async function() {
       showToast('AdSense Publisher ID should start with "ca-pub-" followed by digits.', 'error');
       return;
     }
+    const ads = Array.isArray(window._sponsoredVideoAds) ? window._sponsoredVideoAds : [];
+    const firstActive = ads.find(a => a.enabled !== false) || ads[0] || null;
     await setDoc(doc(db, 'settings', 'monetization'), {
       global_enabled: Boolean(document.getElementById('monGlobalEnabled')?.checked),
       adsense_client_id: clientId,
@@ -11056,14 +11306,17 @@ window.saveMonetizationConfig = async function() {
         gam_rewarded_unit: (document.getElementById('monGamRewardedUnit')?.value || '').trim(),
       },
       house_spotlight_duration: Math.min(60, Math.max(30, parseInt(document.getElementById('monSpotlightDuration')?.value || '30', 10) || 30)),
-      sidebar_video_ad: {
-        enabled: Boolean(document.getElementById('monSidebarVideoEnabled')?.checked),
-        label: (document.getElementById('monSidebarVideoLabel')?.value || 'Sponsored').trim(),
-        title: (document.getElementById('monSidebarVideoTitle')?.value || '').trim(),
-        youtube_url: (document.getElementById('monSidebarVideoUrl')?.value || '').trim(),
-        cta_text: (document.getElementById('monSidebarVideoCtaText')?.value || '').trim(),
-        cta_url: (document.getElementById('monSidebarVideoCtaUrl')?.value || '').trim(),
-      },
+      sidebar_video_ads: ads,
+      sidebar_video_ad: firstActive
+        ? {
+            enabled: firstActive.enabled !== false,
+            label: firstActive.label || 'Sponsored',
+            title: firstActive.title || '',
+            youtube_url: firstActive.youtube_url || '',
+            cta_text: firstActive.cta_text || '',
+            cta_url: firstActive.cta_url || '',
+          }
+        : { enabled: false, label: 'Sponsored', title: '', youtube_url: '', cta_text: '', cta_url: '' },
       ads_txt: (document.getElementById('monAdsTxt')?.value || '').trim(),
       updated_at: serverTimestamp(),
       updated_by: window._adminUid || '',
@@ -16378,6 +16631,8 @@ window.openChapterModal = function() {
   document.getElementById('chapterWhatsappLink').value = '';
   const commEl = document.getElementById('chapterCommPct');
   if (commEl) commEl.value = '10';
+  const ctryEl = document.getElementById('chapterCountry');
+  if (ctryEl) ctryEl.value = 'Nigeria';
   document.getElementById('chapterActive').checked = true;
   window._editingChapter = null;
   document.getElementById('chapterModal').classList.add('open');
@@ -16393,6 +16648,8 @@ window.editChapter = function(id) {
   document.getElementById('chapterWhatsappLink').value = c.whatsapp_link || '';
   const commEl = document.getElementById('chapterCommPct');
   if (commEl) commEl.value = c.direct_comm_pct || 10;
+  const ctryEl = document.getElementById('chapterCountry');
+  if (ctryEl) ctryEl.value = c.country || 'Nigeria';
   document.getElementById('chapterActive').checked = c.active !== false;
   window._editingChapter = id;
   document.getElementById('chapterModal').classList.add('open');
@@ -16432,6 +16689,7 @@ window.saveChapter = async function() {
 
   const data = {
     name: name,
+    country: document.getElementById('chapterCountry')?.value || 'Nigeria',
     whatsapp_link: whatsappLink,
     direct_comm_pct: commPct,
     active: active,
@@ -16498,14 +16756,60 @@ window.switchNodeTab = function(tab, btn) {
   document.querySelectorAll('#nodeSubTabs .sub-tab').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
   const listEl = document.getElementById('node-tab-list');
+  const anEl = document.getElementById('node-tab-analytics');
   const disbEl = document.getElementById('node-tab-disbursements');
-  if (tab === 'list') {
-    if (listEl) listEl.style.display = 'block';
-    if (disbEl) disbEl.style.display = 'none';
-  } else {
-    if (listEl) listEl.style.display = 'none';
-    if (disbEl) disbEl.style.display = 'block';
-    window.loadNodeDisbursements();
+  if (listEl) listEl.style.display = tab === 'list' ? 'block' : 'none';
+  if (anEl) anEl.style.display = tab === 'analytics' ? 'block' : 'none';
+  if (disbEl) disbEl.style.display = tab === 'disbursements' ? 'block' : 'none';
+  if (tab === 'analytics') window.loadAdminChapterAnalytics();
+  if (tab === 'disbursements') window.loadNodeDisbursements();
+};
+
+window.loadAdminChapterAnalytics = async function() {
+  const kpiEl = document.getElementById('chapterAnalyticsKpis');
+  const tbody = document.getElementById('chapterAnalyticsTableBody');
+  const country = document.getElementById('chapterAnalyticsCountry')?.value || 'All Africa';
+  if (tbody) tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:1.5rem;">Loading live chapter analytics…</td></tr>';
+  try {
+    const res = await fetch('/api/chapters/leaderboard?country=' + encodeURIComponent(country));
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || 'Could not load chapter analytics');
+    const s = data.summary || {};
+    if (kpiEl) {
+      kpiEl.innerHTML = [
+        { l: 'Active Chapters', v: `${s.activeChapters || 0}`, c: '#10b981' },
+        { l: 'Total Members', v: `${(s.totalMembers || 0).toLocaleString()}`, c: '#5B8CFF' },
+        { l: 'Verified', v: `${s.totalVerified || 0} (${s.verifiedPct || 0}%)`, c: '#10b981' },
+        { l: 'Foundation Grads', v: `${s.totalFoundationGrads || 0}`, c: '#FF8A00' },
+        { l: 'Paid Students', v: `${s.totalPaidStudents || 0}`, c: '#a78bfa' },
+        { l: 'Combined Treasury', v: `₦${(s.totalTreasury || 0).toLocaleString('en-NG')}`, c: '#F59E0B' },
+      ].map(k => `
+        <div class="card" style="padding:.8rem 1rem;margin:0;">
+          <div style="font-size:.63rem;font-weight:700;text-transform:uppercase;color:var(--muted);">${k.l}</div>
+          <div style="font-size:1.18rem;font-weight:800;color:${k.c};margin-top:.2rem;">${k.v}</div>
+        </div>
+      `).join('');
+    }
+    const rows = data.chapters || [];
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:1.5rem;">No chapters found for ${_socEsc(country)}.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = rows.map(ch => `
+      <tr>
+        <td style="font-weight:800;color:${ch.rank <= 3 ? '#FF8A00' : 'var(--muted)'};">#${ch.rank}</td>
+        <td style="font-weight:700;color:var(--white);">${_socEsc(ch.name)}</td>
+        <td><span class="badge badge-blue">${_socEsc(ch.country || 'Nigeria')}</span></td>
+        <td>${ch.membersCount}</td>
+        <td style="color:#10b981;">${ch.verifiedCount} (${ch.verifiedPct}%)</td>
+        <td style="color:#FF8A00;">${ch.foundationCertifiedCount}</td>
+        <td style="color:#a78bfa;">${ch.paidStudentsCount}</td>
+        <td style="color:#F59E0B;">₦${(ch.treasury_balance || 0).toLocaleString('en-NG')}</td>
+        <td style="font-weight:800;color:#5B8CFF;">${ch.score}</td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    if (tbody) tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:#ef4444;padding:1.5rem;">${_socEsc(err.message)}</td></tr>`;
   }
 };
 

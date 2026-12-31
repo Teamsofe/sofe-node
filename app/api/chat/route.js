@@ -2,6 +2,7 @@ import { streamText, convertToModelMessages } from 'ai';
 import { getMetaModel } from '@/lib/metaModel';
 import { adminDb } from '@/lib/firebaseAdmin';
 import { getStudentWeakestTopics } from '@/lib/studentAnalytics';
+import { verifySignedInUser } from '@/lib/aiEditorialAdapter';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +25,15 @@ Smart Contracts are self-executing computer programs deployed to a blockchain ad
 
 export async function POST(req) {
   try {
-    const { messages, student_id, course_id } = await req.json();
+    const actor = await verifySignedInUser(req);
+    if (!actor) {
+      return new Response(JSON.stringify({ error: 'Authentication required to use the AI Tutor.' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    const { messages, course_id } = await req.json();
+    const student_id = actor.uid;
 
     const activeCourseId = course_id || 'foundation';
 
