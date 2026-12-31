@@ -338,9 +338,10 @@ export default function SignupClient() {
         console.warn('Could not send verification email:', eVer);
       }
 
-      // 4. Generate unique referral code: first 4 letters of firstname + random 4 digits
-      const cleanFirst = form.firstName.trim().toLowerCase().replace(/[^a-z]/g, '').slice(0, 4) || 'sofe';
-      const myRefCode = `${cleanFirst}${Math.floor(1000 + Math.random() * 9000)}`;
+      // 4. Generate unique uppercase SOFE- referral code matching server trigger convention
+      const cleanFirst = (form.firstName.trim().replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 3) || 'SOF');
+      const randPart = Math.random().toString(36).substring(2, 7).toUpperCase();
+      const myRefCode = `SOFE-${cleanFirst}${randPart}`;
 
       // 5. Resolve campus node / chapter
       let resolvedNodeLabel = '';
@@ -383,7 +384,7 @@ export default function SignupClient() {
         console.warn('Client sofian_id allocation fallback to server trigger:', idErr.message);
       }
 
-      const refInputUpper = form.referralCode.trim() ? form.referralCode.trim().toUpperCase() : null;
+      const refInputTrimmed = form.referralCode.trim() ? form.referralCode.trim() : null;
 
       // 6. Create user document in Firestore (Country & State reflect directly into user dashboard settings)
       const userDocData = {
@@ -404,8 +405,8 @@ export default function SignupClient() {
         xp_tier: 'Genesis',
         wallet_balance: 0,
         referral_code: myRefCode,
-        referred_by: refInputUpper,
-        referred_by_code: refInputUpper,
+        referred_by: refInputTrimmed,
+        referred_by_code: refInputTrimmed,
         chapter_id: isOrgAccount ? null : resolvedChapterId,
         node_label: isOrgAccount ? null : resolvedNodeLabel,
         source: form.source || '',
@@ -420,31 +421,8 @@ export default function SignupClient() {
 
       await setDoc(doc(db, 'users', user.uid), userDocData);
 
-      // 7. Record referral if referrer code exists
-      const cleanRefCode = form.referralCode.trim().toUpperCase();
-      if (cleanRefCode) {
-        try {
-          const refSnap = await getDocs(query(collection(db, 'users'), where('referral_code', '==', cleanRefCode)));
-          if (!refSnap.empty) {
-            const referrerDoc = refSnap.docs[0];
-            const refData = referrerDoc.data();
-            await addDoc(collection(db, 'referrals'), {
-              referrer_id: referrerDoc.id,
-              referrer_name: `${refData.first_name || ''} ${refData.last_name || ''}`.trim() || refData.email,
-              referrer_code: cleanRefCode,
-              referred_user_id: user.uid,
-              referee_id: user.uid,
-              referred_name: fullName,
-              referred_email: form.email.trim(),
-              status: 'signed_up',
-              commission_amount: 0,
-              created_at: serverTimestamp(),
-            });
-          }
-        } catch (eRef) {
-          console.warn('Could not record referral:', eRef);
-        }
-      }
+      // Note: The server trigger `syncNewUserReferral` creates the single canonical
+      // `referrals/{uid}_{referrerUid}` document (case-insensitive lookup) to avoid duplicates.
 
       setCreatedUser(userDocData);
     } catch (err) {

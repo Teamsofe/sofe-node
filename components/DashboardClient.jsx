@@ -11,6 +11,7 @@ import {
   onAuthStateChanged,
   signOut,
   sendEmailVerification,
+  reload,
   sendPasswordResetEmail,
   updatePassword,
   EmailAuthProvider,
@@ -327,6 +328,11 @@ export default function DashboardClient() {
   const [earningsModalOpen, setEarningsModalOpen] = useState(false);
   const [earningsModalData, setEarningsModalData] = useState(null);
 
+  // Email verification banner state
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [verifyFeedback, setVerifyFeedback] = useState(null);
+  const [verifyBannerDismissed, setVerifyBannerDismissed] = useState(false);
+
   // VIP Admin WhatsApp link
   const VIP_ADMIN_WA = 'https://wa.me/2349034201114?text=Hello%20Admin,%20I%20have%20completed%20my%20Sofe%20Node%20Premium%20Membership%20payment%20and%20would%20like%20to%20be%20added%20to%20the%20VIP%20executive%20group.';
 
@@ -370,6 +376,28 @@ export default function DashboardClient() {
       setUserData(u);
       setWalletBalance(Number(u.wallet_balance) || 0);
       setXpTotal(Number(u.xp_total) || 0);
+
+      // Auto-sync Firebase Auth emailVerified -> Firestore & award referrer +5 XP
+      if (u.email_verified !== true) {
+        (async () => {
+          try {
+            await reload(user);
+            if (user.emailVerified === true) {
+              const token = await user.getIdToken(true);
+              const res = await fetch('/api/auth/sync-verification', {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${token}` },
+              });
+              const data = await res.json().catch(() => ({}));
+              if (res.ok && data?.email_verified) {
+                setUserData((prev) => (prev ? { ...prev, email_verified: true } : prev));
+              }
+            }
+          } catch (syncErr) {
+            console.warn('[sync-verification] auto-sync failed:', syncErr?.message || syncErr);
+          }
+        })();
+      }
 
       // Daily streak claim check in WAT (UTC+1)
       const todayWat = getWatDateString(new Date());
@@ -2054,6 +2082,132 @@ export default function DashboardClient() {
                   Unbox 2026 Wrapped →
                 </Link>
               </div>
+
+              {/* EMAIL VERIFICATION BANNER */}
+              {userData && userData.email_verified !== true && !verifyBannerDismissed && (
+                <div style={{
+                  background: 'linear-gradient(135deg, rgba(255,138,0,0.12), rgba(20,40,255,0.08))',
+                  border: '1px solid rgba(255,138,0,0.38)',
+                  borderRadius: 12,
+                  padding: '0.9rem 1.15rem',
+                  marginBottom: '1rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '0.75rem',
+                }}>
+                  <div style={{ flex: '1 1 260px', minWidth: 220 }}>
+                    <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#FF8A00', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <i className="fa-solid fa-envelope-circle-check" aria-hidden="true" />
+                      Verify Your Email Address
+                    </div>
+                    <p style={{ margin: '3px 0 0', fontSize: '0.76rem', color: 'var(--muted, #94a3b8)', lineHeight: 1.45 }}>
+                      Confirm <strong style={{ color: 'var(--white, #fff)' }}>{userData?.email || currentUser?.email}</strong> to unlock full rewards and credit your referrer&apos;s <strong style={{ color: '#FF8A00' }}>+5 XP</strong> bonus.
+                    </p>
+                    {verifyFeedback && (
+                      <div style={{
+                        marginTop: '0.35rem',
+                        fontSize: '0.74rem',
+                        fontWeight: 600,
+                        color: verifyFeedback.type === 'error' ? '#f87171' : '#34d399',
+                      }}>
+                        {verifyFeedback.text}
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      disabled={verifyBusy}
+                      onClick={async () => {
+                        if (!currentUser) return;
+                        setVerifyBusy(true);
+                        setVerifyFeedback(null);
+                        try {
+                          await sendEmailVerification(currentUser);
+                          setVerifyFeedback({ type: 'ok', text: 'Verification link sent! Check your inbox and spam folder.' });
+                        } catch (err) {
+                          setVerifyFeedback({ type: 'error', text: err?.code === 'auth/too-many-requests' ? 'Please wait a moment before requesting another email.' : (err?.message || 'Could not send email.') });
+                        } finally {
+                          setVerifyBusy(false);
+                        }
+                      }}
+                      style={{
+                        background: 'rgba(200,215,240,0.08)',
+                        border: '1px solid rgba(200,215,240,0.25)',
+                        color: 'var(--white, #fff)',
+                        borderRadius: 8,
+                        padding: '0.45rem 0.85rem',
+                        fontSize: '0.74rem',
+                        fontWeight: 700,
+                        cursor: verifyBusy ? 'wait' : 'pointer',
+                      }}
+                    >
+                      Resend Verification Email
+                    </button>
+                    <button
+                      type="button"
+                      disabled={verifyBusy}
+                      onClick={async () => {
+                        if (!currentUser) return;
+                        setVerifyBusy(true);
+                        setVerifyFeedback(null);
+                        try {
+                          await reload(currentUser);
+                          if (!currentUser.emailVerified) {
+                            setVerifyFeedback({ type: 'error', text: 'Email is not verified yet. Open the link in your inbox, then click Sync Now again.' });
+                            return;
+                          }
+                          const token = await currentUser.getIdToken(true);
+                          const res = await fetch('/api/auth/sync-verification', {
+                            method: 'POST',
+                            headers: { Authorization: `Bearer ${token}` },
+                          });
+                          const data = await res.json().catch(() => ({}));
+                          if (res.ok && data?.email_verified) {
+                            setUserData((prev) => (prev ? { ...prev, email_verified: true } : prev));
+                            setVerifyFeedback({ type: 'ok', text: 'Email verified and synced!' });
+                          } else {
+                            setVerifyFeedback({ type: 'error', text: data?.error || 'Could not sync verification status.' });
+                          }
+                        } catch (err) {
+                          setVerifyFeedback({ type: 'error', text: err?.message || 'Sync failed. Please try again.' });
+                        } finally {
+                          setVerifyBusy(false);
+                        }
+                      }}
+                      style={{
+                        background: 'linear-gradient(135deg, #FF8A00, #E07800)',
+                        border: 'none',
+                        color: '#fff',
+                        borderRadius: 8,
+                        padding: '0.45rem 0.85rem',
+                        fontSize: '0.74rem',
+                        fontWeight: 800,
+                        cursor: verifyBusy ? 'wait' : 'pointer',
+                      }}
+                    >
+                      {verifyBusy ? 'Checking…' : "I've Verified — Sync Now"}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Dismiss verification reminder"
+                      onClick={() => setVerifyBannerDismissed(true)}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: 'var(--muted, #94a3b8)',
+                        cursor: 'pointer',
+                        fontSize: '0.95rem',
+                        padding: '0.2rem 0.35rem',
+                      }}
+                    >
+                      <i className="fa-solid fa-xmark" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* WELCOME / HERO STRIP */}
               <div className="dash-hero-card" style={{

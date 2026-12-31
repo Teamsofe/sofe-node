@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { adminDb, FieldValue } from '@/lib/firebaseAdmin';
+import { classifyTrafficSource, normalizeTrafficSourceKey } from '@/lib/trafficSource';
 
 export const dynamic = 'force-dynamic';
 
@@ -73,6 +74,12 @@ export async function POST(request) {
 
     const device = body?.device === 'mobile' ? 'mobile' : 'desktop';
     const isUnique = body?.is_unique_daily === true;
+    const rawSource = typeof body?.source === 'string' ? body.source.trim() : '';
+    const refHost = typeof body?.referrer_host === 'string' ? body.referrer_host.trim() : '';
+    const source = rawSource
+      ? normalizeTrafficSourceKey(rawSource)
+      : classifyTrafficSource({ referrer: refHost });
+
     const dateStr = getWatDateStr();
     const pageKey = encodePageKey(cleanPath);
     const blogSlug = cleanPath.startsWith('/blog/') && cleanPath.length > 6
@@ -93,9 +100,23 @@ export async function POST(request) {
       page_paths: {
         [pageKey]: cleanPath,
       },
+      sources: {
+        [source]: FieldValue.increment(1),
+      },
+      page_sources: {
+        [pageKey]: {
+          [source]: FieldValue.increment(1),
+        },
+      },
     };
     if (blogSlug) {
       payload.blog_views = { [blogSlug]: FieldValue.increment(1) };
+      payload.blog_sources = { [source]: FieldValue.increment(1) };
+      payload.blog_post_sources = {
+        [blogSlug]: {
+          [source]: FieldValue.increment(1),
+        },
+      };
     }
 
     await adminDb.collection('daily_analytics').doc(dateStr).set(payload, { merge: true });
@@ -103,18 +124,22 @@ export async function POST(request) {
     if (blogSlug) {
       try {
         const directSnap = await adminDb.collection('blog').doc(blogSlug).get();
+        const incPayload = {
+          views: FieldValue.increment(1),
+          [`sources.${source}`]: FieldValue.increment(1),
+        };
         if (directSnap.exists) {
-          await directSnap.ref.update({ views: FieldValue.increment(1) });
+          await directSnap.ref.update(incPayload);
         } else {
           const bySlugSnap = await adminDb.collection('blog').where('slug', '==', blogSlug).limit(1).get();
           if (!bySlugSnap.empty) {
-            await bySlugSnap.docs[0].ref.update({ views: FieldValue.increment(1) });
+            await bySlugSnap.docs[0].ref.update(incPayload);
           }
         }
       } catch (_) {}
     }
 
-    return NextResponse.json({ ok: true, date: dateStr, path: cleanPath });
+    return NextResponse.json({ ok: true, date: dateStr, path: cleanPath, source });
   } catch (err) {
     // Fail soft so missing local admin credentials never break navigation
     return NextResponse.json({ ok: false, skipped: err?.code || 'error' });

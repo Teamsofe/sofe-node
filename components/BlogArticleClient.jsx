@@ -373,7 +373,9 @@ export default function BlogArticleClient({
   const articleShareUrl = canonicalUrl(`/blog/${encodeURIComponent(post.slug)}`);
 
   const handleShareArticle = async (platform) => {
-    const caption = buildArticleShareCaption(post, platform, articleShareUrl);
+    const utmSource = ['x', 'linkedin', 'facebook', 'whatsapp'].includes(platform) ? platform : 'copy';
+    const trackedShareUrl = `${articleShareUrl}${articleShareUrl.includes('?') ? '&' : '?'}utm_source=${utmSource}&utm_medium=${platform === 'copy' ? 'share' : 'social'}`;
+    const caption = buildArticleShareCaption(post, platform, trackedShareUrl);
     try {
       if (navigator?.clipboard?.writeText) {
         await navigator.clipboard.writeText(caption);
@@ -382,16 +384,16 @@ export default function BlogArticleClient({
 
     if (platform === 'x') {
       window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(caption)}`, '_blank', 'noopener,noreferrer');
-      setShareMsg('Formatted X post ready (<=280 chars) + cover card link attached.');
+      setShareMsg('Formatted X post ready (<=280 chars) + tracked link attached.');
       return;
     }
     if (platform === 'linkedin') {
-      window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(articleShareUrl)}`, '_blank', 'noopener,noreferrer');
+      window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(trackedShareUrl)}`, '_blank', 'noopener,noreferrer');
       setShareMsg('LinkedIn insight copied to clipboard! Paste into your LinkedIn post.');
       return;
     }
     if (platform === 'facebook') {
-      window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(articleShareUrl)}&quote=${encodeURIComponent(caption)}`, '_blank', 'noopener,noreferrer');
+      window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(trackedShareUrl)}&quote=${encodeURIComponent(caption)}`, '_blank', 'noopener,noreferrer');
       setShareMsg('Facebook share opened & summary copied.');
       return;
     }
@@ -400,7 +402,7 @@ export default function BlogArticleClient({
       setShareMsg('WhatsApp brief opened.');
       return;
     }
-    setShareMsg('Formatted article caption & cover link copied to clipboard!');
+    setShareMsg('Formatted article caption & tracked cover link copied to clipboard!');
   };
 
   const renderShareCard = (position = 'top') => (

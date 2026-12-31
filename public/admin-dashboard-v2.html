@@ -853,6 +853,31 @@ body.light .mob-search-wrap input {
       </div>
     </div>
 
+    <!-- Site-Wide Traffic Sources / Distribution Channels -->
+    <div class="x-chart-card" style="margin-bottom:1.1rem;">
+      <div class="x-chart-head">
+        <div class="x-chart-title"><i class="fa-solid fa-share-nodes" style="color:#10b981;" aria-hidden="true"></i> Traffic Sources &amp; Distribution Channels</div>
+        <div class="x-chart-legend" id="xTrafficSourcesTotal" style="font-size:.66rem;color:var(--muted);">Site-wide channel split</div>
+      </div>
+      <div id="xTrafficSourcesBars" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0.55rem 1.25rem;padding-top:0.2rem;">
+        <div style="font-size:0.7rem;color:var(--muted);">Collecting channel attribution — check back shortly.</div>
+      </div>
+    </div>
+
+    <!-- Page Traffic Sources Detail Modal -->
+    <div id="pageSourceModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.68);align-items:center;justify-content:center;padding:1rem;" onclick="if(event.target===this)this.style.display='none';">
+      <div style="background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:1.25rem 1.35rem;width:100%;max-width:440px;max-height:85vh;overflow-y:auto;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.85rem;">
+          <div>
+            <div style="font-size:0.65rem;font-weight:700;text-transform:uppercase;color:var(--orange);letter-spacing:0.06em;">Page Distribution Breakdown</div>
+            <div id="pageSourceModalTitle" style="font-size:0.98rem;font-weight:800;color:var(--white);margin-top:2px;word-break:break-all;">/</div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('pageSourceModal').style.display='none';" aria-label="Close">×</button>
+        </div>
+        <div id="pageSourceModalBody" style="display:flex;flex-direction:column;gap:0.5rem;"></div>
+      </div>
+    </div>
+
     <!-- X-Audience Style Metrics Grid (2 horizontally on mobile, 4 on desktop) -->
     <div class="x-audience-grid">
       <div class="x-aud-card">
@@ -3257,10 +3282,20 @@ body.light .mob-search-wrap input {
         </div>
       </div>
 
-      <div class="card" style="margin-bottom:1rem;padding:.9rem 1.1rem;">
-        <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:.6rem;">Performance by Article Format</div>
-        <div id="baFormatCards" style="display:flex;flex-wrap:wrap;gap:.6rem;">
-          <span style="font-size:.74rem;color:var(--muted);">Loading format breakdown…</span>
+      <div class="x-charts-row" style="margin-bottom:1rem;">
+        <div class="card" style="margin-bottom:0;padding:.9rem 1.1rem;">
+          <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:.6rem;">
+            <i class="fa-solid fa-share-nodes" style="color:#10b981;margin-right:4px;" aria-hidden="true"></i> Blog Traffic Sources
+          </div>
+          <div id="baSourceBars" style="display:flex;flex-direction:column;gap:.48rem;">
+            <span style="font-size:.74rem;color:var(--muted);">Loading traffic source breakdown…</span>
+          </div>
+        </div>
+        <div class="card" style="margin-bottom:0;padding:.9rem 1.1rem;">
+          <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:.6rem;">Performance by Article Format</div>
+          <div id="baFormatCards" style="display:flex;flex-wrap:wrap;gap:.6rem;">
+            <span style="font-size:.74rem;color:var(--muted);">Loading format breakdown…</span>
+          </div>
         </div>
       </div>
 
@@ -3268,7 +3303,24 @@ body.light .mob-search-wrap input {
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.65rem;margin-bottom:.85rem;">
           <div class="card-title" style="margin-bottom:0;">Per-Post Performance Leaderboard</div>
           <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;">
-            <input class="search-input" id="baPostSearch" placeholder="Search title, slug or author…" oninput="renderBlogAnalyticsTable()" style="max-width:220px;" />
+            <input class="search-input" id="baPostSearch" placeholder="Search title, slug or author…" oninput="renderBlogAnalyticsTable()" style="max-width:210px;" />
+            <select class="form-select" id="baPostSourceFilter" onchange="renderBlogAnalyticsTable()" style="width:auto;min-width:140px;font-size:.76rem;">
+              <option value="all">All Sources</option>
+              <option value="google">Google</option>
+              <option value="x">X / Twitter</option>
+              <option value="linkedin">LinkedIn</option>
+              <option value="facebook">Facebook</option>
+              <option value="whatsapp">WhatsApp</option>
+              <option value="instagram">Instagram</option>
+              <option value="youtube">YouTube</option>
+              <option value="telegram">Telegram</option>
+              <option value="tiktok">TikTok</option>
+              <option value="bing">Bing</option>
+              <option value="reddit">Reddit</option>
+              <option value="email">Email / Newsletter</option>
+              <option value="referral">Other Referral</option>
+              <option value="direct">Direct</option>
+            </select>
             <select class="form-select" id="baPostSort" onchange="renderBlogAnalyticsTable()" style="width:auto;min-width:155px;font-size:.76rem;">
               <option value="periodViews">Sort: Period Views</option>
               <option value="allTimeViews">Sort: All-Time Views</option>
@@ -3285,6 +3337,7 @@ body.light .mob-search-wrap input {
               <tr>
                 <th>Article &amp; Author</th>
                 <th>Category / Format</th>
+                <th>Top Source</th>
                 <th style="text-align:right;">Period Views</th>
                 <th style="text-align:right;">All-Time</th>
                 <th style="text-align:right;">Quiz Pass</th>
@@ -3294,7 +3347,7 @@ body.light .mob-search-wrap input {
               </tr>
             </thead>
             <tbody id="baPostsTable">
-              <tr><td colspan="8"><div class="empty-state"><div class="empty-state-text">Open this tab or click Refresh to load live blog performance metrics…</div></div></td></tr>
+              <tr><td colspan="9"><div class="empty-state"><div class="empty-state-text">Open this tab or click Refresh to load live blog performance metrics…</div></div></td></tr>
             </tbody>
           </table>
         </div>
@@ -5550,10 +5603,27 @@ function renderOverviewAnalytics(range) {
   let uniqSeries = Array(buckets).fill(0);
   const pageTotals = {};
   const pageLabels = {};
+  const siteSources = {};
+  const pageSourcesTotals = {};
   let periodViews = 0;
   let prevPeriodViews = 0;
   let mobViews = 0;
   let deskViews = 0;
+
+  const mergeSourceDoc = (doc) => {
+    const sMap = doc.sources || {};
+    Object.entries(sMap).forEach(([src, cnt]) => {
+      siteSources[src] = (siteSources[src] || 0) + Number(cnt || 0);
+    });
+    const psMap = doc.page_sources || {};
+    Object.entries(psMap).forEach(([pk, sObj]) => {
+      if (!sObj || typeof sObj !== 'object') return;
+      if (!pageSourcesTotals[pk]) pageSourcesTotals[pk] = {};
+      Object.entries(sObj).forEach(([src, cnt]) => {
+        pageSourcesTotals[pk][src] = (pageSourcesTotals[pk][src] || 0) + Number(cnt || 0);
+      });
+    });
+  };
 
   if (overviewRange === '1d') {
     periodViews = todayViews;
@@ -5566,6 +5636,7 @@ function renderOverviewAnalytics(range) {
       pageTotals[k] = Number(v || 0);
       pageLabels[k] = lblMap[k] || (k === 'home' ? '/' : '/' + k.replace(/__/g, '/'));
     });
+    mergeSourceDoc(todayDoc);
     viewsSeries = [yesterdayViews, todayViews];
     uniqSeries = [yesterdayUnique, todayUnique];
   } else {
@@ -5591,6 +5662,7 @@ function renderOverviewAnalytics(range) {
           pageTotals[k] = (pageTotals[k] || 0) + Number(v || 0);
           if (!pageLabels[k]) pageLabels[k] = lblMap[k] || (k === 'home' ? '/' : '/' + k.replace(/__/g, '/'));
         });
+        mergeSourceDoc(doc);
       }
     });
   }
@@ -5633,6 +5705,52 @@ function renderOverviewAnalytics(range) {
       : `<span>No visits yet</span>`;
   }
 
+  const _srcMetaMap = {
+    google: { label: 'Google', color: '#4285F4', icon: 'fa-brands fa-google' },
+    x: { label: 'X / Twitter', color: '#94a3b8', icon: 'fa-brands fa-x-twitter' },
+    linkedin: { label: 'LinkedIn', color: '#0A66C2', icon: 'fa-brands fa-linkedin' },
+    facebook: { label: 'Facebook', color: '#1877F2', icon: 'fa-brands fa-facebook' },
+    whatsapp: { label: 'WhatsApp', color: '#25D366', icon: 'fa-brands fa-whatsapp' },
+    instagram: { label: 'Instagram', color: '#E4405F', icon: 'fa-brands fa-instagram' },
+    youtube: { label: 'YouTube', color: '#FF0000', icon: 'fa-brands fa-youtube' },
+    telegram: { label: 'Telegram', color: '#26A5E4', icon: 'fa-brands fa-telegram' },
+    tiktok: { label: 'TikTok', color: '#EE1D52', icon: 'fa-brands fa-tiktok' },
+    bing: { label: 'Bing', color: '#008373', icon: 'fa-solid fa-magnifying-glass' },
+    reddit: { label: 'Reddit', color: '#FF4500', icon: 'fa-brands fa-reddit' },
+    email: { label: 'Email', color: '#F59E0B', icon: 'fa-solid fa-envelope' },
+    referral: { label: 'Referral', color: '#a78bfa', icon: 'fa-solid fa-globe' },
+    direct: { label: 'Direct', color: '#64748b', icon: 'fa-solid fa-arrow-up-right-from-square' },
+  };
+  window._sofeTrafficMeta = _srcMetaMap;
+  window._overviewPageSources = pageSourcesTotals;
+  window._overviewPageLabels = pageLabels;
+
+  window.openPageSourceModal = function(pageKey) {
+    const modal = document.getElementById('pageSourceModal');
+    const titleEl = document.getElementById('pageSourceModalTitle');
+    const bodyEl = document.getElementById('pageSourceModalBody');
+    if (!modal || !titleEl || !bodyEl) return;
+    const pathLabel = (window._overviewPageLabels || {})[pageKey] || pageKey;
+    const sObj = (window._overviewPageSources || {})[pageKey] || {};
+    titleEl.textContent = pathLabel;
+    const entries = Object.entries(sObj).filter(([, v]) => Number(v || 0) > 0).sort((a, b) => b[1] - a[1]);
+    const total = entries.reduce((s, [, v]) => s + Number(v || 0), 0);
+    if (!entries.length) {
+      bodyEl.innerHTML = '<div style="font-size:.78rem;color:var(--muted);">No source breakdown recorded for this page yet. New visits automatically capture Google, X, LinkedIn, Facebook, WhatsApp, and UTM sources.</div>';
+    } else {
+      bodyEl.innerHTML = entries.map(([src, cnt]) => {
+        const m = (_srcMetaMap[src]) || _srcMetaMap.direct;
+        const pct = Math.max(1, Math.round((cnt / Math.max(1, total)) * 100));
+        return `<div style="display:grid;grid-template-columns:110px 1fr auto;align-items:center;gap:.55rem;font-size:.78rem;">
+          <span style="display:inline-flex;align-items:center;gap:.38rem;color:var(--white);font-weight:600;white-space:nowrap;"><i class="${m.icon}" style="color:${m.color};width:14px;text-align:center;"></i>${m.label}</span>
+          <div class="x-hbar-track"><div class="x-hbar-fill" style="width:${pct}%;background:${m.color};"></div></div>
+          <span style="color:var(--white);font-weight:700;white-space:nowrap;">${cnt} <span style="color:var(--muted);font-weight:400;">(${pct}%)</span></span>
+        </div>`;
+      }).join('');
+    }
+    modal.style.display = 'flex';
+  };
+
   const topPagesEl = document.getElementById('xTopPagesBars');
   if (topPagesEl) {
     const sortedPages = Object.entries(pageTotals).sort((a, b) => b[1] - a[1]).slice(0, 5);
@@ -5643,10 +5761,39 @@ function renderOverviewAnalytics(range) {
       topPagesEl.innerHTML = sortedPages.map(([k, cnt]) => {
         const label = pageLabels[k] || k;
         const pct = Math.max(1, Math.round((cnt / totalPageHits) * 100));
-        return `<div class="x-bar-row">
-          <span style="max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--white);font-weight:600;" title="${label}">${label}</span>
+        const pSrcEntries = Object.entries(pageSourcesTotals[k] || {}).filter(([, v]) => Number(v || 0) > 0).sort((a, b) => b[1] - a[1]);
+        const topS = pSrcEntries[0];
+        const sMeta = topS ? (_srcMetaMap[topS[0]] || _srcMetaMap.direct) : null;
+        const tip = pSrcEntries.length
+          ? `${label} — ${pSrcEntries.map(([sk, sv]) => `${(_srcMetaMap[sk] || _srcMetaMap.direct).label}: ${sv}`).join(', ')} (click for breakdown)`
+          : `${label} — click for source breakdown`;
+        const safeKey = String(k).replace(/[^a-zA-Z0-9_-]/g, '');
+        return `<div class="x-bar-row" style="cursor:pointer;" onclick="openPageSourceModal('${safeKey}')" title="${tip}">
+          <span style="max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--white);font-weight:600;">${label}</span>
           <div class="x-hbar-track"><div class="x-hbar-fill" style="width:${pct}%;background:#FF8A00;"></div></div>
-          <span style="color:var(--white);font-weight:700;">${cnt}</span>
+          <span style="color:var(--white);font-weight:700;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">${sMeta ? `<i class="${sMeta.icon}" style="color:${sMeta.color};font-size:.66rem;" title="Top source: ${sMeta.label}"></i>` : ''}${cnt}</span>
+        </div>`;
+      }).join('');
+    }
+  }
+
+  // Site-Wide Traffic Sources Card
+  const srcBarsEl = document.getElementById('xTrafficSourcesBars');
+  const srcTotEl = document.getElementById('xTrafficSourcesTotal');
+  if (srcBarsEl) {
+    const sortedSrc = Object.entries(siteSources).filter(([, v]) => Number(v || 0) > 0).sort((a, b) => b[1] - a[1]);
+    const totalSrc = sortedSrc.reduce((s, [, v]) => s + Number(v || 0), 0);
+    if (srcTotEl) srcTotEl.textContent = totalSrc > 0 ? `${totalSrc.toLocaleString('en-NG')} attributed views` : 'Live attribution starts on new visits';
+    if (!sortedSrc.length) {
+      srcBarsEl.innerHTML = '<div style="font-size:0.72rem;color:var(--muted);">No channel-attributed visits recorded in this window yet. New visits automatically capture Google, X, LinkedIn, Facebook, WhatsApp, Instagram, YouTube, Telegram, Email &amp; Direct.</div>';
+    } else {
+      srcBarsEl.innerHTML = sortedSrc.map(([src, cnt]) => {
+        const m = _srcMetaMap[src] || _srcMetaMap.direct;
+        const pct = Math.max(1, Math.round((cnt / Math.max(1, totalSrc)) * 100));
+        return `<div class="x-bar-row" style="grid-template-columns:112px 1fr auto;">
+          <span style="display:inline-flex;align-items:center;gap:.4rem;color:var(--white);font-weight:600;white-space:nowrap;font-size:.74rem;"><i class="${m.icon}" style="color:${m.color};width:14px;text-align:center;"></i>${m.label}</span>
+          <div class="x-hbar-track"><div class="x-hbar-fill" style="width:${pct}%;background:${m.color};"></div></div>
+          <span style="color:var(--white);font-weight:700;font-size:.72rem;white-space:nowrap;">${cnt.toLocaleString('en-NG')} <span style="color:var(--muted);font-weight:400;">(${pct}%)</span></span>
         </div>`;
       }).join('');
     }
@@ -10287,6 +10434,21 @@ function renderBlogAnalyticsDashboard(data) {
     }
   }
 
+  // Blog Traffic Sources Breakdown
+  const baSrcEl = document.getElementById('baSourceBars');
+  const srcs = Array.isArray(data.bySource) ? data.bySource : [];
+  if (baSrcEl) {
+    if (!srcs.length) {
+      baSrcEl.innerHTML = '<span style="font-size:.74rem;color:var(--muted);">No blog channel attribution yet. New visits &amp; shared links automatically track Google, X, LinkedIn, Facebook, WhatsApp &amp; more.</span>';
+    } else {
+      baSrcEl.innerHTML = srcs.slice(0, 8).map(s => `<div class="x-bar-row" style="grid-template-columns:112px 1fr auto;">
+        <span style="display:inline-flex;align-items:center;gap:.4rem;color:var(--white);font-weight:600;white-space:nowrap;font-size:.74rem;"><i class="${_socEsc(s.icon || 'fa-solid fa-globe')}" style="color:${_socEsc(s.color || '#94a3b8')};width:14px;text-align:center;"></i>${_socEsc(s.label || s.source)}</span>
+        <div class="x-hbar-track"><div class="x-hbar-fill" style="width:${Math.max(2, Number(s.pct || 0))}%;background:${_socEsc(s.color || '#FF8A00')};"></div></div>
+        <span style="color:var(--white);font-weight:700;font-size:.72rem;white-space:nowrap;">${Number(s.views || 0).toLocaleString('en-NG')} <span style="color:var(--muted);font-weight:400;">(${s.pct || 0}%)</span></span>
+      </div>`).join('');
+    }
+  }
+
   // Format Breakdown Pills
   const fmtEl = document.getElementById('baFormatCards');
   const fmts = Array.isArray(data.byFormat) ? data.byFormat : [];
@@ -10308,9 +10470,11 @@ window.renderBlogAnalyticsTable = function() {
   const cache = window._blogAnalyticsCache;
   if (!tbody || !cache) return;
   const q = (document.getElementById('baPostSearch')?.value || '').trim().toLowerCase();
+  const srcFilter = (document.getElementById('baPostSourceFilter')?.value || 'all').trim().toLowerCase();
   const sortKey = document.getElementById('baPostSort')?.value || 'periodViews';
 
   let rows = (cache.posts || []).filter(p => {
+    if (srcFilter !== 'all' && !(p.sources && Number(p.sources[srcFilter] || 0) > 0)) return false;
     if (!q) return true;
     return String(p.title || '').toLowerCase().includes(q)
       || String(p.slug || '').toLowerCase().includes(q)
@@ -10324,22 +10488,30 @@ window.renderBlogAnalyticsTable = function() {
   });
 
   if (!rows.length) {
-    tbody.innerHTML = '<tr><td colspan="8"><div class="empty-state"><div class="empty-state-text">No matching posts found.</div></div></td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9"><div class="empty-state"><div class="empty-state-text">No matching posts found.</div></div></td></tr>';
     return;
   }
 
   tbody.innerHTML = rows.map(p => {
     const qText = p.quizAttempts > 0 ? `${p.quizPassed}/${p.quizAttempts} (${p.quizPassRate}%)` : '—';
     const statusBadge = p.status === 'published' ? '' : ` <span class="badge badge-orange">${_socEsc(p.status)}</span>`;
+    const topSrc = p.topSource;
+    const srcCell = topSrc
+      ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:.7rem;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(148,163,184,0.12);border:1px solid var(--border);color:var(--white);white-space:nowrap;">
+          <i class="${_socEsc(topSrc.icon || 'fa-solid fa-globe')}" style="color:${_socEsc(topSrc.color || '#94a3b8')};"></i>${_socEsc(topSrc.label)} (${topSrc.views})
+         </span>
+         <div style="font-size:.63rem;color:var(--muted);margin-top:2px;">${(p.topSourcesList || []).slice(1, 3).map(s => `${_socEsc(s.label)}: ${s.views}`).join(' · ')}</div>`
+      : '<span style="font-size:.7rem;color:var(--muted);">—</span>';
     return `<tr>
       <td>
-        <div style="font-weight:700;color:var(--white);max-width:280px;">${_socEsc(p.title)}${p.isFeatured ? ' <span class="badge badge-purple">Hero</span>' : ''}${statusBadge}</div>
+        <div style="font-weight:700;color:var(--white);max-width:260px;">${_socEsc(p.title)}${p.isFeatured ? ' <span class="badge badge-purple">Hero</span>' : ''}${statusBadge}</div>
         <div style="font-size:.68rem;color:var(--muted);">/blog/${_socEsc(p.slug)} · ${_socEsc(p.author || 'Sofe Research')}</div>
       </td>
       <td>
         <span class="badge badge-blue">${_socEsc(p.category)}</span>
         <div style="font-size:.66rem;color:var(--muted);margin-top:3px;">${_socEsc(p.format)}</div>
       </td>
+      <td>${srcCell}</td>
       <td style="text-align:right;font-weight:800;color:var(--orange);">${Number(p.periodViews || 0).toLocaleString('en-NG')}</td>
       <td style="text-align:right;font-weight:700;">${Number(p.allTimeViews || 0).toLocaleString('en-NG')}</td>
       <td style="text-align:right;font-size:.74rem;">${qText}</td>
@@ -10383,6 +10555,7 @@ window.copyBlogPerformanceReport = async function() {
     .map((p, i) => `${i + 1}. ${p.title} — ${p.periodViews} views (${p.allTimeViews} total)${p.quizAttempts ? ` · Quiz: ${p.quizPassRate}%` : ''}`)
     .join('\n');
   const bestCat = (data.byCategory || [])[0];
+  const topSourcesLine = (data.bySource || []).slice(0, 5).map(s => `${s.label}: ${s.views} (${s.pct}%)`).join(', ');
   const report = [
     `SOFE NODE BLOG PERFORMANCE REPORT (${data.range.toUpperCase()} · ${data.watToday} WAT)`,
     `--------------------------------------------------`,
@@ -10393,6 +10566,7 @@ window.copyBlogPerformanceReport = async function() {
     `• Quiz Pass Rate: ${k.quizPassRate !== null ? k.quizPassRate + '%' : 'N/A'} (${k.quizPassed}/${k.quizAttempts}) | Daily +2 XP Claims: ${k.dailyXpClaims}`,
     `• Newsletter Subscribers: ${k.newsletterTotal} (+${k.newsletterNew} new)`,
     `• Device Split: ${k.mobilePct}% Mobile / ${k.desktopPct}% Desktop`,
+    topSourcesLine ? `• Top Traffic Sources: ${topSourcesLine}` : '',
     bestCat ? `• Top Category: ${bestCat.label} (${bestCat.periodViews} views across ${bestCat.posts} posts)` : '',
     ``,
     `TOP PERFORMING POSTS:`,
@@ -10414,12 +10588,15 @@ window.exportBlogAnalyticsCsv = function() {
     const s = String(val ?? '');
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const header = ['Slug','Title','Category','Format','Author','Status','Words','SEO Passed','Period Views','All-Time Views','Quiz Attempts','Quiz Passed','Quiz Pass Rate %','Daily XP Claims','Published At'];
+  const header = ['Slug','Title','Category','Format','Author','Status','Words','SEO Passed','Top Source','Sources Breakdown','Period Views','All-Time Views','Quiz Attempts','Quiz Passed','Quiz Pass Rate %','Daily XP Claims','Published At'];
   const lines = [header.join(',')];
   (data.posts || []).forEach(p => {
+    const srcBreakdown = (p.topSourcesList || []).map(s => `${s.label}:${s.views}`).join(' | ');
     lines.push([
       p.slug, p.title, p.category, p.format, p.author, p.status,
       p.wordCount, p.seoPassed ? 'Yes' : 'No',
+      p.topSource ? p.topSource.label : '',
+      srcBreakdown,
       p.periodViews, p.allTimeViews,
       p.quizAttempts, p.quizPassed, p.quizPassRate ?? '',
       p.xpClaims, p.publishedAt,

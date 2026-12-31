@@ -71,6 +71,191 @@ async function getCourseAccess(db, uid, courseId) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+// REFERRAL HELPERS (Case-insensitive lookup + idempotent +5 XP verification)
+// ═══════════════════════════════════════════════════════════════════════════
+async function findReferrerByCode(db, rawCode) {
+  const trimmed = String(rawCode || '').trim();
+  if (!trimmed) return null;
+  const candidates = Array.from(new Set([trimmed, trimmed.toUpperCase(), trimmed.toLowerCase()]));
+  for (const code of candidates) {
+    const snap = await db.collection('users')
+      .where('referral_code', '==', code)
+      .limit(1)
+      .get();
+    if (!snap.empty) {
+      const docSnap = snap.docs[0];
+      const data = docSnap.data() || {};
+      return {
+        uid: docSnap.id,
+        data,
+        canonicalCode: String(data.referral_code || code).trim(),
+      };
+    }
+  }
+  return null;
+}
+
+async function awardReferralVerificationBonus(db, referredUid, referredUserData = null) {
+  if (!referredUid) return { awarded: false, reason: 'missing_uid' };
+
+  let userData = referredUserData;
+  if (!userData) {
+    const uSnap = await db.collection('users').doc(referredUid).get();
+    userData = uSnap.exists ? (uSnap.data() || {}) : {};
+  }
+
+  // Find any existing referrals docs for this referred user
+  const refSnap = await db.collection('referrals')
+    .where('referred_user_id', '==', referredUid)
+    .get();
+  const existingRefDocs = refSnap.docs;
+  const alreadyFlagged = existingRefDocs.some((d) => d.data()?.signup_xp_awarded === true);
+
+  let referrerUid = null;
+  let referrerCode = '';
+  let canonicalRefDoc = null;
+  let duplicateRefDocs = [];
+
+  if (existingRefDocs.length > 0) {
+    // Prefer deterministic ${referredUid}_${referrerUid} or already-awarded doc
+    canonicalRefDoc =
+      existingRefDocs.find((d) => d.data()?.signup_xp_awarded === true) ||
+      existingRefDocs.find((d) => d.id.includes('_')) ||
+      existingRefDocs[0];
+    duplicateRefDocs = existingRefDocs.filter((d) => d.ref.path !== canonicalRefDoc.ref.path);
+
+    const refData = canonicalRefDoc.data() || {};
+    referrerUid = refData.referrer_id || null;
+    referrerCode = String(refData.referrer_code || '').trim();
+    if (!referrerUid && referrerCode) {
+      const found = await findReferrerByCode(db, referrerCode);
+      if (found) {
+        referrerUid = found.uid;
+        referrerCode = found.canonicalCode;
+      }
+    }
+  }
+
+  if (!referrerUid) {
+    const usedCode = String(userData?.referred_by || userData?.referred_by_code || '').trim();
+    if (usedCode) {
+      const found = await findReferrerByCode(db, usedCode);
+      if (found) {
+        referrerUid = found.uid;
+        referrerCode = found.canonicalCode;
+      }
+    }
+  }
+
+  if (!referrerUid) {
+    return { awarded: false, reason: 'no_referrer' };
+  }
+  if (referrerUid === referredUid) {
+    return { awarded: false, reason: 'self_referral' };
+  }
+
+  if (!canonicalRefDoc) {
+    canonicalRefDoc = { ref: db.collection('referrals').doc(`${referredUid}_${referrerUid}`) };
+  }
+
+  const referredName = `${userData?.first_name || ''} ${userData?.last_name || ''}`.trim();
+  const referredEmail = userData?.email || '';
+  const xpRef = db.collection('xp').doc(`referral_signup_${referredUid}`);
+  const referrerRef = db.collection('users').doc(referrerUid);
+
+  const txResult = await db.runTransaction(async (tx) => {
+    const [xpSnap, refDocSnap, referrerSnap] = await Promise.all([
+      tx.get(xpRef),
+      tx.get(canonicalRefDoc.ref),
+      tx.get(referrerRef),
+    ]);
+
+    const refDocData = refDocSnap.exists ? (refDocSnap.data() || {}) : {};
+    const effectiveCode = referrerCode || String(referrerSnap.data()?.referral_code || '').trim();
+
+    if (xpSnap.exists || alreadyFlagged || refDocData.signup_xp_awarded === true) {
+      if (refDocSnap.exists && (refDocData.email_verified !== true || refDocData.status !== 'valid' || refDocData.signup_xp_awarded !== true)) {
+        tx.set(canonicalRefDoc.ref, {
+          email_verified: true,
+          status: 'valid',
+          signup_xp_awarded: true,
+          updated_at: admin.firestore.FieldValue.serverTimestamp(),
+        }, { merge: true });
+      }
+      return { awarded: false, reason: 'already_awarded' };
+    }
+
+    if (!referrerSnap.exists) {
+      return { awarded: false, reason: 'referrer_missing' };
+    }
+
+    tx.set(xpRef, {
+      user_id: referrerUid,
+      referred_user_id: referredUid,
+      xp_earned: 5,
+      source: 'referral_bonus',
+      bonus_label: 'Referral signed up & verified email',
+      claimed_at: admin.firestore.FieldValue.serverTimestamp(),
+      streak_day: 0,
+      bonus_xp: 0,
+    });
+
+    tx.update(referrerRef, {
+      xp_total: admin.firestore.FieldValue.increment(5),
+      monthly_xp: admin.firestore.FieldValue.increment(5),
+      xp_this_period: admin.firestore.FieldValue.increment(5),
+    });
+
+    const refPayload = {
+      referrer_id: referrerUid,
+      referrer_code: effectiveCode,
+      referred_user_id: referredUid,
+      referred_email: referredEmail || refDocData.referred_email || '',
+      referred_name: referredName || refDocData.referred_name || '',
+      status: 'valid',
+      email_verified: true,
+      signup_xp_awarded: true,
+      signup_xp_awarded_at: admin.firestore.FieldValue.serverTimestamp(),
+      updated_at: admin.firestore.FieldValue.serverTimestamp(),
+    };
+    if (!refDocSnap.exists) {
+      refPayload.foundation_complete = false;
+      refPayload.career_enrolled = false;
+      refPayload.commission_amount = 0;
+      refPayload.commission_paid = false;
+      refPayload.created_at = admin.firestore.FieldValue.serverTimestamp();
+    }
+    tx.set(canonicalRefDoc.ref, refPayload, { merge: true });
+
+    return { awarded: true, referrerUid };
+  });
+
+  if (txResult.awarded) {
+    if (duplicateRefDocs.length > 0) {
+      await Promise.all(duplicateRefDocs.map((d) =>
+        d.ref.set({
+          email_verified: true,
+          status: 'valid',
+          signup_xp_awarded: true,
+          updated_at: admin.firestore.FieldValue.serverTimestamp(),
+        }, { merge: true }).catch(() => {})
+      ));
+    }
+
+    await db.collection('notifications').add({
+      user_id: txResult.referrerUid,
+      type: 'reward',
+      title: '🎉 +5 XP Referral Bonus!',
+      message: `${referredName || 'A referred Sofian'} verified their email. +5 XP has been added to your account!`,
+      read: false,
+      created_at: admin.firestore.FieldValue.serverTimestamp(),
+    }).catch((err) => console.warn('[awardReferralVerificationBonus:notify]', err.message));
+  }
+
+  return txResult;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // NEW USER REFERRAL ENGINE
 // Fires when a user profile is created:
 // 1. Auto-assigns next sequential sofian_id (SN-XXXXXX) if missing.
@@ -137,23 +322,19 @@ exports.syncNewUserReferral = onDocumentCreated('users/{uid}', async (event) => 
     console.error('[syncNewUserReferral:autoId]', autoErr);
   }
 
-  // 3. Referral tracking (supports both referred_by and referred_by_code)
-  const refCodeUsed = (newUser.referred_by || newUser.referred_by_code || '').trim().toUpperCase();
+  // 3. Referral tracking (supports both referred_by and referred_by_code, case-insensitive)
+  const refCodeUsed = (newUser.referred_by || newUser.referred_by_code || '').trim();
   if (!refCodeUsed) return null;
 
   try {
-    const referrerSnap = await db.collection('users')
-      .where('referral_code', '==', refCodeUsed)
-      .limit(1)
-      .get();
+    const referrer = await findReferrerByCode(db, refCodeUsed);
 
-    if (referrerSnap.empty) {
+    if (!referrer) {
       console.warn(`[syncNewUserReferral] Invalid referral code used: ${refCodeUsed}`);
       return null;
     }
 
-    const referrerDoc = referrerSnap.docs[0];
-    const referrerUid = referrerDoc.id;
+    const referrerUid = referrer.uid;
 
     // Prevent self-referral exploits
     if (referrerUid === newUid) return null;
@@ -161,24 +342,28 @@ exports.syncNewUserReferral = onDocumentCreated('users/{uid}', async (event) => 
     // Create the unique referral tracking document if not already created
     const referralId = `${newUid}_${referrerUid}`;
     const existingRefSnap = await db.collection('referrals').doc(referralId).get();
-    if (existingRefSnap.exists) return null;
+    if (!existingRefSnap.exists) {
+      await db.collection('referrals').doc(referralId).set({
+        referrer_id: referrerUid,
+        referrer_code: referrer.canonicalCode,
+        referred_user_id: newUid,
+        referred_email: newUser.email || '',
+        referred_name: ((newUser.first_name || '') + ' ' + (newUser.last_name || '')).trim(),
+        status: newUser.email_verified ? 'valid' : 'signed_up',
+        email_verified: !!newUser.email_verified,
+        foundation_complete: false,
+        career_enrolled: false,
+        commission_amount: 0,
+        commission_paid: false,
+        created_at: admin.firestore.FieldValue.serverTimestamp()
+      });
+      console.log(`[syncNewUserReferral] Referral logged: ${referrerUid} referred ${newUid}`);
+    }
 
-    await db.collection('referrals').doc(referralId).set({
-      referrer_id: referrerUid,
-      referrer_code: refCodeUsed,
-      referred_user_id: newUid,
-      referred_email: newUser.email || '',
-      referred_name: ((newUser.first_name || '') + ' ' + (newUser.last_name || '')).trim(),
-      status: newUser.email_verified ? 'valid' : 'signed_up',
-      email_verified: !!newUser.email_verified,
-      foundation_complete: false,
-      career_enrolled: false,
-      commission_amount: 0,
-      commission_paid: false,
-      created_at: admin.firestore.FieldValue.serverTimestamp()
-    });
-
-    console.log(`[syncNewUserReferral] Referral logged: ${referrerUid} referred ${newUid}`);
+    // If user was created already verified (e.g., Google OAuth), award +5 XP immediately
+    if (newUser.email_verified === true) {
+      await awardReferralVerificationBonus(db, newUid, newUser);
+    }
     return null;
 
   } catch (err) {
@@ -1554,14 +1739,16 @@ exports.syncEmailVerified = onCall(async (request) => {
   const uid = request.auth.uid;
 
   const authUser = await admin.auth().getUser(uid);
-  if (!authUser.emailVerified) return { email_verified: false };
+  if (!authUser.emailVerified) return { email_verified: false, referral_bonus_awarded: false };
 
-  const userRef = admin.firestore().collection('users').doc(uid);
+  const db = admin.firestore();
+  const userRef = db.collection('users').doc(uid);
   const userSnap = await userRef.get();
   if (userSnap.exists && userSnap.data().email_verified !== true) {
     await userRef.update({ email_verified: true, updated_at: admin.firestore.FieldValue.serverTimestamp() });
   }
-  return { email_verified: true };
+  const bonusRes = await awardReferralVerificationBonus(db, uid, userSnap.exists ? userSnap.data() : null);
+  return { email_verified: true, referral_bonus_awarded: !!bonusRes?.awarded };
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1891,15 +2078,8 @@ exports.syncReferralRewards = onDocumentWritten('referrals/{referralId}', async 
   const referralRef = event.data.after.ref;
 
   async function getReferrerUid() {
-    const referrerSnap = await admin.firestore()
-      .collection('users')
-      .where('referral_code', '==', after.referrer_code)
-      .limit(1)
-      .get();
-    if (referrerSnap.empty) {
-      return null;
-    }
-    return referrerSnap.docs[0].id;
+    const found = await findReferrerByCode(admin.firestore(), after.referrer_code);
+    return found ? found.uid : null;
   }
 
   async function awardReferrerXP(referrerUid, amount, label) {
@@ -1985,60 +2165,8 @@ exports.syncReferralSignupBonus = onDocumentWritten('users/{uid}', async (event)
   const isVerified  = after.email_verified === true;
   if (wasVerified || !isVerified) return null;
 
-  const referredUid = event.params.uid;
-
   try {
-    const refSnap = await admin.firestore()
-      .collection('referrals')
-      .where('referred_user_id', '==', referredUid)
-      .limit(1)
-      .get();
-
-    if (refSnap.empty) return null; 
-
-    const refDoc = refSnap.docs[0];
-    const refData = refDoc.data();
-    if (refData.email_verified === true || refData.signup_xp_awarded) return null; 
-
-    if (!refData.referrer_code) {
-      await refDoc.ref.update({ email_verified: true });
-      return null;
-    }
-
-    const referrerSnap = await admin.firestore()
-      .collection('users')
-      .where('referral_code', '==', refData.referrer_code)
-      .limit(1)
-      .get();
-
-    if (referrerSnap.empty) {
-      await refDoc.ref.update({ email_verified: true });
-      return null;
-    }
-
-    const referrerUid = referrerSnap.docs[0].id;
-
-    const batch = admin.firestore().batch();
-    batch.update(admin.firestore().collection('users').doc(referrerUid), {
-      xp_total: admin.firestore.FieldValue.increment(5),
-      monthly_xp: admin.firestore.FieldValue.increment(5),
-      xp_this_period: admin.firestore.FieldValue.increment(5),
-    });
-    batch.set(admin.firestore().collection('xp').doc(), {
-      user_id: referrerUid,
-      xp_earned: 5,
-      source: 'referral_bonus',
-      bonus_label: 'Referral signed up & verified email',
-      claimed_at: admin.firestore.FieldValue.serverTimestamp(),
-      streak_day: 0,
-      bonus_xp: 0,
-    });
-    batch.update(refDoc.ref, {
-      email_verified: true,
-      signup_xp_awarded: true,
-    });
-    await batch.commit();
-
+    await awardReferralVerificationBonus(admin.firestore(), event.params.uid, after);
   } catch (err) {
     console.error('[syncReferralSignupBonus]', err);
   }

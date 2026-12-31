@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebaseAdmin';
 import { verifyEditorialAdmin } from '@/lib/aiEditorialAdapter';
 import { ARTICLE_FORMATS, evaluateSeoReadiness, getCategoryLabel, normalizePostDoc } from '@/lib/editorialData';
+import { getTrafficSourceMeta, normalizeTrafficSourceKey } from '@/lib/trafficSource';
 
 export const dynamic = 'force-dynamic';
 
@@ -65,6 +66,8 @@ export async function GET(req) {
       .sort((a, b) => a.date.localeCompare(b.date));
 
     const periodViewsBySlug = {};
+    const periodSourcesBySlug = {};
+    const blogSourcesTotal = {};
     const dailyByDate = {};
     let blogViewsTotal = 0;
     let prevBlogViewsTotal = 0;
@@ -118,6 +121,22 @@ export async function GET(req) {
         deskViews += Number(doc.devices?.desktop || 0);
         for (const [slug, v] of Object.entries(blogViewsMap)) {
           periodViewsBySlug[slug] = (periodViewsBySlug[slug] || 0) + Number(v || 0);
+        }
+        if (doc.blog_sources && typeof doc.blog_sources === 'object') {
+          for (const [src, v] of Object.entries(doc.blog_sources)) {
+            const key = normalizeTrafficSourceKey(src);
+            blogSourcesTotal[key] = (blogSourcesTotal[key] || 0) + Number(v || 0);
+          }
+        }
+        if (doc.blog_post_sources && typeof doc.blog_post_sources === 'object') {
+          for (const [slug, srcObj] of Object.entries(doc.blog_post_sources)) {
+            if (!srcObj || typeof srcObj !== 'object') continue;
+            if (!periodSourcesBySlug[slug]) periodSourcesBySlug[slug] = {};
+            for (const [src, v] of Object.entries(srcObj)) {
+              const key = normalizeTrafficSourceKey(src);
+              periodSourcesBySlug[slug][key] = (periodSourcesBySlug[slug][key] || 0) + Number(v || 0);
+            }
+          }
         }
       }
     }
@@ -239,6 +258,21 @@ export async function GET(req) {
       const qStats = quizBySlug[norm.slug] || { attempts: 0, passed: 0 };
       const xpClaims = Number(xpBySlug[norm.slug] || 0);
 
+      // Merge per-source breakdown for this article (period first, fallback to all-time raw.sources)
+      const periodSrcMap = periodSourcesBySlug[norm.slug] || {};
+      const hasPeriodSrc = Object.values(periodSrcMap).some((v) => Number(v || 0) > 0);
+      const srcMap = {};
+      const srcInput = hasPeriodSrc ? periodSrcMap : (raw.sources && typeof raw.sources === 'object' ? raw.sources : {});
+      for (const [sKey, sVal] of Object.entries(srcInput)) {
+        const cleanKey = normalizeTrafficSourceKey(sKey);
+        const cnt = Number(sVal || 0);
+        if (cnt > 0) srcMap[cleanKey] = (srcMap[cleanKey] || 0) + cnt;
+      }
+      const sortedPostSrc = Object.entries(srcMap)
+        .sort((a, b) => b[1] - a[1])
+        .map(([source, views]) => ({ ...getTrafficSourceMeta(source), source, views }));
+      const topSource = sortedPostSrc[0] || null;
+
       return {
         slug: norm.slug,
         title: norm.title,
@@ -256,6 +290,9 @@ export async function GET(req) {
         quizPassed: qStats.passed,
         quizPassRate: qStats.attempts > 0 ? Math.round((qStats.passed / qStats.attempts) * 100) : null,
         xpClaims,
+        sources: srcMap,
+        topSource,
+        topSourcesList: sortedPostSrc.slice(0, 3),
       };
     }).sort((a, b) => (b.periodViews - a.periodViews) || (b.allTimeViews - a.allTimeViews));
 
@@ -288,6 +325,19 @@ export async function GET(req) {
       .sort((a, b) => (b.periodViews - a.periodViews) || (b.allTimeViews - a.allTimeViews));
 
     const devTotal = mobViews + deskViews;
+    const totalBlogSrcHits = Object.values(blogSourcesTotal).reduce((s, v) => s + Number(v || 0), 0);
+    const bySource = Object.entries(blogSourcesTotal)
+      .filter(([, v]) => Number(v || 0) > 0)
+      .sort((a, b) => b[1] - a[1])
+      .map(([source, views]) => {
+        const meta = getTrafficSourceMeta(source);
+        return {
+          ...meta,
+          source,
+          views: Number(views || 0),
+          pct: totalBlogSrcHits > 0 ? Math.round((Number(views || 0) / totalBlogSrcHits) * 100) : 0,
+        };
+      });
 
     return NextResponse.json({
       ok: true,
@@ -317,6 +367,7 @@ export async function GET(req) {
       dailySeries,
       byCategory,
       byFormat,
+      bySource,
       posts,
     });
   } catch (err) {
