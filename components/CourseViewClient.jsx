@@ -97,6 +97,8 @@ export default function CourseViewClient() {
   );
   const [enrolmentStatus, setEnrolmentStatus] = useState(isDemoMode ? 'active' : null);
   const [isCourseLocked, setIsCourseLocked] = useState(false);
+  const [unlockedModulesLimit, setUnlockedModulesLimit] = useState(null);
+  const [installmentBalanceNgn, setInstallmentBalanceNgn] = useState(0);
   const [usingOfflineCache, setUsingOfflineCache] = useState(false);
 
   const [activeModuleId, setActiveModuleId] = useState(isDemoMode ? 'mod-1' : null);
@@ -1083,6 +1085,13 @@ export default function CourseViewClient() {
             if (eData.status === 'active' || eData.status === 'completed') {
               isEnrolled = true;
               setEnrolmentStatus(eData.status);
+              if (cid !== 'foundation' && Number(eData.unlocked_modules_limit) > 0) {
+                setUnlockedModulesLimit(Number(eData.unlocked_modules_limit));
+                setInstallmentBalanceNgn(Math.max(0, Number(eData.installment_balance_ngn || 0)));
+              } else {
+                setUnlockedModulesLimit(null);
+                setInstallmentBalanceNgn(0);
+              }
             } else if (eData.status === 'pending') {
               setEnrolmentStatus('pending');
             }
@@ -1276,7 +1285,12 @@ export default function CourseViewClient() {
     }
   };
 
+  const isModuleBlockedByInstallment = (moduleIndex) => {
+    return Boolean(unlockedModulesLimit && unlockedModulesLimit > 0 && moduleIndex >= unlockedModulesLimit && cid !== 'foundation');
+  };
+
   const isModuleUnlocked = (moduleIndex) => {
+    if (isModuleBlockedByInstallment(moduleIndex)) return false;
     if (moduleIndex === 0) return true;
     const prevModule = modules[moduleIndex - 1];
     return !!moduleProgress[prevModule.id]?.completed_at;
@@ -2344,7 +2358,42 @@ export default function CourseViewClient() {
               </span>
             </div>
           )}
+          {unlockedModulesLimit > 0 && cid !== 'foundation' && (
+            <div style={{
+              margin: '0.5rem 0.75rem 0.25rem',
+              padding: '0.65rem 0.8rem',
+              borderRadius: 8,
+              background: 'rgba(255,138,0,0.12)',
+              border: '1px solid rgba(255,138,0,0.35)',
+              fontSize: '0.72rem',
+              lineHeight: 1.45,
+              color: 'var(--white, #fff)'
+            }}>
+              <div style={{ fontWeight: 700, color: '#FF8A00', marginBottom: '0.2rem' }}>
+                <i className="fa-solid fa-lock" aria-hidden="true" /> Modules {unlockedModulesLimit + 1}+ Locked (2nd Installment)
+              </div>
+              <div style={{ color: 'var(--muted, rgba(200,215,240,0.8))', marginBottom: '0.45rem' }}>
+                Balance due: <strong>₦{installmentBalanceNgn.toLocaleString('en-NG')}</strong>
+              </div>
+              <Link
+                href={`/payment-flow?course=${encodeURIComponent(cid)}&installment=2`}
+                style={{
+                  display: 'inline-block',
+                  padding: '0.32rem 0.68rem',
+                  borderRadius: 6,
+                  background: '#FF8A00',
+                  color: '#040810',
+                  fontWeight: 700,
+                  fontSize: '0.7rem',
+                  textDecoration: 'none'
+                }}
+              >
+                Pay Remaining Balance &rarr;
+              </Link>
+            </div>
+          )}
           {modules.map((m, mIdx) => {
+            const blockedInstallment = isModuleBlockedByInstallment(mIdx);
             const unlocked = isModuleUnlocked(mIdx);
             const sList = sessionsByModule[m.id] || [];
 
@@ -2387,6 +2436,8 @@ export default function CourseViewClient() {
                         onClick={() => {
                           if (sUnlocked) {
                             handleSelectSession(s, m.id);
+                          } else if (blockedInstallment) {
+                            showToast(`Pay your 2nd installment (₦${installmentBalanceNgn.toLocaleString('en-NG')}) to unlock Module ${mIdx + 1}+.`, 'error');
                           } else if (!unlocked) {
                             showToast(`Complete Module ${mIdx} first to unlock "${s.title}".`, 'error');
                           } else {

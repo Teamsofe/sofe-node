@@ -289,6 +289,27 @@ export default function PublicProfileClient({ usernameParam }) {
               <WinnerMultiplierBadge type="bounty" count={bountyWins} size="sm" />
             )}
 
+            {profile?.node_lead_achievement?.is_node_lead && (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  fontSize: '0.7rem',
+                  fontWeight: 800,
+                  letterSpacing: '0.05em',
+                  textTransform: 'uppercase',
+                  padding: '0.28rem 0.72rem',
+                  borderRadius: 999,
+                  background: 'rgba(245,158,11,0.16)',
+                  color: '#F59E0B',
+                  border: '1px solid rgba(245,158,11,0.4)',
+                }}
+              >
+                <i className="fa-solid fa-landmark" aria-hidden="true" /> Campus Node Lead
+              </span>
+            )}
+
             <span className="profile-tier-badge">
               <i className="fa-solid fa-shield-halved" aria-hidden="true" /> {profile?.xp_tier || 'Genesis'}
             </span>
@@ -333,6 +354,92 @@ export default function PublicProfileClient({ usernameParam }) {
             <div className="stat-sub">Continuous commitment</div>
           </div>
         </div>
+
+        {/* ── NODE LEAD VERIFIED ACHIEVEMENTS (Shown Only for Campus Node Leads) ── */}
+        {profile?.node_lead_achievement?.is_node_lead && (
+          <section
+            className="profile-card"
+            style={{
+              marginBottom: '2rem',
+              borderColor: 'rgba(245,158,11,0.35)',
+              padding: '1.45rem 1.5rem',
+            }}
+            aria-label="Campus Node Leadership & Impact"
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '1rem' }}>
+              <div>
+                <div style={{ fontSize: '0.68rem', fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#F59E0B' }}>
+                  <i className="fa-solid fa-landmark" aria-hidden="true" /> Verified Leadership Record
+                </div>
+                <h2 style={{ fontSize: '1.15rem', fontWeight: 800, margin: '0.2rem 0 0' }}>
+                  {profile.node_lead_achievement.chapter_name}
+                </h2>
+              </div>
+              {profile.node_lead_achievement.chapter_rank && (
+                <span
+                  style={{
+                    fontSize: '0.74rem',
+                    fontWeight: 800,
+                    padding: '0.32rem 0.78rem',
+                    borderRadius: 999,
+                    background: 'rgba(245,158,11,0.16)',
+                    border: '1px solid rgba(245,158,11,0.4)',
+                    color: '#F59E0B',
+                  }}
+                >
+                  Chapter Rank #{profile.node_lead_achievement.chapter_rank} of {profile.node_lead_achievement.total_chapters}
+                </span>
+              )}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.75rem', marginBottom: '1rem' }}>
+              <div className="profile-stat-box" style={{ padding: '0.85rem 1rem' }}>
+                <div className="stat-label">Members Onboarded</div>
+                <div className="stat-val" style={{ fontSize: '1.25rem', color: '#5B8CFF' }}>
+                  {(profile.node_lead_achievement.members_onboarded || 0).toLocaleString()}
+                </div>
+              </div>
+              <div className="profile-stat-box" style={{ padding: '0.85rem 1rem' }}>
+                <div className="stat-label">Verified Members</div>
+                <div className="stat-val" style={{ fontSize: '1.25rem', color: '#10b981' }}>
+                  {(profile.node_lead_achievement.verified_members || 0).toLocaleString()}
+                </div>
+              </div>
+              <div className="profile-stat-box" style={{ padding: '0.85rem 1rem' }}>
+                <div className="stat-label">Foundation Grads</div>
+                <div className="stat-val" style={{ fontSize: '1.25rem', color: '#FF8A00' }}>
+                  {(profile.node_lead_achievement.foundation_graduates || 0).toLocaleString()}
+                </div>
+              </div>
+              <div className="profile-stat-box" style={{ padding: '0.85rem 1rem' }}>
+                <div className="stat-label">Paid Builders</div>
+                <div className="stat-val" style={{ fontSize: '1.25rem', color: '#a78bfa' }}>
+                  {(profile.node_lead_achievement.paid_students || 0).toLocaleString()}
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+              {(profile.node_lead_achievement.badges || []).map((badge) => (
+                <span
+                  key={badge}
+                  style={{
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    padding: '0.26rem 0.68rem',
+                    borderRadius: 999,
+                    background: 'rgba(20,40,255,0.12)',
+                    border: '1px solid rgba(91,140,255,0.32)',
+                    color: '#5B8CFF',
+                  }}
+                >
+                  <i className="fa-solid fa-award" style={{ color: '#F59E0B', marginRight: 4 }} aria-hidden="true" />
+                  {badge}
+                </span>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* ── VERIFIED COURSE CERTIFICATIONS ─────────────────────────── */}
         <section className="profile-certs-section">

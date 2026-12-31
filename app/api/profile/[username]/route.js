@@ -128,6 +128,115 @@ export async function GET(request, { params }) {
       console.warn('[Profile API] Could not query leaderboard position:', lbErr.message);
     }
 
+    // 6b. Compute Campus Node Lead Achievements if this user leads a chapter
+    let nodeLeadAchievement = null;
+    try {
+      const isLeadFlag =
+        data.role === 'node_lead' ||
+        data.admin_role === 'node_lead' ||
+        Boolean(data.node_lead_for);
+
+      const chSnap = await adminDb.collection('chapters').limit(100).get();
+      const chaptersList = chSnap.docs.map((d) => ({ id: d.id, ...(d.data() || {}) }));
+      const userEmailLow = String(data.email || '').trim().toLowerCase();
+      const leadForKey = String(data.node_lead_for || '').trim().toLowerCase();
+
+      const leadChapter = chaptersList.find((ch) => {
+        if (leadForKey && (ch.id.toLowerCase() === leadForKey || String(ch.slug || '').toLowerCase() === leadForKey || String(ch.name || '').toLowerCase() === leadForKey)) {
+          return true;
+        }
+        if (Array.isArray(ch.lead_uids) && ch.lead_uids.includes(userId)) return true;
+        if (ch.lead_uid && ch.lead_uid === userId) return true;
+        if (userEmailLow && Array.isArray(ch.lead_emails) && ch.lead_emails.map((e) => String(e).toLowerCase()).includes(userEmailLow)) return true;
+        if (userEmailLow && ch.lead_email && String(ch.lead_email).toLowerCase() === userEmailLow) return true;
+        return false;
+      });
+
+      if (leadChapter || isLeadFlag) {
+        const [allUsersSnap, allEnrolSnap] = await Promise.all([
+          adminDb.collection('users').limit(2500).get(),
+          adminDb.collection('enrolments').limit(2500).get(),
+        ]);
+        const paidUsersSet = new Set();
+        const gradUsersSet = new Set();
+        allEnrolSnap.docs.forEach((d) => {
+          const e = d.data() || {};
+          if (!e.user_id) return;
+          const cid = String(e.course_id || '').toLowerCase();
+          const st = String(e.status || '').toLowerCase();
+          if (cid === 'foundation' && (st === 'completed' || Number(e.progress_pct || 0) >= 100)) gradUsersSet.add(e.user_id);
+          if (cid && cid !== 'foundation' && e.tier !== 'executive' && (st === 'active' || st === 'completed' || st === 'locked_pending_foundation')) paidUsersSet.add(e.user_id);
+        });
+
+        const norm = (s = '') => String(s || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        const targetId = leadChapter?.id || '';
+        const targetKeys = leadChapter
+          ? [leadChapter.id, leadChapter.slug, leadChapter.name].map(norm).filter(Boolean)
+          : [data.node_lead_for, data.node_label].map(norm).filter(Boolean);
+
+        const chStatsMap = new Map();
+        const keyMap = new Map();
+        chaptersList.forEach((ch) => {
+          chStatsMap.set(ch.id, { id: ch.id, members: 0, verified: 0, grads: 0, paid: 0, xp: 0 });
+          [ch.id, ch.slug, ch.name].map(norm).filter(Boolean).forEach((k) => keyMap.set(k, ch.id));
+        });
+
+        allUsersSnap.docs.forEach((uDoc) => {
+          const u = uDoc.data() || {};
+          let mId = u.chapter_id && chStatsMap.has(u.chapter_id) ? u.chapter_id : '';
+          if (!mId) {
+            const cands = [u.node_label, u.chapter_name, u.node].map(norm).filter(Boolean);
+            for (const c of cands) {
+              if (keyMap.has(c)) { mId = keyMap.get(c); break; }
+              for (const [k, cid] of keyMap.entries()) {
+                if (k.length >= 3 && c.includes(k)) { mId = cid; break; }
+              }
+              if (mId) break;
+            }
+          }
+          if (!mId || !chStatsMap.has(mId)) return;
+          const st = chStatsMap.get(mId);
+          st.members += 1;
+          if (u.email_verified === true || u.emailVerified === true) st.verified += 1;
+          if (u.foundation_complete === true || gradUsersSet.has(uDoc.id)) st.grads += 1;
+          if (u.career_enrolled === true || paidUsersSet.has(uDoc.id)) st.paid += 1;
+          st.xp += Math.max(0, Number(u.xp_total ?? u.total_xp ?? u.xp ?? 0));
+        });
+
+        const rankedChs = Array.from(chStatsMap.values())
+          .map((s) => ({ ...s, score: s.verified * 2 + s.grads * 15 + s.paid * 40 + Math.round(s.xp / 200) }))
+          .sort((a, b) => (b.score - a.score) || (b.members - a.members));
+        const rankIdx = targetId ? rankedChs.findIndex((c) => c.id === targetId) : -1;
+        const myStats = rankIdx >= 0 ? rankedChs[rankIdx] : { members: 0, verified: 0, grads: 0, paid: 0, xp: 0, score: 0 };
+        const chapterRank = rankIdx >= 0 ? rankIdx + 1 : null;
+
+        const badges = ['Verified Campus Node Lead'];
+        if (myStats.members >= 25) badges.push('Community Builder (25+)');
+        if (myStats.members >= 100) badges.push('Campus Growth Captain (100+)');
+        if (myStats.members >= 500) badges.push('500-Member Chapter');
+        if (myStats.grads >= 10) badges.push('Web3 Educator (10+ Grads)');
+        if (myStats.paid >= 5) badges.push('Talent Pipeline Leader');
+        if (chapterRank && chapterRank <= 3 && myStats.score > 0) badges.push('Top 3 Campus Chapter');
+
+        nodeLeadAchievement = {
+          is_node_lead: true,
+          chapter_id: leadChapter?.id || targetKeys[0] || '',
+          chapter_name: leadChapter?.name || data.node_lead_for || data.node_label || 'Campus Node',
+          chapter_slug: leadChapter?.slug || leadChapter?.id || '',
+          chapter_rank: chapterRank,
+          total_chapters: rankedChs.length || chaptersList.length,
+          members_onboarded: myStats.members,
+          verified_members: myStats.verified,
+          foundation_graduates: myStats.grads,
+          paid_students: myStats.paid,
+          chapter_xp: myStats.xp,
+          badges,
+        };
+      }
+    } catch (leadErr) {
+      console.warn('[Profile API] Node Lead achievement calc skipped:', leadErr.message);
+    }
+
     // 7. Sanitize and package public profile
     const firstName = (data.first_name || '').trim();
     const lastName = (data.last_name || '').trim();
@@ -168,6 +277,7 @@ export async function GET(request, { params }) {
       completed_assessments_count: Number(data.completed_assessments_count || certificates.length || 1),
       leaderboard_wins_count: Number(data.leaderboardWinsCount || data.leaderboard_wins_count || (seasonRank && seasonRank <= 3 ? 1 : 0)),
       bounty_wins_count: Number(data.bountyWinsCount || data.bounty_wins_count || 0),
+      node_lead_achievement: nodeLeadAchievement,
       created_at: data.created_at?.toDate ? data.created_at.toDate().toISOString() : data.created_at,
     };
 

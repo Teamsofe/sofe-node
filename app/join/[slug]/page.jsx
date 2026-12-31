@@ -1,5 +1,7 @@
 import JoinRedirectClient from '@/components/JoinRedirectClient';
 
+export const dynamicParams = true;
+
 export function generateStaticParams() {
   return [
     { slug: 'futo' },
@@ -7,6 +9,11 @@ export function generateStaticParams() {
     { slug: 'oau' },
     { slug: 'unn' },
     { slug: 'ui' },
+    { slug: 'uniben' },
+    { slug: 'abu' },
+    { slug: 'lasu' },
+    { slug: 'uniport' },
+    { slug: 'covenant' },
     { slug: 'default' }
   ];
 }

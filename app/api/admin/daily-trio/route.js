@@ -167,6 +167,7 @@ ${candidateText.slice(0, 8000)}
           dailyBriefDate: targetDate,
           dailyBriefSlot: idx + 1,
           autoSchedule,
+          skipResearch: true,
           conditions: {
             ...(body.conditions || {}),
             wordCount: Math.max(950, parseInt(body.conditions?.wordCount || '1020', 10) || 1020),

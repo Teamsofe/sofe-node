@@ -37,6 +37,7 @@ import { STARTER_GLOSSARY, selectTodaysWord } from '@/lib/sprint2Data';
 import {
   getEnrolmentDeadlineInfo,
   getVoucherStatusInfo,
+  getVoucherDiscountMeta,
 } from '@/lib/tuitionVouchers';
 
 const XP_TIERS = [
@@ -140,6 +141,9 @@ export default function DashboardClient() {
   const [nodeDisbursements, setNodeDisbursements] = useState([]);
   const [nodeTreasuryBalance, setNodeTreasuryBalance] = useState(150000);
   const [nodeLoading, setNodeLoading] = useState(false);
+  const [chapterLeaderboard, setChapterLeaderboard] = useState([]);
+  const [claimingMilestone, setClaimingMilestone] = useState(null);
+  const [milestoneFeedback, setMilestoneFeedback] = useState('');
   const [showNodeDisbModal, setShowNodeDisbModal] = useState(false);
   const [nodeDisbForm, setNodeDisbForm] = useState({
     amount: '',
@@ -891,7 +895,57 @@ export default function DashboardClient() {
     router.push(`/blog/${encodeURIComponent(featuredPostSlug || 'why-africa-poised-to-lead-web3')}?daily_claim=1`);
   };
 
+  const loadChapterLeaderboard = async () => {
+    try {
+      const res = await fetch('/api/chapters/leaderboard');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.ok && Array.isArray(data.chapters)) {
+        setChapterLeaderboard(data.chapters);
+      }
+    } catch (_) {}
+  };
+
+  useEffect(() => {
+    loadChapterLeaderboard();
+  }, []);
+
+  const handleClaimReferralMilestone = async (milestone) => {
+    if (!currentUser) return;
+    setClaimingMilestone(milestone);
+    setMilestoneFeedback('');
+    try {
+      const token = await currentUser.getIdToken();
+      const res = await fetch('/api/referrals/claim-milestone', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ milestone }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMilestoneFeedback(data?.error || 'Could not claim milestone voucher.');
+        return;
+      }
+      if (data.voucher) {
+        setTuitionVouchers((prev) => {
+          const filtered = prev.filter((v) => v.id !== data.voucher.id);
+          return [data.voucher, ...filtered];
+        });
+      }
+      setMilestoneFeedback(
+        data.alreadyClaimed
+          ? `Already claimed: ${data.voucher?.code}`
+          : `✓ Unlocked ${milestone === 3 ? '₦5,000' : '50% OFF'} Tuition Credit Voucher (${data.voucher?.code})!`
+      );
+    } catch (err) {
+      setMilestoneFeedback('Network error claiming milestone voucher.');
+    } finally {
+      setClaimingMilestone(null);
+    }
+  };
+
   const loadLeaderboardData = async (type = 'xp') => {
+    loadChapterLeaderboard();
     setLbLoading(true);
     try {
       let sortField = 'xp_this_period';
@@ -3117,7 +3171,84 @@ export default function DashboardClient() {
                 </div>
               </div>
 
-              {/* Non-Withdrawable 10% Tuition Discount Vouchers Section */}
+              {/* Referral Tuition Milestones (3 verified -> ₦5,000 · 10 verified -> 50% OFF Career Track) */}
+              {(() => {
+                const verifiedRefCount = referrals.filter((r) => r.email_verified === true || r.emailVerified === true || r.verified === true || r.status === 'verified' || r.foundation_complete === true).length;
+                const m3Claimed = tuitionVouchers.some((v) => v.source_type === 'referral_milestone' && Number(v.source_milestone) === 3);
+                const m10Claimed = tuitionVouchers.some((v) => v.source_type === 'referral_milestone' && Number(v.source_milestone) === 10);
+                return (
+                  <div className="dash-card" style={{
+                    background: 'var(--panel, #0D1526)',
+                    border: '1px solid rgba(91,140,255,0.3)',
+                    borderRadius: 12,
+                    padding: '1.15rem 1.35rem',
+                    marginBottom: '1.1rem'
+                  }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                      <div>
+                        <div style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--white, #fff)' }}>
+                          <i className="fa-solid fa-gift" style={{ color: '#FF8A00' }} aria-hidden="true" /> Referral Tuition Milestones
+                        </div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--muted, rgba(200,215,240,0.68))' }}>
+                          Earn non-withdrawable Career Track tuition credits as your referrals verify their email.
+                        </div>
+                      </div>
+                      <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#5B8CFF' }}>
+                        {verifiedRefCount} Verified Referral{verifiedRefCount === 1 ? '' : 's'}
+                      </span>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '0.8rem' }}>
+                      {[
+                        { target: 3, reward: '₦5,000 Tuition Credit', claimed: m3Claimed },
+                        { target: 10, reward: '50% OFF Career Track', claimed: m10Claimed },
+                      ].map((m) => {
+                        const pct = Math.min(100, Math.round((verifiedRefCount / m.target) * 100));
+                        const unlocked = verifiedRefCount >= m.target;
+                        return (
+                          <div key={m.target} style={{ padding: '0.8rem 0.95rem', borderRadius: 10, background: 'var(--deep, #080E1A)', border: '1px solid var(--border, rgba(200,215,240,0.14))' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
+                              <strong style={{ fontSize: '0.8rem', color: 'var(--white, #fff)' }}>{m.target} Verified → {m.reward}</strong>
+                              <span style={{ fontSize: '0.68rem', color: unlocked ? '#10b981' : 'var(--muted, #94a3b8)', fontWeight: 700 }}>{Math.min(verifiedRefCount, m.target)}/{m.target}</span>
+                            </div>
+                            <div style={{ height: 6, borderRadius: 99, background: 'rgba(200,215,240,0.12)', overflow: 'hidden', marginBottom: '0.55rem' }}>
+                              <div style={{ width: `${pct}%`, height: '100%', background: unlocked ? '#10b981' : '#5B8CFF', transition: 'width 0.3s ease' }} />
+                            </div>
+                            {m.claimed ? (
+                              <span style={{ fontSize: '0.7rem', color: '#10b981', fontWeight: 700 }}>✓ Claimed — see voucher below</span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={!unlocked || claimingMilestone === m.target}
+                                onClick={() => handleClaimReferralMilestone(m.target)}
+                                style={{
+                                  width: '100%',
+                                  padding: '0.38rem 0.7rem',
+                                  borderRadius: 7,
+                                  border: 'none',
+                                  background: unlocked ? '#10b981' : 'rgba(200,215,240,0.1)',
+                                  color: unlocked ? '#03150d' : 'var(--muted, #94a3b8)',
+                                  fontSize: '0.72rem',
+                                  fontWeight: 700,
+                                  cursor: unlocked ? 'pointer' : 'not-allowed'
+                                }}
+                              >
+                                {claimingMilestone === m.target ? 'Claiming…' : unlocked ? `Claim ${m.reward}` : `${m.target - verifiedRefCount} more to unlock`}
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {milestoneFeedback && (
+                      <div style={{ marginTop: '0.6rem', fontSize: '0.74rem', fontWeight: 600, color: milestoneFeedback.startsWith('✓') ? '#10b981' : '#FF8A00' }}>
+                        {milestoneFeedback}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* Non-Withdrawable Tuition Credit Vouchers Section */}
               <div className="dash-card" style={{
                 background: 'var(--panel, #0D1526)',
                 border: '1px solid rgba(16,185,129,0.32)',
@@ -3128,7 +3259,7 @@ export default function DashboardClient() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginBottom: tuitionVouchers.length > 0 ? '0.85rem' : '0.35rem' }}>
                   <div>
                     <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--white, #fff)', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                      <span><i className="fa-solid fa-graduation-cap" style={{ color: '#FF8A00' }} aria-hidden="true" /> 10% Tuition Credit Vouchers</span>
+                      <span><i className="fa-solid fa-graduation-cap" style={{ color: '#FF8A00' }} aria-hidden="true" /> Tuition Credit Vouchers</span>
                       <span style={{
                         fontSize: '0.66rem',
                         fontWeight: 700,
@@ -3142,7 +3273,7 @@ export default function DashboardClient() {
                       </span>
                     </div>
                     <div style={{ fontSize: '0.74rem', color: 'var(--muted, rgba(200,215,240,0.68))', marginTop: '0.2rem' }}>
-                      Earned automatically when you complete any course within its duration window. Valid for 7 days toward enrolling in another course.
+                      Earned from on-time course completions (10% · 7 days) or referral milestones (₦5,000 / 50% · 30 days).
                     </div>
                   </div>
                   <Link
@@ -3167,6 +3298,7 @@ export default function DashboardClient() {
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '0.8rem' }}>
                     {tuitionVouchers.map((v) => {
                       const vInfo = getVoucherStatusInfo(v, nowTickMs);
+                      const vMeta = getVoucherDiscountMeta(v);
                       return (
                         <div
                           key={v.id}
@@ -3184,7 +3316,7 @@ export default function DashboardClient() {
                           <div>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
                               <strong style={{ fontSize: '0.96rem', color: vInfo.isActive ? '#10b981' : 'var(--muted, #94a3b8)' }}>
-                                {v.discount_percent || 10}% OFF Tuition
+                                {vMeta.label} Tuition
                               </strong>
                               <span style={{
                                 fontSize: '0.68rem',
@@ -3892,6 +4024,54 @@ export default function DashboardClient() {
                   </table>
                 )}
               </div>
+
+              {/* Inter-Campus Battle Standings */}
+              {chapterLeaderboard.length > 0 && (
+                <div className="dash-card lb-table-card" style={{
+                  background: '#0D1526',
+                  border: '1px solid rgba(20,40,255,0.28)',
+                  borderRadius: 12,
+                  padding: '1.25rem 1.5rem',
+                  marginTop: '1.5rem',
+                  overflowX: 'auto'
+                }}>
+                  <div style={{ marginBottom: '0.85rem' }}>
+                    <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--white, #fff)', margin: 0 }}>
+                      <i className="fa-solid fa-landmark" style={{ color: '#FF8A00', marginRight: 6 }} aria-hidden="true" />
+                      Inter-Campus Chapter Standings (Q1 2027 Battle)
+                    </h3>
+                    <p style={{ color: 'rgba(200,215,240,0.65)', fontSize: '0.74rem', margin: '0.2rem 0 0' }}>
+                      Ranked by verified members, Foundation graduates, paid builders, and total chapter XP.
+                    </p>
+                  </div>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.76rem' }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid rgba(200,215,240,0.12)', textAlign: 'left', color: 'rgba(200,215,240,0.65)' }}>
+                        <th style={{ padding: '0.55rem' }}>Rank</th>
+                        <th style={{ padding: '0.55rem' }}>Chapter</th>
+                        <th style={{ padding: '0.55rem' }}>Members</th>
+                        <th style={{ padding: '0.55rem' }}>Verified</th>
+                        <th style={{ padding: '0.55rem' }}>Grads</th>
+                        <th style={{ padding: '0.55rem' }}>Paid</th>
+                        <th style={{ padding: '0.55rem', textAlign: 'right' }}>Score</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {chapterLeaderboard.map((ch) => (
+                        <tr key={ch.id} style={{ borderBottom: '1px solid rgba(200,215,240,0.06)' }}>
+                          <td style={{ padding: '0.55rem', fontWeight: 800, color: ch.rank <= 3 ? '#FF8A00' : '#94a3b8' }}>#{ch.rank}</td>
+                          <td style={{ padding: '0.55rem', fontWeight: 700, color: 'var(--white, #fff)' }}>{ch.name}</td>
+                          <td style={{ padding: '0.55rem' }}>{ch.membersCount}</td>
+                          <td style={{ padding: '0.55rem', color: '#10b981' }}>{ch.verifiedCount} ({ch.verifiedPct}%)</td>
+                          <td style={{ padding: '0.55rem', color: '#FF8A00' }}>{ch.foundationCertifiedCount}</td>
+                          <td style={{ padding: '0.55rem', color: '#a78bfa' }}>{ch.paidStudentsCount}</td>
+                          <td style={{ padding: '0.55rem', textAlign: 'right', fontWeight: 800, color: '#5B8CFF' }}>{ch.score}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
               {/* XP Transaction History Ledger */}
               <div className="dash-card lb-table-card" style={{
@@ -5280,58 +5460,143 @@ export default function DashboardClient() {
           {/* ═══════════════════════════════════════════ */}
 
           {/* NODE TAB 1: CHAPTER METRICS */}
-          {activeTab === 'node-metrics' && (
-            <section>
-              <div style={{ marginBottom: '1.5rem' }}>
-                <div style={{ fontSize: '0.72rem', color: '#FF8A00', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  <i className="fa-solid fa-globe" aria-hidden="true" /> Campus Node Command
-                </div>
-                <h2 style={{ fontSize: '1.3rem', fontWeight: 800, marginTop: '0.2rem' }}>
-                  Chapter Overview: <span style={{ color: '#FF8A00' }}>{myChapter?.name || userData?.node_label || 'Campus Node'}</span>
-                </h2>
-                <p style={{ color: 'rgba(200,215,240,0.7)', fontSize: '0.78rem' }}>
-                  Real-time activity, builder progress, and upcoming campus meetups.
-                </p>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '1.75rem' }}>
-                <div style={{ background: 'var(--panel, #0D1526)', border: '1px solid rgba(255,138,0,0.25)', borderRadius: 10, padding: '1.2rem' }}>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--muted, rgba(200,215,240,0.6))', textTransform: 'uppercase', fontWeight: 600 }}>Node Students</div>
-                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--white, #fff)', marginTop: '0.3rem' }}>{nodeStudents.length}</div>
-                </div>
-                <div style={{ background: '#0D1526', border: '1px solid rgba(255,138,0,0.25)', borderRadius: 10, padding: '1.2rem' }}>
-                  <div style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.6)', textTransform: 'uppercase', fontWeight: 600 }}>Foundation Certified</div>
-                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#00c864', marginTop: '0.3rem' }}>
-                    {nodeStudents.filter((s) => s.foundation_complete).length}
-                  </div>
-                </div>
-                <div style={{ background: '#0D1526', border: '1px solid rgba(255,138,0,0.25)', borderRadius: 10, padding: '1.2rem' }}>
-                  <div style={{ fontSize: '0.68rem', color: 'rgba(200,215,240,0.6)', textTransform: 'uppercase', fontWeight: 600 }}>Chapter Treasury</div>
-                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#FFB800', marginTop: '0.3rem' }}>
-                    ₦{nodeTreasuryBalance.toLocaleString('en-NG')}
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ background: '#0D1526', border: '1px solid rgba(255,138,0,0.25)', borderRadius: 12, padding: '1.5rem' }}>
-                <h3 style={{ fontSize: '0.95rem', fontWeight: 700, marginBottom: '0.8rem' }}>Next Campus Node Meetup</h3>
-                <div style={{ background: '#080E1A', border: '1px solid rgba(200,215,240,0.1)', borderRadius: 8, padding: '1.2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+          {activeTab === 'node-metrics' && (() => {
+            const mySlug = myChapter?.slug || myChapter?.id || userData?.node_lead_for || 'default';
+            const myStats = chapterLeaderboard.find((c) => c.id === myChapter?.id || c.slug === mySlug) || null;
+            const totalMembers = myStats ? myStats.membersCount : nodeStudents.length;
+            const verifiedCount = myStats ? myStats.verifiedCount : nodeStudents.filter((s) => s.email_verified === true || s.emailVerified === true).length;
+            const verifiedPct = totalMembers > 0 ? Math.round((verifiedCount / totalMembers) * 100) : 0;
+            const gradsCount = myStats ? myStats.foundationCertifiedCount : nodeStudents.filter((s) => s.foundation_complete).length;
+            const paidCount = myStats ? myStats.paidStudentsCount : nodeStudents.filter((s) => s.career_enrolled).length;
+            const joinUrl = `https://node.sofegroup.com/join/${encodeURIComponent(mySlug)}`;
+            const cvSlug = userData?.username || userData?.referral_code || currentUser?.uid || 'builder';
+            return (
+              <section>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.85rem', marginBottom: '1.35rem' }}>
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>Bi-Weekly Web3 Workshop & Hack Session</div>
-                    <div style={{ fontSize: '0.76rem', color: 'rgba(200,215,240,0.7)', marginTop: '0.2rem' }}>
-                      <i className="fa-solid fa-location-dot" style={{ color: '#FF8A00' }} aria-hidden="true" /> Campus Innovation Hub • Saturday, 10:00 AM - 1:00 PM
+                    <div style={{ fontSize: '0.72rem', color: '#FF8A00', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      <i className="fa-solid fa-globe" aria-hidden="true" /> Campus Node Command
+                    </div>
+                    <h2 style={{ fontSize: '1.3rem', fontWeight: 800, marginTop: '0.2rem' }}>
+                      Chapter Overview: <span style={{ color: '#FF8A00' }}>{myChapter?.name || userData?.node_label || 'Campus Node'}</span>
+                      {myStats?.rank ? (
+                        <span style={{ fontSize: '0.72rem', marginLeft: 8, padding: '0.18rem 0.55rem', borderRadius: 999, background: 'rgba(245,158,11,0.16)', color: '#F59E0B', border: '1px solid rgba(245,158,11,0.38)', verticalAlign: 'middle' }}>
+                          Rank #{myStats.rank}/{chapterLeaderboard.length}
+                        </span>
+                      ) : null}
+                    </h2>
+                    <p style={{ color: 'rgba(200,215,240,0.7)', fontSize: '0.78rem' }}>
+                      Live Q1 2027 growth tracking — your leadership stats sync automatically to your public Web3 CV.
+                    </p>
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyText(joinUrl, 'Chapter Join Link')}
+                      style={{ background: '#FF8A00', border: 'none', color: '#040810', borderRadius: 8, padding: '0.48rem 0.9rem', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer' }}
+                    >
+                      <i className="fa-solid fa-link" aria-hidden="true" /> Copy Join Link
+                    </button>
+                    <Link
+                      href={`/u/${encodeURIComponent(cvSlug)}`}
+                      style={{ background: 'rgba(20,40,255,0.15)', border: '1px solid rgba(91,140,255,0.45)', color: '#5B8CFF', borderRadius: 8, padding: '0.48rem 0.9rem', fontSize: '0.74rem', fontWeight: 700, textDecoration: 'none' }}
+                    >
+                      <i className="fa-solid fa-id-badge" aria-hidden="true" /> View on Web3 CV
+                    </Link>
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.85rem', marginBottom: '1.25rem' }}>
+                  <div style={{ background: 'var(--panel, #0D1526)', border: '1px solid rgba(255,138,0,0.25)', borderRadius: 10, padding: '1rem' }}>
+                    <div style={{ fontSize: '0.66rem', color: 'var(--muted, rgba(200,215,240,0.6))', textTransform: 'uppercase', fontWeight: 600 }}>Members Onboarded</div>
+                    <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--white, #fff)', marginTop: '0.25rem' }}>{totalMembers}</div>
+                  </div>
+                  <div style={{ background: 'var(--panel, #0D1526)', border: '1px solid rgba(16,185,129,0.25)', borderRadius: 10, padding: '1rem' }}>
+                    <div style={{ fontSize: '0.66rem', color: 'var(--muted, rgba(200,215,240,0.6))', textTransform: 'uppercase', fontWeight: 600 }}>Email Verified</div>
+                    <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#10b981', marginTop: '0.25rem' }}>{verifiedCount} <span style={{ fontSize: '0.78rem', opacity: 0.8 }}>({verifiedPct}%)</span></div>
+                  </div>
+                  <div style={{ background: 'var(--panel, #0D1526)', border: '1px solid rgba(255,138,0,0.25)', borderRadius: 10, padding: '1rem' }}>
+                    <div style={{ fontSize: '0.66rem', color: 'var(--muted, rgba(200,215,240,0.6))', textTransform: 'uppercase', fontWeight: 600 }}>Foundation Certified</div>
+                    <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#00c864', marginTop: '0.25rem' }}>{gradsCount}</div>
+                  </div>
+                  <div style={{ background: 'var(--panel, #0D1526)', border: '1px solid rgba(167,139,250,0.3)', borderRadius: 10, padding: '1rem' }}>
+                    <div style={{ fontSize: '0.66rem', color: 'var(--muted, rgba(200,215,240,0.6))', textTransform: 'uppercase', fontWeight: 600 }}>Paid Students</div>
+                    <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#a78bfa', marginTop: '0.25rem' }}>{paidCount}</div>
+                  </div>
+                  <div style={{ background: 'var(--panel, #0D1526)', border: '1px solid rgba(255,138,0,0.25)', borderRadius: 10, padding: '1rem' }}>
+                    <div style={{ fontSize: '0.66rem', color: 'var(--muted, rgba(200,215,240,0.6))', textTransform: 'uppercase', fontWeight: 600 }}>Chapter Treasury</div>
+                    <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#FFB800', marginTop: '0.25rem' }}>₦{nodeTreasuryBalance.toLocaleString('en-NG')}</div>
+                  </div>
+                </div>
+
+                {/* Q1 2027 Chapter Sprint Targets */}
+                <div style={{ background: 'var(--panel, #0D1526)', border: '1px solid rgba(20,40,255,0.25)', borderRadius: 12, padding: '1.15rem 1.3rem', marginBottom: '1.25rem' }}>
+                  <div style={{ fontSize: '0.84rem', fontWeight: 700, marginBottom: '0.75rem' }}>Q1 2027 Chapter Target Progress</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', marginBottom: '0.3rem' }}>
+                        <span>Members Target</span>
+                        <strong>{totalMembers} / 500</strong>
+                      </div>
+                      <div style={{ height: 7, borderRadius: 99, background: 'rgba(200,215,240,0.12)', overflow: 'hidden' }}>
+                        <div style={{ width: `${Math.min(100, Math.round((totalMembers / 500) * 100))}%`, height: '100%', background: '#5B8CFF' }} />
+                      </div>
+                    </div>
+                    <div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', marginBottom: '0.3rem' }}>
+                        <span>Paying Students Target</span>
+                        <strong>{paidCount} / 20</strong>
+                      </div>
+                      <div style={{ height: 7, borderRadius: 99, background: 'rgba(200,215,240,0.12)', overflow: 'hidden' }}>
+                        <div style={{ width: `${Math.min(100, Math.round((paidCount / 20) * 100))}%`, height: '100%', background: '#10b981' }} />
+                      </div>
                     </div>
                   </div>
-                  <button
-                    onClick={() => alert('Meetup details and RSVP link copied!')}
-                    style={{ background: 'rgba(255,138,0,0.15)', border: '1px solid #FF8A00', color: '#FFB800', borderRadius: 6, padding: '0.45rem 1rem', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer' }}
-                  >
-                    Share RSVP Link
-                  </button>
                 </div>
-              </div>
-            </section>
-          )}
+
+                {/* Inter-Campus Battle Leaderboard */}
+                {chapterLeaderboard.length > 0 && (
+                  <div style={{ background: 'var(--panel, #0D1526)', border: '1px solid rgba(255,138,0,0.28)', borderRadius: 12, padding: '1.2rem 1.3rem', overflowX: 'auto' }}>
+                    <div style={{ fontSize: '0.92rem', fontWeight: 800, marginBottom: '0.75rem' }}>
+                      <i className="fa-solid fa-trophy" style={{ color: '#FF8A00', marginRight: 6 }} aria-hidden="true" />
+                      Inter-Campus Battle Leaderboard
+                    </div>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.76rem' }}>
+                      <thead>
+                        <tr style={{ borderBottom: '1px solid rgba(200,215,240,0.12)', textAlign: 'left', color: 'rgba(200,215,240,0.65)' }}>
+                          <th style={{ padding: '0.55rem' }}>Rank</th>
+                          <th style={{ padding: '0.55rem' }}>Chapter</th>
+                          <th style={{ padding: '0.55rem' }}>Members</th>
+                          <th style={{ padding: '0.55rem' }}>Verified</th>
+                          <th style={{ padding: '0.55rem' }}>Grads</th>
+                          <th style={{ padding: '0.55rem' }}>Paid</th>
+                          <th style={{ padding: '0.55rem', textAlign: 'right' }}>Score</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {chapterLeaderboard.map((ch) => {
+                          const isMine = ch.id === myChapter?.id || ch.slug === mySlug;
+                          return (
+                            <tr key={ch.id} style={{ borderBottom: '1px solid rgba(200,215,240,0.06)', background: isMine ? 'rgba(255,138,0,0.1)' : undefined }}>
+                              <td style={{ padding: '0.55rem', fontWeight: 800, color: ch.rank <= 3 ? '#FF8A00' : '#94a3b8' }}>#{ch.rank}</td>
+                              <td style={{ padding: '0.55rem', fontWeight: 700, color: 'var(--white, #fff)' }}>
+                                {ch.name} {isMine && <span style={{ fontSize: '0.6rem', color: '#FF8A00', fontWeight: 800, marginLeft: 4 }}>YOUR NODE</span>}
+                              </td>
+                              <td style={{ padding: '0.55rem' }}>{ch.membersCount}</td>
+                              <td style={{ padding: '0.55rem', color: '#10b981' }}>{ch.verifiedCount} ({ch.verifiedPct}%)</td>
+                              <td style={{ padding: '0.55rem', color: '#FF8A00' }}>{ch.foundationCertifiedCount}</td>
+                              <td style={{ padding: '0.55rem', color: '#a78bfa' }}>{ch.paidStudentsCount}</td>
+                              <td style={{ padding: '0.55rem', textAlign: 'right', fontWeight: 800, color: '#5B8CFF' }}>{ch.score}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            );
+          })()}
 
           {/* NODE TAB 2: STUDENT ROSTER */}
           {activeTab === 'node-roster' && (

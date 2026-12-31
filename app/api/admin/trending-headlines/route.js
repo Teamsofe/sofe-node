@@ -13,6 +13,7 @@ import {
 } from '@/lib/aiEditorialAdapter';
 import { CATEGORY_DISCOVERY_PROFILES, resolveDiscoveryCategory } from '@/lib/aiEditorialPipeline';
 import { stripMediaAttributionPhrases } from '@/lib/sanitizeHtml';
+import { cleanupExpiredNewsIntake, NEWS_INTAKE_TTL_MS } from '@/lib/newsIntakeCleanup';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,7 +29,7 @@ const HeadlineItemSchema = z.object({
 });
 
 const HeadlinesResponseSchema = z.object({
-  headlines: z.array(HeadlineItemSchema).min(1).max(10),
+  headlines: z.array(HeadlineItemSchema).min(1).max(12),
 });
 
 function getWatDayKey() {
@@ -45,9 +46,16 @@ export async function POST(req) {
   const category = resolveDiscoveryCategory(body.category || 'all');
   const catProfile = CATEGORY_DISCOVERY_PROFILES[category] || CATEGORY_DISCOVERY_PROFILES.all;
   const niche = sanitizeUntrustedText(body.niche || 'crypto and web3', 100);
-  const region = sanitizeUntrustedText(body.region || 'africa and global', 80);
+  const rawRegion = sanitizeUntrustedText(body.region || 'africa and global', 80);
+  const region =
+    category === 'africa'
+      ? 'Africa ONLY — Nigeria, Kenya, South Africa, Ghana, Rwanda, Egypt, Morocco, and pan-African Web3, fintech & crypto markets'
+      : rawRegion;
   const tone = sanitizeUntrustedText(body.tone || 'analytical, no-hype', 80);
-  const count = Math.min(8, Math.max(3, parseInt(body.count || '6', 10) || 6));
+  const count = Math.min(12, Math.max(3, parseInt(body.count || '10', 10) || 10));
+
+  // Auto-clean uncurated items older than 72h in the background
+  const cleanupPromise = cleanupExpiredNewsIntake().catch(() => ({ deletedCount: 0 }));
 
   const config = await getAiConfig();
   const keys = getProviderKeyStatus();
@@ -76,9 +84,13 @@ export async function POST(req) {
   if (keys.hasGoogleKey) {
     try {
       // Step 1: Real-time web discovery via Gemini Google Search Grounding (separate from JSON schema)
+      const africaRule =
+        category === 'africa'
+          ? ' STRICT GEOGRAPHY RULE: Every single story MUST be directly about an African country, African regulator (CBN, SEC Nigeria, CMA Kenya, FSCA, etc.), African exchange/startup, or African crypto adoption corridor. Do NOT return pure US or European regulatory stories.'
+          : '';
       const searchRes = await runGoogleSearchDiscovery({
-        system: `You are an experienced Web3 financial & technology editor at Sofe Node. Identify real, verifiable trending topics from the past 24-72 hours with factual neutrality and zero hype. Cross-reference multiple credible sources wherever possible.`,
-        prompt: `Find the ${count} most important recent trending topics for category "${catProfile.label}" covering: ${catProfile.queryHint}. Additional niche filter: "${niche}". Region focus: "${region}". Prefer stories corroborated by multiple independent credible sources (official announcements, regulatory updates, data reports, and industry coverage). Avoid meme token promotion. Include direct source references.`,
+        system: `You are an experienced Web3 financial & technology editor at Sofe Node. Identify real, verifiable trending topics from the past 24-72 hours with factual neutrality and zero hype. Cross-reference multiple credible sources wherever possible.${africaRule}`,
+        prompt: `Find the ${count} most important recent trending topics for category "${catProfile.label}" covering: ${catProfile.queryHint}. Additional niche filter: "${niche}". Region focus: "${region}". Prefer stories corroborated by multiple independent credible sources (official announcements, regulatory updates, data reports, and industry coverage). Avoid meme token promotion. Include direct source references.${africaRule}`,
       });
       candidateSourceMaterial = searchRes.rawText;
       groundingUrls = searchRes.groundingUrls;
@@ -96,9 +108,14 @@ export async function POST(req) {
       .limit(12)
       .get()
       .catch(() => null);
-    const rssRows = intakeSnap
+    let rssRows = intakeSnap
       ? intakeSnap.docs.map((d) => d.data()).filter((i) => i.title && i.source_url)
       : [];
+    if (category === 'africa' && rssRows.length) {
+      const africaRe = /\b(africa|african|nigeria|nigerian|kenya|kenyan|ghana|south africa|rwanda|egypt|morocco|naira|cbn|techcabal|yellow card|busha|quidax|luno|valr|mpesa|m-pesa)\b/i;
+      const africaMatches = rssRows.filter((r) => africaRe.test(`${r.title} ${r.summary || ''}`));
+      if (africaMatches.length >= 2) rssRows = africaMatches;
+    }
     if (!rssRows.length) {
       return NextResponse.json(
         { error: 'No grounded search output or RSS intake headlines available yet. Fetch Web3 Feeds first or verify GEMINI_API_KEY.' },
@@ -140,7 +157,20 @@ ${candidateSourceMaterial.slice(0, 7500)}
     const parsed = parseJsonFromLlm(formatted.text);
     const validated = HeadlinesResponseSchema.parse(parsed);
 
-    const items = validated.headlines.map((h) => {
+    const expiresAtDate = new Date(Date.now() + NEWS_INTAKE_TTL_MS);
+    const items = [];
+    const persistBatch = adminDb.batch();
+    const candidateDocRefs = validated.headlines.map((h) => {
+      const cleanHeadline = sanitizeUntrustedText(stripMediaAttributionPhrases(h.headline), 180);
+      const hash = crypto.createHash('sha1').update(`${category}|${h.sourceUrl}|${cleanHeadline}`).digest('hex').slice(0, 16);
+      return { h, cleanHeadline, docId: `ai_${hash}`, ref: adminDb.collection('news_intake').doc(`ai_${hash}`) };
+    });
+    const existingSnaps = await Promise.all(candidateDocRefs.map((c) => c.ref.get().catch(() => null)));
+
+    candidateDocRefs.forEach((c, idx) => {
+      const { h, cleanHeadline, docId, ref } = c;
+      const existingData = existingSnaps[idx]?.exists ? existingSnaps[idx].data() : null;
+      const alreadyPromoted = existingData?.status === 'promoted';
       const rawSuggested = String(h.suggestedCategory || '').trim().toLowerCase();
       const suggestedCategory =
         category !== 'all'
@@ -148,15 +178,49 @@ ${candidateSourceMaterial.slice(0, 7500)}
           : ALLOWED_SUGGESTED_CATS.includes(rawSuggested)
             ? rawSuggested
             : 'news';
-      return {
-        id: crypto.createHash('sha1').update(h.sourceUrl + h.headline).digest('hex').slice(0, 12),
-        headline: sanitizeUntrustedText(stripMediaAttributionPhrases(h.headline), 180),
-        summary: sanitizeUntrustedText(stripMediaAttributionPhrases(h.summary), 380),
-        angle: sanitizeUntrustedText(h.angle, 240),
+      const cleanSummary = sanitizeUntrustedText(stripMediaAttributionPhrases(h.summary), 380);
+      const cleanAngle = sanitizeUntrustedText(h.angle, 240);
+
+      if (!alreadyPromoted) {
+        persistBatch.set(
+          ref,
+          {
+            id: docId,
+            title: cleanHeadline,
+            summary: cleanSummary,
+            angle: cleanAngle,
+            category: suggestedCategory,
+            search_category: category,
+            source_url: h.sourceUrl,
+            source_name: 'AI Discovery',
+            queue_type: 'ai_discovery',
+            status: 'pending',
+            fetched_at: FieldValue.serverTimestamp(),
+            expires_at: expiresAtDate,
+          },
+          { merge: true }
+        );
+      }
+
+      items.push({
+        id: docId,
+        docId,
+        headline: cleanHeadline,
+        title: cleanHeadline,
+        summary: cleanSummary,
+        angle: cleanAngle,
         suggestedCategory,
+        category: suggestedCategory,
+        search_category: category,
         sourceUrl: h.sourceUrl,
-      };
+        source_url: h.sourceUrl,
+        status: alreadyPromoted ? 'promoted' : 'pending',
+        expires_at: alreadyPromoted ? '' : expiresAtDate.toISOString(),
+      });
     });
+
+    await persistBatch.commit();
+    const cleanupRes = await cleanupPromise;
 
     return NextResponse.json({
       ok: true,
@@ -167,6 +231,7 @@ ${candidateSourceMaterial.slice(0, 7500)}
       headlines: items,
       groundingUrls,
       searchEntryPointHtml,
+      expiredCleaned: cleanupRes?.deletedCount || 0,
       remainingToday: Math.max(0, (config.daily_headline_cap || 25) - (usedCount + 1)),
     });
   } catch (err) {

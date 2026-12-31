@@ -1244,18 +1244,40 @@ async function grantCourseEnrolment(db, after, course) {
   const batch = db.batch();
 
   const mainEnrolId = `${after.user_id}_${after.course_id}`;
+  const isFoundationCourse = String(after.course_id || '').toLowerCase() === 'foundation' || tier === 'foundation';
+  const rawPlan = String(after.payment_plan || 'full').toLowerCase();
+  const isSplit1 = !isFoundationCourse && rawPlan === 'installment_1_of_2';
+  const isSplit2 = !isFoundationCourse && rawPlan === 'installment_2_of_2';
+
   const mainEnrolPayload = {
     user_id: after.user_id,
     course_id: after.course_id,
     course_title: course.title || after.course_id,
     tier: tier,
     duration_days: mainDurationDays,
-    status: mainStatus,
-    progress_pct: 0,
-    enrolled_at: admin.firestore.FieldValue.serverTimestamp(),
+    status: isSplit2 ? 'active' : mainStatus,
     updated_at: admin.firestore.FieldValue.serverTimestamp()
   };
-  if (mainStatus === 'active') {
+  if (isSplit1) {
+    mainEnrolPayload.payment_plan = 'installment';
+    mainEnrolPayload.installment_stage = 1;
+    mainEnrolPayload.installment_balance_ngn = Math.max(0, Number(after.installment_balance_ngn) || 0);
+    mainEnrolPayload.unlocked_modules_limit = 3;
+    mainEnrolPayload.progress_pct = 0;
+    mainEnrolPayload.enrolled_at = admin.firestore.FieldValue.serverTimestamp();
+  } else if (isSplit2) {
+    mainEnrolPayload.payment_plan = 'full';
+    mainEnrolPayload.installment_stage = 2;
+    mainEnrolPayload.installment_balance_ngn = 0;
+    mainEnrolPayload.unlocked_modules_limit = null;
+  } else {
+    mainEnrolPayload.payment_plan = 'full';
+    mainEnrolPayload.installment_balance_ngn = 0;
+    mainEnrolPayload.unlocked_modules_limit = null;
+    mainEnrolPayload.progress_pct = 0;
+    mainEnrolPayload.enrolled_at = admin.firestore.FieldValue.serverTimestamp();
+  }
+  if (!isSplit2 && mainStatus === 'active') {
     mainEnrolPayload.activated_at = admin.firestore.FieldValue.serverTimestamp();
     mainEnrolPayload.on_time_deadline_at = admin.firestore.Timestamp.fromMillis(nowMs + mainDurationDays * 86400000);
   }
@@ -4886,7 +4908,7 @@ async function deductReservedWalletOnApproval(db, paymentId, payData) {
   });
 }
 
-async function resolveCheckoutPricingAndWallet(db, uid, { courseId, isPremium = false, discountCode = null, tuitionVoucherId = null, useWallet = false }) {
+async function resolveCheckoutPricingAndWallet(db, uid, { courseId, isPremium = false, discountCode = null, tuitionVoucherId = null, paymentPlan: requestedPlan = 'full', useWallet = false }) {
   const [userSnap, settingsSnap, pendingWithdrawals] = await Promise.all([
     db.collection('users').doc(uid).get(),
     db.collection('settings').doc('platform').get(),
@@ -4955,15 +4977,15 @@ async function resolveCheckoutPricingAndWallet(db, uid, { courseId, isPremium = 
 
   const cleanCodeInput = (discountCode && typeof discountCode === 'string') ? discountCode.trim().toUpperCase() : '';
   const hasExplicitVoucher = Boolean(tuitionVoucherId && typeof tuitionVoucherId === 'string' && tuitionVoucherId.trim());
-  const looksLikeVoucherCode = cleanCodeInput.startsWith('TUITION10-');
+  const looksLikeVoucherCode = cleanCodeInput.startsWith('TUITION10-') || cleanCodeInput.startsWith('REF5K-') || cleanCodeInput.startsWith('REF50-');
 
   if (hasExplicitVoucher && cleanCodeInput && !looksLikeVoucherCode) {
-    throw new HttpsError('invalid-argument', 'A 10% Tuition Voucher cannot be combined with another promo code.');
+    throw new HttpsError('invalid-argument', 'A Tuition Credit Voucher cannot be combined with another promo code.');
   }
 
   if (hasExplicitVoucher || looksLikeVoucherCode) {
     if (paymentType !== 'enrolment') {
-      throw new HttpsError('failed-precondition', '10% Tuition Vouchers apply only when enrolling in another course.');
+      throw new HttpsError('failed-precondition', 'Tuition Credit Vouchers apply only when enrolling in another course.');
     }
     let vSnap = null;
     if (hasExplicitVoucher) {
@@ -4979,26 +5001,33 @@ async function resolveCheckoutPricingAndWallet(db, uid, { courseId, isPremium = 
     }
 
     if (!vSnap || !vSnap.exists) {
-      throw new HttpsError('not-found', 'Selected 10% Tuition Voucher was not found.');
+      throw new HttpsError('not-found', 'Selected Tuition Credit Voucher was not found.');
     }
     const vData = vSnap.data() || {};
     if (vData.user_id !== uid) {
       throw new HttpsError('permission-denied', 'This tuition voucher belongs to another account.');
     }
     if (vData.status !== 'active') {
-      throw new HttpsError('failed-precondition', 'This 10% Tuition Voucher has already been redeemed.');
+      throw new HttpsError('failed-precondition', 'This Tuition Credit Voucher has already been redeemed.');
     }
     const vExpiresMs = vData.expires_at?.toMillis
       ? vData.expires_at.toMillis()
       : (vData.expires_at ? new Date(vData.expires_at).getTime() : 0);
     if (!vExpiresMs || vExpiresMs <= Date.now()) {
-      throw new HttpsError('failed-precondition', 'This 7-day 10% Tuition Voucher has expired.');
+      throw new HttpsError('failed-precondition', 'This Tuition Credit Voucher has expired.');
     }
-    if (String(vData.source_course_id || '').toLowerCase() === String(resolvedCourseId || '').toLowerCase()) {
-      throw new HttpsError('failed-precondition', '10% Tuition Vouchers can only be applied toward another course.');
+    if (vData.source_type !== 'referral_milestone' && String(vData.source_course_id || '').toLowerCase() === String(resolvedCourseId || '').toLowerCase()) {
+      throw new HttpsError('failed-precondition', 'Tuition Credit Vouchers can only be applied toward another course.');
+    }
+    if (vData.source_type === 'referral_milestone' && String(resolvedCourseId || '').toLowerCase() === 'foundation') {
+      throw new HttpsError('failed-precondition', 'Referral milestone tuition credits apply to Career Track courses.');
     }
 
-    discountAmountNgn = Math.round((originalPriceNgn * (Number(vData.discount_percent) || 10)) / 100);
+    if (String(vData.discount_type || '').toLowerCase() === 'fixed' && Number(vData.discount_amount_ngn) > 0) {
+      discountAmountNgn = Math.min(Math.round(Number(vData.discount_amount_ngn)), originalPriceNgn);
+    } else {
+      discountAmountNgn = Math.round((originalPriceNgn * (Number(vData.discount_percent) || 10)) / 100);
+    }
     appliedTuitionVoucherId = vSnap.id;
     appliedTuitionVoucherCode = vData.code || cleanCodeInput;
     appliedCode = appliedTuitionVoucherCode;
@@ -5033,9 +5062,34 @@ async function resolveCheckoutPricingAndWallet(db, uid, { courseId, isPremium = 
     }
   }
 
-  const netPaidNgn = Math.max(0, originalPriceNgn - discountAmountNgn);
-  if (netPaidNgn <= 0) {
+  const netFullCourseNgn = Math.max(0, originalPriceNgn - discountAmountNgn);
+  if (netFullCourseNgn <= 0) {
     throw new HttpsError('failed-precondition', 'Discount covers 100% of the fee. Use Activate Free Enrolment instead.');
+  }
+
+  // 2-Part 50/50 Installment Plan (STRICTLY Career Tracks ONLY — never Foundation or Premium!)
+  const reqPlan = String(requestedPlan || 'full').toLowerCase();
+  const isInstallmentAllowed = paymentType === 'enrolment' && resolvedCourseId !== 'foundation' && resolvedTier !== 'foundation' && originalPriceNgn >= 20000;
+  let paymentPlan = 'full';
+  let installmentStage = null;
+  let installmentBalanceNgn = 0;
+  let netPaidNgn = netFullCourseNgn;
+
+  if (isInstallmentAllowed && reqPlan === 'installment_1_of_2') {
+    paymentPlan = 'installment_1_of_2';
+    installmentStage = 1;
+    netPaidNgn = Math.ceil(netFullCourseNgn / 2);
+    installmentBalanceNgn = Math.max(0, netFullCourseNgn - netPaidNgn);
+  } else if (isInstallmentAllowed && reqPlan === 'installment_2_of_2') {
+    const existingEnrolSnap = await db.collection('enrolments').doc(`${uid}_${resolvedCourseId}`).get();
+    const existingBal = existingEnrolSnap.exists ? Math.max(0, Number(existingEnrolSnap.data()?.installment_balance_ngn || 0)) : 0;
+    if (existingBal <= 0) {
+      throw new HttpsError('failed-precondition', 'No remaining installment balance found for this course.');
+    }
+    paymentPlan = 'installment_2_of_2';
+    installmentStage = 2;
+    netPaidNgn = existingBal;
+    installmentBalanceNgn = 0;
   }
 
   const rawWalletBalance = Number(userData.wallet_balance || 0);
@@ -5059,6 +5113,10 @@ async function resolveCheckoutPricingAndWallet(db, uid, { courseId, isPremium = 
     resolvedTier,
     includesFoundation,
     paymentType,
+    paymentPlan,
+    installmentStage,
+    installmentBalanceNgn,
+    fullCourseNetNgn: netFullCourseNgn,
     originalPriceNgn,
     discountAmountNgn,
     appliedCode,
@@ -5078,7 +5136,7 @@ exports.completeWalletCheckout = onCall(async (request) => {
     throw new HttpsError('unauthenticated', 'You must be signed in.');
   }
   const uid = request.auth.uid;
-  const { mode = 'wallet_full', courseId, isPremium = false, discountCode = null, tuitionVoucherId = null, proofUrl = '' } = request.data || {};
+  const { mode = 'wallet_full', courseId, isPremium = false, discountCode = null, tuitionVoucherId = null, paymentPlan = 'full', proofUrl = '' } = request.data || {};
   const db = admin.firestore();
   const crypto = require('crypto');
 
@@ -5087,6 +5145,7 @@ exports.completeWalletCheckout = onCall(async (request) => {
     isPremium,
     discountCode,
     tuitionVoucherId,
+    paymentPlan,
     useWallet: true
   });
 
@@ -5149,6 +5208,10 @@ exports.completeWalletCheckout = onCall(async (request) => {
         tuition_voucher_id: pricing.tuitionVoucherId,
         tuition_voucher_code: pricing.tuitionVoucherCode,
         total_amount: pricing.netPaidNgn,
+        full_net_amount: pricing.fullCourseNetNgn,
+        payment_plan: pricing.paymentPlan,
+        installment_stage: pricing.installmentStage,
+        installment_balance_ngn: pricing.installmentBalanceNgn,
         wallet_applied: pricing.netPaidNgn,
         wallet_deducted_done: true,
         amount: 0,
@@ -5232,6 +5295,10 @@ exports.completeWalletCheckout = onCall(async (request) => {
       tuition_voucher_id: pricing.tuitionVoucherId,
       tuition_voucher_code: pricing.tuitionVoucherCode,
       total_amount: pricing.netPaidNgn,
+      full_net_amount: pricing.fullCourseNetNgn,
+      payment_plan: pricing.paymentPlan,
+      installment_stage: pricing.installmentStage,
+      installment_balance_ngn: pricing.installmentBalanceNgn,
       wallet_applied: pricing.walletApplied,
       wallet_deducted_done: false,
       amount: pricing.remainingNgn,
@@ -5290,7 +5357,7 @@ exports.initCryptoCheckout = onCall(async (request) => {
   }
 
   const uid = request.auth.uid;
-  const { courseId, isPremium = false, discountCode = null, tuitionVoucherId = null, returnOrigin = '', useWallet = false } = request.data || {};
+  const { courseId, isPremium = false, discountCode = null, tuitionVoucherId = null, paymentPlan = 'full', returnOrigin = '', useWallet = false } = request.data || {};
   const db = admin.firestore();
   const crypto = require('crypto');
 
@@ -5299,6 +5366,7 @@ exports.initCryptoCheckout = onCall(async (request) => {
     isPremium,
     discountCode,
     tuitionVoucherId,
+    paymentPlan,
     useWallet: Boolean(useWallet)
   });
 
@@ -5324,6 +5392,10 @@ exports.initCryptoCheckout = onCall(async (request) => {
     tuition_voucher_id: pricing.tuitionVoucherId,
     tuition_voucher_code: pricing.tuitionVoucherCode,
     total_amount: pricing.netPaidNgn,
+    full_net_amount: pricing.fullCourseNetNgn,
+    payment_plan: pricing.paymentPlan,
+    installment_stage: pricing.installmentStage,
+    installment_balance_ngn: pricing.installmentBalanceNgn,
     wallet_applied: pricing.walletApplied,
     wallet_deducted_done: false,
     amount: pricing.remainingNgn,

@@ -28,6 +28,9 @@ export async function POST(req) {
       dailyBriefSlot: body.dailyBriefSlot || null,
       autoSchedule: Boolean(body.autoSchedule),
       skipQuiz: Boolean(body.skipQuiz),
+      skipResearch: body.skipResearch !== false,
+      researchNotes: typeof body.researchNotes === 'string' ? body.researchNotes : '',
+      researchUrls: Array.isArray(body.researchUrls) ? body.researchUrls : [],
       conditions: body.conditions || {},
     });
 

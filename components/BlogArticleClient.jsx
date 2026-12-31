@@ -12,6 +12,7 @@ import RewardedAdPlayer from '@/components/RewardedAdPlayer';
 import NewsletterBox from '@/components/NewsletterBox';
 import BlogNavHeader from '@/components/BlogNavHeader';
 import MarketTickerBar from '@/components/MarketTickerBar';
+import SidebarVideoAdCard from '@/components/SidebarVideoAdCard';
 
 function formatShortDate(iso) {
   if (!iso) return 'Recent';
@@ -869,6 +870,16 @@ export default function BlogArticleClient({
               </Link>
             </div>
           </div>
+
+          <SidebarVideoAdCard
+            videoAd={
+              post.sidebar_video_ad?.youtube_url
+                ? post.sidebar_video_ad
+                : monetization?.sidebar_video_ad?.enabled
+                  ? monetization.sidebar_video_ad
+                  : null
+            }
+          />
         </aside>
         </div>
       </div>

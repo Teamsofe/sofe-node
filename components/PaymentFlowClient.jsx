@@ -25,7 +25,7 @@ import {
   httpsCallable
 } from '@/lib/firebase';
 import { getEffectiveAffiliateTier } from '@/lib/affiliateTiers';
-import { getVoucherStatusInfo, isVoucherEligibleForCourse } from '@/lib/tuitionVouchers';
+import { getVoucherStatusInfo, isVoucherEligibleForCourse, computeVoucherDiscount, getVoucherDiscountMeta } from '@/lib/tuitionVouchers';
 
 const FALLBACK_PAYMENT_COURSES = {
   'smart-contract-developer': {
@@ -59,6 +59,7 @@ export default function PaymentFlowClient() {
   const paymentIdParam = searchParams.get('payment_id');
   const cryptoOrderParam = searchParams.get('crypto_order');
   const cryptoStatusParam = searchParams.get('crypto_status');
+  const installmentParam = searchParams.get('installment'); // '2' for 2nd 50% balance
   const isPremiumCheckout = tierParam === 'premium' || courseIdParam === 'premium';
 
   const [loading, setLoading] = useState(true);
@@ -66,6 +67,8 @@ export default function PaymentFlowClient() {
   const [userProfile, setUserProfile] = useState(null);
   const [course, setCourse] = useState(null);
   const [settings, setSettings] = useState({});
+  const [paymentPlanMode, setPaymentPlanMode] = useState('full'); // 'full' | 'installment_1_of_2'
+  const [existingInstallmentBalance, setExistingInstallmentBalance] = useState(0);
 
   // Payment state
   const [selectedMethod, setSelectedMethod] = useState('crypto'); // 'crypto' | 'bank' | 'paystack' (coming soon)
@@ -219,6 +222,15 @@ export default function PaymentFlowClient() {
         setTuitionVouchers(vSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
       } catch (e) {}
 
+      if (!isPremiumCheckout && courseIdParam && installmentParam === '2') {
+        try {
+          const enSnap = await getDoc(doc(db, 'enrolments', `${user.uid}_${courseIdParam}`));
+          if (enSnap.exists()) {
+            setExistingInstallmentBalance(Math.max(0, Number(enSnap.data()?.installment_balance_ngn || 0)));
+          }
+        } catch (e) {}
+      }
+
       if (isPremiumCheckout) {
         setCourse({
           id: 'premium_membership',
@@ -295,7 +307,7 @@ export default function PaymentFlowClient() {
       return;
     }
 
-    if (code.startsWith('TUITION10-')) {
+    if (code.startsWith('TUITION10-') || code.startsWith('REF5K-') || code.startsWith('REF50-')) {
       const matchedV = tuitionVouchers.find((v) => String(v.code || '').toUpperCase() === code);
       if (!matchedV) {
         setDiscountMsg({ type: 'error', text: 'Tuition voucher code not found on your account.' });
@@ -310,16 +322,17 @@ export default function PaymentFlowClient() {
         setSelectedVoucherId(null);
         return;
       }
+      const vMeta = getVoucherDiscountMeta(matchedV);
       setSelectedVoucherId(matchedV.id);
       setAppliedDiscount({
         id: matchedV.id,
         voucherId: matchedV.id,
         isTuitionVoucher: true,
         code: matchedV.code,
-        type: 'percentage',
-        value: Number(matchedV.discount_percent) || 10,
+        type: vMeta.type,
+        value: vMeta.value,
       });
-      setDiscountMsg({ type: 'success', text: `✓ 10% Tuition Credit Voucher Applied (${matchedV.code})!` });
+      setDiscountMsg({ type: 'success', text: `✓ Tuition Credit Voucher Applied (${matchedV.code} · ${vMeta.label})!` });
       return;
     }
 
@@ -364,6 +377,7 @@ export default function PaymentFlowClient() {
       setDiscountMsg({ type: 'error', text: check.reason });
       return;
     }
+    const vMeta = getVoucherDiscountMeta(voucher);
     setDiscountCode('');
     setSelectedVoucherId(voucher.id);
     setAppliedDiscount({
@@ -371,12 +385,12 @@ export default function PaymentFlowClient() {
       voucherId: voucher.id,
       isTuitionVoucher: true,
       code: voucher.code,
-      type: 'percentage',
-      value: Number(voucher.discount_percent) || 10,
+      type: vMeta.type,
+      value: vMeta.value,
     });
     setDiscountMsg({
       type: 'success',
-      text: `✓ 10% Tuition Credit Voucher Applied (${voucher.code} · expires in ${check.countdownText})`,
+      text: `✓ Tuition Credit Voucher Applied (${voucher.code} · ${vMeta.label} · expires in ${check.countdownText})`,
     });
   };
 
@@ -394,15 +408,29 @@ export default function PaymentFlowClient() {
   // Calculate net amount paid (NGN + USD equivalent from admin platform rate)
   const usdRate = Number(settings?.usd_to_ngn_rate) > 0 ? Number(settings.usd_to_ngn_rate) : 1500;
   const originalPrice = course?.price || 0;
+  const isFoundationCourse = course?.id === 'foundation' || course?.tier === 'foundation';
+  const isInstallmentEligible = !isPremiumCheckout && !isFoundationCourse && originalPrice >= 20000;
+  const isSplit2 = isInstallmentEligible && installmentParam === '2' && existingInstallmentBalance > 0;
+  const isSplit1 = isInstallmentEligible && !isSplit2 && paymentPlanMode === 'installment_1_of_2';
+  const activePaymentPlan = isSplit2 ? 'installment_2_of_2' : isSplit1 ? 'installment_1_of_2' : 'full';
+
   let discountAmount = 0;
-  if (appliedDiscount && originalPrice > 0) {
-    if (appliedDiscount.type === 'percentage') {
+  if (!isSplit2 && appliedDiscount && originalPrice > 0) {
+    if (appliedDiscount.isTuitionVoucher && selectedVoucherObj) {
+      discountAmount = computeVoucherDiscount(selectedVoucherObj, originalPrice).amount;
+    } else if (appliedDiscount.type === 'percentage') {
       discountAmount = Math.round((originalPrice * appliedDiscount.value) / 100);
     } else {
       discountAmount = Math.min(appliedDiscount.value, originalPrice);
     }
   }
-  const netPaid = Math.max(0, originalPrice - discountAmount);
+  const fullNetCoursePrice = Math.max(0, originalPrice - discountAmount);
+  const netPaid = isSplit2
+    ? existingInstallmentBalance
+    : isSplit1
+      ? Math.ceil(fullNetCoursePrice / 2)
+      : fullNetCoursePrice;
+  const installmentBalanceRemaining = isSplit1 ? Math.max(0, fullNetCoursePrice - netPaid) : 0;
   const baseUsd = isPremiumCheckout
     ? 100
     : Number(course?.price_usd) > 0
@@ -556,7 +584,8 @@ export default function PaymentFlowClient() {
           courseId: course.id,
           isPremium: isPremiumCheckout,
           discountCode: appliedDiscount?.isTuitionVoucher ? null : (appliedDiscount?.code || null),
-          tuitionVoucherId: selectedVoucherObj?.id || null
+          tuitionVoucherId: selectedVoucherObj?.id || null,
+          paymentPlan: activePaymentPlan
         });
         const deductedAmt = Number(res?.data?.walletApplied ?? walletApplied);
         setUserProfile((prev) => prev ? { ...prev, wallet_balance: Math.max(0, rawWalletBalance - deductedAmt) } : prev);
@@ -586,6 +615,7 @@ export default function PaymentFlowClient() {
           isPremium: isPremiumCheckout,
           discountCode: appliedDiscount?.isTuitionVoucher ? null : (appliedDiscount?.code || null),
           tuitionVoucherId: selectedVoucherObj?.id || null,
+          paymentPlan: activePaymentPlan,
           returnOrigin: window.location.origin,
           useWallet: walletApplied > 0
         });
@@ -632,6 +662,7 @@ export default function PaymentFlowClient() {
           isPremium: isPremiumCheckout,
           discountCode: appliedDiscount?.isTuitionVoucher ? null : (appliedDiscount?.code || null),
           tuitionVoucherId: selectedVoucherObj?.id || null,
+          paymentPlan: activePaymentPlan,
           proofUrl
         });
         const appliedNgn = Number(res?.data?.walletApplied ?? walletApplied);
@@ -658,6 +689,10 @@ export default function PaymentFlowClient() {
         original_amount: originalPrice,
         discount_amount: discountAmount,
         amount: netPaid,
+        full_net_amount: fullNetCoursePrice,
+        payment_plan: activePaymentPlan,
+        installment_stage: isSplit2 ? 2 : isSplit1 ? 1 : null,
+        installment_balance_ngn: installmentBalanceRemaining,
         method: selectedMethod,
         reference: reference,
         proof_url: proofUrl,
@@ -882,6 +917,68 @@ export default function PaymentFlowClient() {
               {/* LEFT: PAYMENT METHOD & FORM */}
               <div>
                 <form onSubmit={handleSubmitPayment} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+                  {/* 2-Part Split Payment Toggle (Career Tracks ONLY — strictly disabled for Foundation & VIP) */}
+                  {isInstallmentEligible && !isSplit2 && (
+                    <div className="payment-card" style={{ background: '#080E1A', border: '1px solid rgba(20,40,255,0.28)', borderRadius: 12, padding: '1rem 1.15rem' }}>
+                      <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--white, #fff)', marginBottom: '0.6rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                        <i className="fa-solid fa-layer-group" style={{ color: '#FF8A00' }} aria-hidden="true" />
+                        <span>Choose Your Tuition Plan</span>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.7rem' }}>
+                        <button
+                          type="button"
+                          onClick={() => setPaymentPlanMode('full')}
+                          style={{
+                            textAlign: 'left',
+                            padding: '0.8rem 0.9rem',
+                            borderRadius: 10,
+                            cursor: 'pointer',
+                            border: paymentPlanMode === 'full' ? '2px solid #10b981' : '1px solid rgba(200,215,240,0.18)',
+                            background: paymentPlanMode === 'full' ? 'rgba(16,185,129,0.1)' : 'transparent',
+                            color: 'var(--white, #fff)',
+                          }}
+                        >
+                          <div style={{ fontSize: '0.8rem', fontWeight: 700 }}>Full Tuition (100%)</div>
+                          <div style={{ fontSize: '0.7rem', color: 'var(--muted, #94a3b8)', marginTop: '0.18rem' }}>
+                            ₦{fullNetCoursePrice.toLocaleString('en-NG')} · All modules unlocked
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPaymentPlanMode('installment_1_of_2')}
+                          style={{
+                            textAlign: 'left',
+                            padding: '0.8rem 0.9rem',
+                            borderRadius: 10,
+                            cursor: 'pointer',
+                            border: paymentPlanMode === 'installment_1_of_2' ? '2px solid #FF8A00' : '1px solid rgba(200,215,240,0.18)',
+                            background: paymentPlanMode === 'installment_1_of_2' ? 'rgba(255,138,0,0.1)' : 'transparent',
+                            color: 'var(--white, #fff)',
+                          }}
+                        >
+                          <div style={{ fontSize: '0.8rem', fontWeight: 700 }}>2-Part Split (50% / 50%)</div>
+                          <div style={{ fontSize: '0.7rem', color: 'var(--muted, #94a3b8)', marginTop: '0.18rem' }}>
+                            ₦{Math.ceil(fullNetCoursePrice / 2).toLocaleString('en-NG')} now · Unlocks Modules 1–3
+                          </div>
+                        </button>
+                      </div>
+                      {isSplit1 && (
+                        <div style={{ marginTop: '0.6rem', fontSize: '0.72rem', color: '#FF8A00' }}>
+                          Remaining 50% balance (<strong>₦{installmentBalanceRemaining.toLocaleString('en-NG')}</strong>) is due anytime before starting Module 4.
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {isSplit2 && (
+                    <div className="payment-card" style={{ background: 'rgba(255,138,0,0.1)', border: '1px solid rgba(255,138,0,0.4)', borderRadius: 12, padding: '1rem 1.15rem', fontSize: '0.8rem' }}>
+                      <strong style={{ color: '#FF8A00' }}>2nd &amp; Final Installment Payment</strong>
+                      <div style={{ color: 'var(--muted, rgba(200,215,240,0.8))', marginTop: '0.2rem' }}>
+                        Pay your remaining balance of <strong>₦{existingInstallmentBalance.toLocaleString('en-NG')}</strong> to unlock Module 4 through Final Certification.
+                      </div>
+                    </div>
+                  )}
+
                   {originalPrice > 0 && netPaid > 0 && (
                     <div
                       className="payment-card"
@@ -1096,7 +1193,7 @@ export default function PaymentFlowClient() {
                       }}
                     >
                       <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--white, #fff)', marginBottom: '0.35rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem' }}>
-                        <span><i className="fa-solid fa-graduation-cap" style={{ color: '#FF8A00' }} aria-hidden="true" /> 10% Tuition Credit Voucher</span>
+                        <span><i className="fa-solid fa-graduation-cap" style={{ color: '#FF8A00' }} aria-hidden="true" /> Tuition Credit Vouchers</span>
                         <span style={{ fontSize: '0.66rem', color: '#FF8A00', fontWeight: 700 }}>NON-WITHDRAWABLE · COURSE ENROLMENT ONLY</span>
                       </div>
 
@@ -1104,11 +1201,12 @@ export default function PaymentFlowClient() {
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                           {eligibleVouchers.map((v) => {
                             const info = getVoucherStatusInfo(v);
+                            const vMeta = getVoucherDiscountMeta(v);
                             const isSelected = selectedVoucherId === v.id;
                             return (
                               <div key={v.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
                                 <div style={{ fontSize: '0.74rem', color: 'var(--muted, rgba(200,215,240,0.78))' }}>
-                                  <strong>{v.code}</strong> · From {v.source_course_title || v.source_course_id} · <span style={{ color: '#FF8A00', fontWeight: 700 }}><i className="fa-solid fa-hourglass-half" aria-hidden="true" /> {info.countdownText}</span>
+                                  <strong>{v.code}</strong> ({vMeta.label}) · From {v.source_course_title || v.source_course_id} · <span style={{ color: '#FF8A00', fontWeight: 700 }}><i className="fa-solid fa-hourglass-half" aria-hidden="true" /> {info.countdownText}</span>
                                 </div>
                                 <button
                                   type="button"
@@ -1124,7 +1222,7 @@ export default function PaymentFlowClient() {
                                     cursor: 'pointer'
                                   }}
                                 >
-                                  {isSelected ? '✓ 10% Applied (Remove)' : 'Apply 10% Voucher'}
+                                  {isSelected ? `✓ ${vMeta.shortLabel} Applied (Remove)` : `Apply ${vMeta.label}`}
                                 </button>
                               </div>
                             );
@@ -1132,7 +1230,7 @@ export default function PaymentFlowClient() {
                         </div>
                       ) : (
                         <div style={{ fontSize: '0.74rem', color: 'var(--muted, rgba(200,215,240,0.72))' }}>
-                          Your active 10% Tuition Voucher can only be used when enrolling in a different course (cannot be used on the same completed course or VIP membership).
+                          Your active Tuition Credit Voucher applies to eligible Career Track courses (not the same completed course or VIP membership).
                         </div>
                       )}
                     </div>

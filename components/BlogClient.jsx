@@ -16,6 +16,7 @@ import {
 import AdSlot from '@/components/AdSlot';
 import MarketTickerBar from '@/components/MarketTickerBar';
 import BlogNavHeader from '@/components/BlogNavHeader';
+import SidebarVideoAdCard from '@/components/SidebarVideoAdCard';
 
 function formatDate(iso) {
   try {
@@ -433,6 +434,11 @@ export default function BlogClient({ initialPosts = [], merchandising = {}, mone
                   </Link>
                 ))}
               </div>
+              {monetization?.sidebar_video_ad?.enabled && monetization?.sidebar_video_ad?.youtube_url && (
+                <div style={{ marginTop: '1rem' }}>
+                  <SidebarVideoAdCard videoAd={monetization.sidebar_video_ad} />
+                </div>
+              )}
             </aside>
           </div>
         )}

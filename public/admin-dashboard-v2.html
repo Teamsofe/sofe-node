@@ -2590,6 +2590,7 @@ body.light .mob-search-wrap input {
               <button type="button" class="editor-btn" onclick="execCmd('formatBlock','blockquote')" title="Insert Blockquote">Quote</button>
               <button type="button" class="editor-btn" onclick="insertEditorLink()">Link</button>
               <button type="button" class="editor-btn" onclick="insertEditorImage()">Img+Alt</button>
+              <button type="button" class="editor-btn" onclick="insertEditorYouTube()" title="Embed YouTube video inside article"><i class="fa-brands fa-youtube" style="color:#ef4444;" aria-hidden="true"></i> YouTube</button>
             </div>
             <div class="editor-area" id="blogEditor" contenteditable="true" oninput="updateBlogSeoChecklist()" style="min-height:360px;"></div>
 
@@ -2692,6 +2693,19 @@ body.light .mob-search-wrap input {
               <div class="form-group" style="margin-top:.55rem;">
                 <label class="form-label">Public Corrections Log (one per line)</label>
                 <textarea class="form-textarea" id="blogCorrections" style="min-height:52px;" placeholder="2026-12-27: Clarified NGN settlement fee source."></textarea>
+              </div>
+              <div style="margin-top:.85rem;padding-top:.75rem;border-top:1px solid var(--border);">
+                <div style="font-size:.7rem;font-weight:700;color:var(--orange);margin-bottom:.45rem;"><i class="fa-brands fa-youtube" aria-hidden="true"></i> Sidebar YouTube Video Advert (Optional)</div>
+                <div class="form-group" style="margin-bottom:.45rem;">
+                  <input class="form-input" id="blogSidebarVideoUrl" placeholder="https://youtu.be/... or youtube.com/watch?v=..." style="font-size:.75rem;" />
+                </div>
+                <div class="form-group" style="margin-bottom:.45rem;">
+                  <input class="form-input" id="blogSidebarVideoTitle" placeholder="Video headline (e.g. Join the 2027 Cohort)" style="font-size:.75rem;" />
+                </div>
+                <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:.4rem;">
+                  <input class="form-input" id="blogSidebarVideoCtaText" placeholder="CTA label (e.g. Learn More)" style="font-size:.73rem;" />
+                  <input class="form-input" id="blogSidebarVideoCtaUrl" placeholder="/academy or https://..." style="font-size:.73rem;" />
+                </div>
               </div>
             </div>
 
@@ -2846,7 +2860,26 @@ body.light .mob-search-wrap input {
         </div>
 
         <div id="aiDailyTrioResults" style="display:flex;flex-direction:column;gap:.55rem;margin-bottom:.75rem;"></div>
-        <div id="aiHeadlineResults" style="display:flex;flex-direction:column;gap:.6rem;"></div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.55rem;margin:.65rem 0 .5rem;padding-top:.65rem;border-top:1px solid var(--border);">
+          <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;">
+            <span style="font-size:.76rem;font-weight:700;color:var(--white);">Discovered Headlines Queue</span>
+            <span id="aiHeadlineCount" style="font-size:.69rem;color:var(--muted);">Loading…</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;">
+            <select class="form-select" id="aiSavedCatFilter" onchange="renderAiHeadlineQueue()" style="width:auto;min-width:145px;font-size:.73rem;padding:.3rem .55rem;">
+              <option value="all">All Categories</option>
+              <option value="news">News</option>
+              <option value="africa">African Focus</option>
+              <option value="education">Education</option>
+              <option value="career">Career &amp; Jobs</option>
+              <option value="research">Research</option>
+              <option value="announcements">Announcements</option>
+            </select>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="loadAiHeadlineQueue()"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh</button>
+          </div>
+        </div>
+        <div id="aiHeadlineResults" style="display:flex;flex-direction:column;gap:.55rem;max-height:860px;overflow-y:auto;padding-right:4px;"></div>
         <div id="aiSearchAttribution" style="margin-top:.5rem;"></div>
       </div>
 
@@ -2854,7 +2887,7 @@ body.light .mob-search-wrap input {
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.75rem;">
           <div>
             <div class="card-title" style="margin-bottom:2px;">Daily Trending Crypto News Intake Queue</div>
-            <div style="font-size:.74rem;color:var(--muted);">Automated daily RSS headlines staged in Firestore for human editorial curation + &ldquo;Sofe Node Perspective&rdquo;.</div>
+            <div style="font-size:.74rem;color:var(--muted);">Automated daily RSS headlines (incl. TechCabal Africa) staged in Firestore. <span id="newsIntakeCount" style="color:var(--orange);font-weight:600;">Auto-deletes uncurated items after 72h.</span></div>
           </div>
           <div style="display:flex;gap:.5rem;">
             <button class="btn btn-ghost btn-sm" onclick="loadNewsIntake()"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh</button>
@@ -2862,9 +2895,9 @@ body.light .mob-search-wrap input {
           </div>
         </div>
       </div>
-      <div class="table-wrap">
+      <div class="table-wrap" id="newsIntakeTableWrap" style="max-height:680px;overflow-y:auto;">
         <table>
-          <thead>
+          <thead style="position:sticky;top:0;z-index:2;background:var(--panel);">
             <tr>
               <th>Headline &amp; Summary</th>
               <th>Source</th>
@@ -3460,6 +3493,24 @@ body.light .mob-search-wrap input {
             <div class="form-group"><label class="form-label">Blog Hub Slot ID</label><input class="form-input" id="monSlotBlogHub" placeholder="1234567890" /></div>
             <div class="form-group"><label class="form-label">Article Top Slot ID</label><input class="form-input" id="monSlotArticleTop" placeholder="1234567890" /></div>
             <div class="form-group"><label class="form-label">Article Bottom Slot ID</label><input class="form-input" id="monSlotArticleBottom" placeholder="1234567890" /></div>
+          </div>
+          <div style="margin:1rem 0;padding:.85rem 1rem;border-radius:10px;border:1px solid rgba(255,138,0,.3);background:var(--deep);">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.6rem;">
+              <div>
+                <div style="font-size:.82rem;font-weight:700;color:var(--white);"><i class="fa-brands fa-youtube" style="color:#ef4444;" aria-hidden="true"></i> Global Sidebar YouTube Video Advert</div>
+                <div style="font-size:.7rem;color:var(--muted);">Shown on the side of the Blog Hub &amp; Articles (unless overridden by a per-post sidebar video).</div>
+              </div>
+              <label style="display:flex;align-items:center;gap:.45rem;font-size:.76rem;font-weight:700;color:var(--orange);cursor:pointer;">
+                <input type="checkbox" id="monSidebarVideoEnabled" /> Active
+              </label>
+            </div>
+            <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.6rem;">
+              <div class="form-group"><label class="form-label">YouTube URL</label><input class="form-input" id="monSidebarVideoUrl" placeholder="https://youtu.be/... or youtube.com/watch?v=..." /></div>
+              <div class="form-group"><label class="form-label">Badge Label</label><input class="form-input" id="monSidebarVideoLabel" placeholder="Sponsored" /></div>
+              <div class="form-group"><label class="form-label">Headline</label><input class="form-input" id="monSidebarVideoTitle" placeholder="Master Web3 with Sofe Node Academy" /></div>
+              <div class="form-group"><label class="form-label">CTA Button Text</label><input class="form-input" id="monSidebarVideoCtaText" placeholder="Enrol Now" /></div>
+              <div class="form-group"><label class="form-label">CTA Link URL</label><input class="form-input" id="monSidebarVideoCtaUrl" placeholder="/academy or https://..." /></div>
+            </div>
           </div>
           <div class="form-group" style="margin-bottom:1rem;">
             <label class="form-label">Dynamic <code>/ads.txt</code> Content (published live without redeploying)</label>
@@ -10409,6 +10460,10 @@ function openBlogEditor(post) {
   if (document.getElementById('blogImagePrompt')) {
     document.getElementById('blogImagePrompt').value = post?.image_prompt || '';
   }
+  if (document.getElementById('blogSidebarVideoUrl')) document.getElementById('blogSidebarVideoUrl').value = post?.sidebar_video_ad?.youtube_url || '';
+  if (document.getElementById('blogSidebarVideoTitle')) document.getElementById('blogSidebarVideoTitle').value = post?.sidebar_video_ad?.title || '';
+  if (document.getElementById('blogSidebarVideoCtaText')) document.getElementById('blogSidebarVideoCtaText').value = post?.sidebar_video_ad?.cta_text || '';
+  if (document.getElementById('blogSidebarVideoCtaUrl')) document.getElementById('blogSidebarVideoCtaUrl').value = post?.sidebar_video_ad?.cta_url || '';
   window._currentSourceVerificationLog = Array.isArray(post?.source_verification_log) ? post.source_verification_log : [];
   renderBlogSourceVerificationLog(window._currentSourceVerificationLog);
   if (document.getElementById('blogScheduledAt')) {
@@ -10540,8 +10595,39 @@ window.insertEditorImage = function() {
   const normalizedUrl = window.normalizeAdminDriveImageUrl(trimmed, true);
   const alt = prompt('Enter required descriptive alt text:');
   if (!alt || !alt.trim()) { showToast('Alt text is required for accessibility & SEO', 'error'); return; }
-  execCmd('insertHTML', `<img src="${normalizedUrl.replace(/"/g,'&quot;')}" alt="${alt.trim().replace(/"/g,'&quot;')}" />`);
+  execCmd('insertHTML', `<img src="${normalizedUrl.replace(/"/g,'&quot;')}" alt="${alt.trim().replace(/"/g,'&quot;')}" style="max-width:100%;height:auto;display:block;" /><p><br></p>`);
   updateBlogSeoChecklist();
+};
+
+function _extractAdminYouTubeId(rawUrl) {
+  const url = String(rawUrl || '').trim();
+  if (!url) return '';
+  if (/^[a-zA-Z0-9_-]{11}$/.test(url)) return url;
+  const patterns = [
+    /(?:youtube\.com\/embed\/|youtube-nocookie\.com\/embed\/)([a-zA-Z0-9_-]{11})(?:[?&#/]|$)/i,
+    /youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})(?:[?&#/]|$)/i,
+    /youtube\.com\/live\/([a-zA-Z0-9_-]{11})(?:[?&#/]|$)/i,
+    /youtu\.be\/([a-zA-Z0-9_-]{11})(?:[?&#/]|$)/i,
+    /youtube\.com\/watch\?(?:[^#]*&)?v=([a-zA-Z0-9_-]{11})(?:[?&#]|$)/i,
+  ];
+  for (const re of patterns) {
+    const m = url.match(re);
+    if (m && m[1]) return m[1];
+  }
+  return '';
+}
+
+window.insertEditorYouTube = function() {
+  const url = prompt('Paste YouTube video link (watch, youtu.be, shorts, or embed URL):');
+  if (!url) return;
+  const ytId = _extractAdminYouTubeId(url);
+  if (!ytId) {
+    showToast('Invalid YouTube URL — please paste a valid YouTube link.', 'error');
+    return;
+  }
+  const title = (prompt('Optional video title / caption:') || 'Embedded YouTube video').trim().replace(/["<>]/g, '').slice(0, 120);
+  execCmd('insertHTML', `<div class="video-embed"><iframe src="https://www.youtube.com/embed/${ytId}" title="${title}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen loading="lazy"></iframe></div><p><br></p>`);
+  showToast('✓ YouTube video embedded in article!', 'success');
 };
 
 window.filterBlogStatus = function(status, btn) {
@@ -10747,6 +10833,15 @@ async function savePost(status) {
     source_verification_log: Array.isArray(window._currentSourceVerificationLog) ? window._currentSourceVerificationLog : [],
     social_kit: socialKitPayload,
     image_prompt: (document.getElementById('blogImagePrompt')?.value || '').trim(),
+    sidebar_video_ad: (document.getElementById('blogSidebarVideoUrl')?.value || '').trim()
+      ? {
+          youtube_url: (document.getElementById('blogSidebarVideoUrl')?.value || '').trim(),
+          label: 'Sponsored',
+          title: (document.getElementById('blogSidebarVideoTitle')?.value || '').trim(),
+          cta_text: (document.getElementById('blogSidebarVideoCtaText')?.value || '').trim(),
+          cta_url: (document.getElementById('blogSidebarVideoCtaUrl')?.value || '').trim(),
+        }
+      : null,
     word_count: gate.words,
     read_time: `${Math.max(1, Math.ceil(gate.words / 210))} min read`,
     status,
@@ -10926,6 +11021,12 @@ window.loadMonetizationConfig = async function() {
     setVal('monSlotBlogHub', d.slots?.blog_hub_top);
     setVal('monSlotArticleTop', d.slots?.article_top);
     setVal('monSlotArticleBottom', d.slots?.article_bottom);
+    setChk('monSidebarVideoEnabled', d.sidebar_video_ad?.enabled);
+    setVal('monSidebarVideoUrl', d.sidebar_video_ad?.youtube_url);
+    setVal('monSidebarVideoLabel', d.sidebar_video_ad?.label || 'Sponsored');
+    setVal('monSidebarVideoTitle', d.sidebar_video_ad?.title);
+    setVal('monSidebarVideoCtaText', d.sidebar_video_ad?.cta_text);
+    setVal('monSidebarVideoCtaUrl', d.sidebar_video_ad?.cta_url);
     setVal('monAdsTxt', d.ads_txt);
   } catch (e) { console.warn('loadMonetizationConfig:', e); }
 };
@@ -10955,6 +11056,14 @@ window.saveMonetizationConfig = async function() {
         gam_rewarded_unit: (document.getElementById('monGamRewardedUnit')?.value || '').trim(),
       },
       house_spotlight_duration: Math.min(60, Math.max(30, parseInt(document.getElementById('monSpotlightDuration')?.value || '30', 10) || 30)),
+      sidebar_video_ad: {
+        enabled: Boolean(document.getElementById('monSidebarVideoEnabled')?.checked),
+        label: (document.getElementById('monSidebarVideoLabel')?.value || 'Sponsored').trim(),
+        title: (document.getElementById('monSidebarVideoTitle')?.value || '').trim(),
+        youtube_url: (document.getElementById('monSidebarVideoUrl')?.value || '').trim(),
+        cta_text: (document.getElementById('monSidebarVideoCtaText')?.value || '').trim(),
+        cta_url: (document.getElementById('monSidebarVideoCtaUrl')?.value || '').trim(),
+      },
       ads_txt: (document.getElementById('monAdsTxt')?.value || '').trim(),
       updated_at: serverTimestamp(),
       updated_by: window._adminUid || '',
@@ -10967,19 +11076,64 @@ window.saveMonetizationConfig = async function() {
 
 // ── SPRINT 2 ADMIN HELPERS: NEWS INTAKE, GLOSSARY SCHEDULER & NEWSLETTER ──────
 let _newsIntakeList = [];
+let _aiSavedHeadlinesList = [];
 let _adminGlossaryList = [];
+const NEWS_INTAKE_TTL_MS = 72 * 60 * 60 * 1000;
+
+function _newsToMillis(val) {
+  if (!val) return 0;
+  if (typeof val.toMillis === 'function') { try { return val.toMillis(); } catch { return 0; } }
+  if (typeof val.toDate === 'function') { try { return val.toDate().getTime(); } catch { return 0; } }
+  if (typeof val === 'object' && val.seconds) return Number(val.seconds) * 1000;
+  const t = new Date(val).getTime();
+  return Number.isFinite(t) ? t : 0;
+}
+
+function _isNewsIntakeExpired(item) {
+  if (!item || item.status === 'promoted') return false;
+  if (item.status === 'discarded') return true;
+  const now = Date.now();
+  const expMs = _newsToMillis(item.expires_at);
+  if (expMs > 0 && expMs <= now) return true;
+  const createdMs = _newsToMillis(item.fetched_at) || _newsToMillis(item.created_at);
+  return createdMs > 0 && createdMs < (now - NEWS_INTAKE_TTL_MS);
+}
+
+function _formatExpiryLabel(item) {
+  if (!item || item.status === 'promoted') return '';
+  const now = Date.now();
+  const expMs = _newsToMillis(item.expires_at) || ((_newsToMillis(item.fetched_at) || now) + NEWS_INTAKE_TTL_MS);
+  const hrsLeft = Math.max(1, Math.ceil((expMs - now) / (60 * 60 * 1000)));
+  return `${hrsLeft}h left`;
+}
 
 window.loadNewsIntake = async function() {
   if (typeof window.loadAiProviderConfig === 'function') window.loadAiProviderConfig();
+  if (typeof window.loadAiHeadlineQueue === 'function') window.loadAiHeadlineQueue();
   const tbody = document.getElementById('newsIntakeTable');
+  const countEl = document.getElementById('newsIntakeCount');
   if (!tbody) return;
   try {
-    const snap = await getDocs(query(collection(db, 'news_intake'), limit(50)));
-    _newsIntakeList = snap.docs
-      .map(d => ({ id: d.id, ...d.data() }))
-      .filter(i => i.status !== 'discarded')
-      .sort((a, b) => (b.fetched_at?.toMillis?.() || 0) - (a.fetched_at?.toMillis?.() || 0));
+    const snap = await getDocs(query(collection(db, 'news_intake'), limit(80)));
+    const rssItems = [];
+    const expiredIds = [];
+    snap.docs.forEach(d => {
+      const data = { id: d.id, ...d.data() };
+      if (data.queue_type === 'ai_discovery') return;
+      if (_isNewsIntakeExpired(data)) {
+        expiredIds.push(d.id);
+        return;
+      }
+      rssItems.push(data);
+    });
+    if (expiredIds.length) {
+      Promise.allSettled(expiredIds.map(eid => deleteDoc(doc(db, 'news_intake', eid)))).catch(() => {});
+    }
+    _newsIntakeList = rssItems.sort((a, b) => _newsToMillis(b.fetched_at) - _newsToMillis(a.fetched_at));
 
+    if (countEl) {
+      countEl.textContent = `Showing ${_newsIntakeList.length} result${_newsIntakeList.length === 1 ? '' : 's'} (scroll to see all) · Auto-deletes uncurated items after 72h.`;
+    }
     if (!_newsIntakeList.length) {
       tbody.innerHTML = '<tr><td colspan="4"><div class="empty-state"><div class="empty-state-text">Queue empty — click &ldquo;Fetch Latest Web3 Feeds&rdquo; above.</div></div></td></tr>';
       return;
@@ -10987,19 +11141,185 @@ window.loadNewsIntake = async function() {
     tbody.innerHTML = _newsIntakeList.map(item => `
       <tr>
         <td>
-          <div style="font-weight:700;color:var(--white);">${item.title || 'Untitled'}</div>
-          <div style="font-size:.72rem;color:var(--muted);margin-top:2px;">${item.summary || ''}</div>
+          <div style="font-weight:700;color:var(--white);">${_socEsc(item.title || 'Untitled')}</div>
+          <div style="font-size:.72rem;color:var(--muted);margin-top:2px;">${_socEsc(item.summary || '')}</div>
         </td>
-        <td><span class="badge badge-blue">${item.source_name || 'RSS'}</span></td>
-        <td><span class="badge ${item.status === 'promoted' ? 'badge-green' : 'badge-orange'}">${item.status || 'pending'}</span></td>
+        <td><span class="badge badge-blue">${_socEsc(item.source_name || 'RSS')}</span></td>
+        <td>
+          <span class="badge ${item.status === 'promoted' ? 'badge-green' : 'badge-orange'}">${_socEsc(item.status || 'pending')}</span>
+          ${item.status !== 'promoted' ? `<div style="font-size:.63rem;color:var(--muted);margin-top:3px;"><i class="fa-regular fa-clock" aria-hidden="true"></i> ${_formatExpiryLabel(item)}</div>` : ''}
+        </td>
         <td style="white-space:nowrap;">
-          <button class="btn btn-primary btn-sm" onclick="promoteNewsToDraft('${item.id}')">Curate into Draft</button>
-          <button class="btn btn-ghost btn-sm" style="color:#ef4444;" onclick="discardNewsItem('${item.id}')">Discard</button>
+          <button class="btn btn-primary btn-sm" onclick="promoteNewsToDraft('${_socEsc(item.id)}')">Curate into Draft</button>
+          <button class="btn btn-ghost btn-sm" style="color:#ef4444;" onclick="deleteNewsIntakeItem('${_socEsc(item.id)}', 'rss')"><i class="fa-solid fa-trash" aria-hidden="true"></i> Delete</button>
         </td>
       </tr>
     `).join('');
   } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state"><div class="empty-state-text">${err.message}</div></div></td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state"><div class="empty-state-text">${_socEsc(err.message)}</div></div></td></tr>`;
+  }
+};
+
+window.loadAiHeadlineQueue = async function() {
+  const out = document.getElementById('aiHeadlineResults');
+  const countEl = document.getElementById('aiHeadlineCount');
+  if (!out) return;
+  try {
+    const snap = await getDocs(query(collection(db, 'news_intake'), limit(120)));
+    const aiItems = [];
+    const expiredIds = [];
+    snap.docs.forEach(d => {
+      const data = { id: d.id, ...d.data() };
+      if (data.queue_type !== 'ai_discovery') return;
+      if (_isNewsIntakeExpired(data)) {
+        expiredIds.push(d.id);
+        return;
+      }
+      aiItems.push(data);
+    });
+    if (expiredIds.length) {
+      Promise.allSettled(expiredIds.map(eid => deleteDoc(doc(db, 'news_intake', eid)))).catch(() => {});
+    }
+    _aiSavedHeadlinesList = aiItems.sort((a, b) => _newsToMillis(b.fetched_at) - _newsToMillis(a.fetched_at));
+    renderAiHeadlineQueue();
+  } catch (err) {
+    if (countEl) countEl.textContent = 'Could not load saved headlines';
+    out.innerHTML = `<div style="padding:.8rem;border-radius:10px;background:var(--deep);border:1px solid var(--border);font-size:.76rem;color:var(--muted);">${_socEsc(err.message)}</div>`;
+  }
+};
+
+window.renderAiHeadlineQueue = function() {
+  const out = document.getElementById('aiHeadlineResults');
+  const countEl = document.getElementById('aiHeadlineCount');
+  const filterCat = (document.getElementById('aiSavedCatFilter')?.value || 'all').toLowerCase();
+  if (!out) return;
+
+  const filtered = _aiSavedHeadlinesList.filter(h => {
+    if (filterCat === 'all') return true;
+    const cat = String(h.category || h.search_category || '').toLowerCase();
+    const sCat = String(h.search_category || '').toLowerCase();
+    return cat === filterCat || sCat === filterCat;
+  });
+
+  if (countEl) {
+    countEl.textContent = `Showing ${filtered.length} result${filtered.length === 1 ? '' : 's'} (scroll for more) · Auto-deletes uncurated after 72h`;
+  }
+
+  if (!filtered.length) {
+    out.innerHTML = '<div style="padding:.95rem;border-radius:10px;background:var(--deep);border:1px dashed var(--border);font-size:.76rem;color:var(--muted);text-align:center;">No saved AI headlines in this category yet. Select a Category Focus above and click <strong>Discover Trending Headlines</strong>.</div>';
+    return;
+  }
+
+  out.innerHTML = filtered.map(h => {
+    const isCurated = h.status === 'promoted';
+    const catBadge = String(h.category || h.search_category || 'news').toUpperCase();
+    const refUrl = h.source_url || h.sourceUrl || '';
+    const title = h.title || h.headline || 'Untitled Headline';
+    return `
+      <div style="padding:.72rem .9rem;border-radius:10px;background:var(--deep);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:.8rem;flex-wrap:wrap;">
+        <div style="flex:1 1 320px;min-width:0;">
+          <div style="display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;margin-bottom:.2rem;">
+            <span class="badge badge-blue" style="font-size:.58rem;">${_socEsc(catBadge)}</span>
+            ${isCurated
+              ? '<span class="badge badge-green" style="font-size:.58rem;">Curated</span>'
+              : `<span class="badge badge-orange" style="font-size:.58rem;"><i class="fa-regular fa-clock" aria-hidden="true"></i> ${_formatExpiryLabel(h)}</span>`
+            }
+            <span style="font-size:.84rem;font-weight:700;color:var(--white);">${_socEsc(title)}</span>
+          </div>
+          <div style="font-size:.73rem;color:var(--muted);margin:.2rem 0;line-height:1.45;">${_socEsc(h.summary || '')}</div>
+          <div style="font-size:.69rem;color:var(--orange);">Angle: ${_socEsc(h.angle || '')}${refUrl ? ` · <a href="${_socEsc(refUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--blue);text-decoration:underline;">Verify Ref ↗</a>` : ''}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:.4rem;flex-shrink:0;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="curateAiHeadlineToDraft('${_socEsc(h.id)}')">Curate into Draft</button>
+          <button type="button" class="btn btn-ghost btn-sm" style="color:#ef4444;" onclick="deleteNewsIntakeItem('${_socEsc(h.id)}', 'ai')" title="Delete headline"><i class="fa-solid fa-trash" aria-hidden="true"></i> Delete</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+};
+
+window.curateAiHeadlineToDraft = async function(id) {
+  const item = _aiSavedHeadlinesList.find(x => x.id === id) || _aiCandidateHeadlines.find(x => (x.docId || x.id) === id);
+  if (!item) return;
+  const title = item.title || item.headline || 'Untitled Brief';
+  const cat = String(item.category || item.suggestedCategory || item.search_category || 'news').toLowerCase();
+  const safeCat = ['news', 'africa', 'education', 'career', 'research', 'announcements'].includes(cat) ? cat : 'news';
+  const format = safeCat === 'education' ? 'beginner_primer' : safeCat === 'research' ? 'deep_dive' : 'daily_brief';
+  const slug = slugifyAdminPost(title) || ('brief-' + id);
+  const draftExcerpt = (item.summary || title).slice(0, 185);
+  const starterHtml = `<p>${_socEsc(item.summary || title)}</p><h2>Editorial Angle</h2><p>${_socEsc(item.angle || 'Click AI Generate Full Blog Post above to research multiple independent sources and expand this topic into an original 900–1,150 word Sofe Node breakdown.')}</p>`;
+  const refUrl = item.source_url || item.sourceUrl || '';
+  const srcLog = refUrl ? [{
+    claim: title,
+    source_title: 'AI Discovery Ref',
+    published_date: new Date().toISOString().slice(0, 10),
+    url: refUrl,
+  }] : [];
+
+  try {
+    await Promise.all([
+      updateDoc(doc(db, 'news_intake', id), { status: 'promoted', promoted_at: serverTimestamp() }).catch(() => null),
+      setDoc(doc(db, 'blog', slug), {
+        id: slug,
+        slug,
+        title,
+        format,
+        category: safeCat,
+        excerpt: draftExcerpt,
+        snippet: draftExcerpt,
+        contentHtml: starterHtml,
+        sofe_perspective: '',
+        tags: [safeCat === 'africa' ? 'Africa Web3' : 'Web3 News', 'Sofe Node'],
+        source_headline: title,
+        source_urls: refUrl ? [refUrl] : [],
+        source_verification_log: srcLog,
+        author_id: 'sofe-research',
+        author: 'Sofe Research',
+        author_uid: window._adminUid || window._auth?.currentUser?.uid || '',
+        word_count: starterHtml.replace(/<[^>]+>/g, ' ').trim().split(/\s+/).filter(Boolean).length,
+        status: 'draft',
+        updated_at: serverTimestamp(),
+        created_at: serverTimestamp(),
+      }, { merge: true }),
+    ]);
+  } catch (err) {
+    console.warn('curateAiHeadlineToDraft save warning:', err);
+  }
+
+  await Promise.all([loadBlogPosts(), loadAiHeadlineQueue()]);
+  const draftBtn = Array.from(document.querySelectorAll('#blog-list-view .filter-btn')).find(b => /draft/i.test(b.textContent || ''));
+  filterBlogStatus('draft', draftBtn || null);
+  switchBlogTab('articles', document.querySelector('#blogSubTabs .sub-tab'), { keepEditor: true });
+  const savedPost = _allBlogPosts.find(p => p.id === slug || p.slug === slug) || {
+    id: slug,
+    slug,
+    title,
+    format,
+    category: safeCat,
+    excerpt: draftExcerpt,
+    contentHtml: starterHtml,
+    sofe_perspective: '',
+    tags: [safeCat === 'africa' ? 'Africa Web3' : 'Web3 News', 'Sofe Node'],
+    source_urls: refUrl ? [refUrl] : [],
+    source_verification_log: srcLog,
+  };
+  openBlogEditor(savedPost);
+  showToast('✓ Opened in Draft Editor! Click "AI Generate Full Blog Post" to expand with multi-source research + 9 quiz Qs.', 'success');
+};
+
+window.deleteNewsIntakeItem = async function(id, kind) {
+  try {
+    await deleteDoc(doc(db, 'news_intake', id));
+    if (kind === 'ai') {
+      _aiSavedHeadlinesList = _aiSavedHeadlinesList.filter(x => x.id !== id);
+      renderAiHeadlineQueue();
+    } else {
+      _newsIntakeList = _newsIntakeList.filter(x => x.id !== id);
+      await loadNewsIntake();
+    }
+    showToast('✓ Deleted from queue', 'success');
+  } catch (err) {
+    showToast('Delete failed: ' + err.message, 'error');
   }
 };
 
@@ -11124,24 +11444,52 @@ window.generateFullArticleFromEditor = async function() {
     return;
   }
   const btn = document.getElementById('btnEditorAiGenerate');
-  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> 1/2 Writing 900–1,150w Article…'; }
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> 1/3 Researching Sources…'; }
   try {
     const token = await window._auth?.currentUser?.getIdToken?.();
     const rawHtml = (document.getElementById('blogEditor')?.innerText || '').trim();
     const slugVal = (document.getElementById('blogSlug')?.value || document.getElementById('blogEditId')?.value || '').trim();
+    const catVal = document.getElementById('blogCategory')?.value || '';
+    const existingSummary = (document.getElementById('blogExcerpt')?.value || rawHtml.slice(0, 400)).trim();
+
+    // Step 1/3: Multi-source research in its own fast request (prevents 60s 502 timeouts)
+    let researchNotes = '';
+    let researchUrls = [];
+    try {
+      const rRes = await fetch('/api/admin/research-topic', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || '') },
+        body: JSON.stringify({
+          topic: titleVal,
+          existingSummary: existingSummary.slice(0, 300),
+          category: catVal,
+        }),
+      });
+      const rData = await parseAdminJsonResponse(rRes);
+      if (rRes.ok && !rData.__nonJson) {
+        researchNotes = rData.researchNotes || '';
+        researchUrls = Array.isArray(rData.researchUrls) ? rData.researchUrls : [];
+      }
+    } catch (_) {}
+
+    // Step 2/3: Single fast LLM article drafting call
+    if (btn) { btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> 2/3 Writing 900–1,150w Article…'; }
     const res = await fetch('/api/admin/generate-post', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || '') },
       body: JSON.stringify({
         selectedHeadline: titleVal,
         slug: slugVal,
-        category: document.getElementById('blogCategory')?.value || '',
+        category: catVal,
         sourceUrl: (document.getElementById('blogSourceUrl')?.value || '').trim(),
-        existingSummary: (document.getElementById('blogExcerpt')?.value || rawHtml.slice(0, 400)).trim(),
+        existingSummary,
         format: document.getElementById('blogFormat')?.value || 'deep_dive',
         pillar: document.getElementById('blogActivePillar')?.value || 'auto',
         regenerate: true,
         skipQuiz: true,
+        skipResearch: true,
+        researchNotes,
+        researchUrls,
         conditions: {
           wordCount: Number(document.getElementById('blogAiWordTarget')?.value || 1050),
           targetAudience: document.getElementById('aiCondAudience')?.value || 'African Web3 builders & learners',
@@ -11172,7 +11520,8 @@ window.generateFullArticleFromEditor = async function() {
     updateBlogSeoChecklist();
     await loadBlogPosts();
 
-    if (btn) { btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> 2/2 Generating 9 Quiz Qs…'; }
+    // Step 3/3: Generate 9 comprehension quiz questions
+    if (btn) { btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> 3/3 Generating 9 Quiz Qs…'; }
     try {
       const qRes = await fetch('/api/admin/generate-quiz', {
         method: 'POST',
@@ -11199,7 +11548,7 @@ window.promoteNewsToDraft = async function(id) {
   if (!item) return;
   const slug = slugifyAdminPost(item.title || '') || ('brief-' + id);
   const draftExcerpt = (item.summary || item.title || '').slice(0, 185);
-  const starterHtml = `<p>${_socEsc(item.summary || item.title || '')}</p><h2>Editorial Context (Pending AI Full Expansion)</h2><p>According to ${_socEsc(item.source_name || 'industry reporting')}, this development carries direct implications for African stablecoin and builder corridors. Click <strong>AI Generate Full Blog Post</strong> above to expand into a 900–1,150 word AdSense-ready breakdown with <a href="/academy">Sofe Node Academy</a> &amp; <a href="/cbie">CBIE</a> insights and a 9-question comprehension quiz.</p>`;
+  const starterHtml = `<p>${_socEsc(item.summary || item.title || '')}</p><h2>Editorial Context</h2><p>Click <strong>AI Generate Full Blog Post</strong> above to research multiple independent sources and expand this topic into an original 900–1,150 word Sofe Node breakdown with <a href="/academy">Sofe Node Academy</a> &amp; <a href="/cbie">CBIE</a> insights and a 9-question comprehension quiz.</p>`;
   const srcLog = [{
     claim: item.title || '',
     source_title: item.source_name || 'RSS Feed',
@@ -11259,10 +11608,7 @@ window.promoteNewsToDraft = async function(id) {
 };
 
 window.discardNewsItem = async function(id) {
-  try {
-    await updateDoc(doc(db, 'news_intake', id), { status: 'discarded' });
-    loadNewsIntake();
-  } catch (err) { showToast('Discard failed: ' + err.message, 'error'); }
+  return window.deleteNewsIntakeItem(id, 'rss');
 };
 
 // ── AI EDITORIAL & 9-QUESTION POOL PIPELINE + DRIVE GLOSSARY IMPORT ──────────
@@ -11315,7 +11661,6 @@ window.saveAiProviderConfig = async function() {
 
 window.discoverAiHeadlines = async function() {
   const btn = document.getElementById('btnDiscoverHeadlines');
-  const out = document.getElementById('aiHeadlineResults');
   const attr = document.getElementById('aiSearchAttribution');
   if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Searching…'; }
   try {
@@ -11327,31 +11672,20 @@ window.discoverAiHeadlines = async function() {
       body: JSON.stringify({
         category: selectedCat,
         niche: document.getElementById('aiCondNiche')?.value || 'crypto web3',
-        region: document.getElementById('aiCondRegion')?.value || 'africa and global',
+        region: selectedCat === 'africa' ? 'africa' : (document.getElementById('aiCondRegion')?.value || 'africa and global'),
         tone: document.getElementById('aiCondTone')?.value || 'analytical, no-hype',
-        count: 6,
+        count: 10,
       }),
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Discovery failed');
+    const data = await parseAdminJsonResponse(res);
+    if (!res.ok || data.__nonJson) throw new Error(data.error || 'Discovery failed');
     _aiCandidateHeadlines = data.headlines || [];
-    if (out) {
-      out.innerHTML = _aiCandidateHeadlines.map((h, i) => `
-        <div style="padding:.8rem .95rem;border-radius:10px;background:var(--deep);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:.85rem;flex-wrap:wrap;">
-          <div style="flex:1 1 320px;min-width:0;">
-            <div style="display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin-bottom:.2rem;">
-              <span class="badge badge-blue" style="text-transform:uppercase;font-size:.6rem;">${_socEsc(h.suggestedCategory || (selectedCat !== 'all' ? selectedCat : 'news'))}</span>
-              <span style="font-size:.86rem;font-weight:700;color:var(--white);">${_socEsc(h.headline)}</span>
-            </div>
-            <div style="font-size:.74rem;color:var(--muted);margin:.25rem 0;">${_socEsc(h.summary)}</div>
-            <div style="font-size:.71rem;color:var(--orange);">Angle: ${_socEsc(h.angle)} · <a href="${_socEsc(h.sourceUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--blue);text-decoration:underline;">Verify Ref ↗</a></div>
-          </div>
-          <button type="button" class="btn btn-primary btn-sm" id="btnGenPost_${i}" onclick="generateAiDraftFromHeadline(${i})">Generate Draft + 9 Quiz Qs</button>
-        </div>
-      `).join('');
-    }
+    const filterSel = document.getElementById('aiSavedCatFilter');
+    if (filterSel) filterSel.value = selectedCat;
+    await loadAiHeadlineQueue();
     if (attr && data.searchEntryPointHtml) attr.innerHTML = data.searchEntryPointHtml;
-    showToast(`✓ Found ${_aiCandidateHeadlines.length} grounded stories (${data.providerUsed})`, 'success');
+    const cleanedNote = data.expiredCleaned ? ` · cleaned ${data.expiredCleaned} expired` : '';
+    showToast(`✓ Found & saved ${_aiCandidateHeadlines.length} headlines (${data.providerUsed})${cleanedNote}`, 'success');
   } catch (err) {
     showToast('Headline discovery failed: ' + err.message, 'error');
   } finally {
@@ -11426,6 +11760,25 @@ window.generateDailyTrendingTrio = async function() {
       if (btn) btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Brief ${slot}/${stories.length}: Writing Article…`;
       renderProgress(`Processing brief ${slot}/${stories.length}: Writing "${story.headline}"…`);
       try {
+        let researchNotes = '';
+        let researchUrls = [];
+        try {
+          const rRes = await fetch('/api/admin/research-topic', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || '') },
+            body: JSON.stringify({
+              topic: story.headline,
+              existingSummary: (story.summary || '').slice(0, 300),
+              category: selectedCat !== 'all' ? selectedCat : (story.suggestedCategory || 'news'),
+            }),
+          });
+          const rData = await parseAdminJsonResponse(rRes);
+          if (rRes.ok && !rData.__nonJson) {
+            researchNotes = rData.researchNotes || '';
+            researchUrls = Array.isArray(rData.researchUrls) ? rData.researchUrls : [];
+          }
+        } catch (_) {}
+
         const pRes = await fetch('/api/admin/generate-post', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || '') },
@@ -11443,6 +11796,9 @@ window.generateDailyTrendingTrio = async function() {
             dailyBriefSlot: slot,
             autoSchedule,
             skipQuiz: true,
+            skipResearch: true,
+            researchNotes,
+            researchUrls,
             conditions: {
               ...conditions,
               wordCount: Math.max(950, Number(conditions.wordCount || 1020) || 1020),
@@ -11492,64 +11848,7 @@ window.generateDailyTrendingTrio = async function() {
 window.generateAiDraftFromHeadline = async function(idx) {
   const h = _aiCandidateHeadlines[idx];
   if (!h) return;
-  const btn = document.getElementById(`btnGenPost_${idx}`);
-  if (btn) { btn.disabled = true; btn.textContent = '1/2 Writing Article…'; }
-  try {
-    const token = await window._auth?.currentUser?.getIdToken?.();
-    const selectedCat = document.getElementById('aiCondCategory')?.value || 'all';
-    const res = await fetch('/api/admin/generate-post', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || '') },
-      body: JSON.stringify({
-        selectedHeadline: h.headline,
-        sourceUrl: h.sourceUrl,
-        existingSummary: h.summary || '',
-        category: h.suggestedCategory || (selectedCat !== 'all' ? selectedCat : ''),
-        format: selectedCat === 'education' ? 'beginner_primer' : selectedCat === 'research' ? 'deep_dive' : 'daily_brief',
-        regenerate: true,
-        skipQuiz: true,
-        conditions: {
-          targetAudience: document.getElementById('aiCondAudience')?.value || '',
-          wordCount: Number(document.getElementById('aiCondWords')?.value || 1050),
-          tone: document.getElementById('aiCondTone')?.value || '',
-          requiredKeywords: document.getElementById('aiCondKeywords')?.value || '',
-          bannedWords: document.getElementById('aiCondBanned')?.value || '',
-        },
-      }),
-    });
-    const data = await parseAdminJsonResponse(res);
-    if (!res.ok || data.__nonJson) throw new Error(data.error || 'Generation failed');
-
-    if (btn) btn.textContent = '2/2 Generating 9 Quiz Qs…';
-    let quizCount = 0;
-    let quizErrMsg = '';
-    try {
-      const qRes = await fetch('/api/admin/generate-quiz', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || '') },
-        body: JSON.stringify({ slug: data.slug }),
-      });
-      const qData = await parseAdminJsonResponse(qRes);
-      if (!qRes.ok || qData.__nonJson) throw new Error(qData.error || 'Quiz generation failed');
-      quizCount = qData.quizPoolCount || 0;
-    } catch (qErr) {
-      quizErrMsg = qErr.message;
-    }
-
-    await loadBlogPosts();
-    switchBlogTab('articles', document.querySelector('#blogSubTabs .sub-tab'), { keepEditor: true });
-    editBlogPost(data.slug);
-    if (quizCount > 0) {
-      await loadFullQuizPoolEditor(data.slug);
-      showToast(`✓ Draft "${data.title}" (${data.wordCount}w) + ${quizCount} quiz questions saved!`, 'success');
-    } else {
-      showToast(`Draft saved (${data.wordCount}w), but quiz generation failed: ${quizErrMsg}. Click "AI Generate 9 Quiz Qs" to retry.`, 'error');
-    }
-  } catch (err) {
-    showToast('Draft generation error: ' + err.message, 'error');
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = 'Generate Draft + 9 Quiz Qs'; }
-  }
+  return window.curateAiHeadlineToDraft(h.docId || h.id);
 };
 
 window.loadFullQuizPoolEditor = async function(explicitSlug) {

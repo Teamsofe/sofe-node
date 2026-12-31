@@ -1,10 +1,12 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { adminDb, getAdminAuth, FieldValue } from '@/lib/firebaseAdmin';
+import { cleanupExpiredNewsIntake, NEWS_INTAKE_TTL_MS } from '@/lib/newsIntakeCleanup';
 
 export const dynamic = 'force-dynamic';
 
 const RSS_FEEDS = [
+  { name: 'TechCabal', url: 'https://techcabal.com/feed/' },
   { name: 'CoinDesk', url: 'https://www.coindesk.com/arc/outboundfeeds/rss/' },
   { name: 'Cointelegraph', url: 'https://cointelegraph.com/rss' },
   { name: 'Decrypt', url: 'https://decrypt.co/feed' },
@@ -34,7 +36,7 @@ function decodeXml(str = '') {
 
 function parseRssItems(xml = '', sourceName = 'Feed') {
   const items = [];
-  const blocks = [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].slice(0, 8);
+  const blocks = [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].slice(0, 10);
   for (const m of blocks) {
     const block = m[1];
     const title = decodeXml((block.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '');
@@ -70,6 +72,9 @@ export async function POST(req) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  const cleanupRes = await cleanupExpiredNewsIntake().catch(() => ({ deletedCount: 0 }));
+  const expiresAtDate = new Date(Date.now() + NEWS_INTAKE_TTL_MS);
+
   let fetched = 0;
   let queued = 0;
   const errors = [];
@@ -95,8 +100,10 @@ export async function POST(req) {
         if (existing.exists) continue;
         await ref.set({
           ...item,
+          queue_type: 'rss_daily',
           status: 'pending',
           fetched_at: FieldValue.serverTimestamp(),
+          expires_at: expiresAtDate,
         });
         queued++;
       }
@@ -105,5 +112,5 @@ export async function POST(req) {
     }
   }
 
-  return NextResponse.json({ ok: true, fetched, queued, errors });
+  return NextResponse.json({ ok: true, fetched, queued, expiredCleaned: cleanupRes?.deletedCount || 0, errors });
 }
