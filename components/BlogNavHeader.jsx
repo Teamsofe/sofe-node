@@ -9,14 +9,6 @@ import {
   ARTICLE_FORMATS,
 } from '@/lib/editorialData';
 
-const SEO_VERTICAL_PILLS = [
-  { label: 'Web3 & Crypto', href: '/blog?category=news', cat: 'news' },
-  { label: 'African Tech', href: '/blog?category=africa', cat: 'africa' },
-  { label: 'Regulation', href: '/blog?category=research&q=policy', cat: 'research', q: 'policy' },
-  { label: 'Bounties & Jobs', href: '/blog?category=career', cat: 'career' },
-  { label: 'Beginner Guides', href: '/blog?category=education&format=beginner_primer', cat: 'education', format: 'beginner_primer' },
-];
-
 export default function BlogNavHeader({
   mode = 'hub',
   activeCat = 'all',
@@ -142,27 +134,6 @@ export default function BlogNavHeader({
                 <p className="blog-hub-sub">
                   Sharp reporting across African tech startups, blockchain infrastructure, AI, and Web3 careers.
                 </p>
-                <div className="blog-seo-pills" role="navigation" aria-label="Explore core topics">
-                  {SEO_VERTICAL_PILLS.map((pill) => (
-                    <Link
-                      key={pill.label}
-                      href={pill.href}
-                      className="blog-seo-pill"
-                      onClick={(e) => {
-                        if (onSelectCategory) {
-                          e.preventDefault();
-                          onSelectCategory(pill.cat);
-                          if (pill.format && onSelectFormat) onSelectFormat(pill.format);
-                          else if (onSelectFormat) onSelectFormat('all');
-                          if (pill.q && onSearchChange) onSearchChange(pill.q);
-                          else if (onSearchChange) onSearchChange('');
-                        }
-                      }}
-                    >
-                      {pill.label}
-                    </Link>
-                  ))}
-                </div>
               </div>
             </div>
           ) : (

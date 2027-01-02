@@ -6,23 +6,26 @@ import { extractYouTubeId } from '@/lib/sanitizeHtml';
 export default function SidebarVideoAdCard({ videoAd }) {
   const containerRef = useRef(null);
   const iframeRef = useRef(null);
+  const userMutedRef = useRef(false);
+  const isPlayingRef = useRef(false);
+  const fallbackTimerRef = useRef(null);
   const [activated, setActivated] = useState(false);
-  const [mutedAuto, setMutedAuto] = useState(true);
+  const [isMuted, setIsMuted] = useState(false);
 
   const videoId = videoAd?.youtube_url ? extractYouTubeId(videoAd.youtube_url) : '';
+
+  const sendCmd = (func, args = []) => {
+    try {
+      iframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ event: 'command', func, args }),
+        '*'
+      );
+    } catch (_) {}
+  };
 
   useEffect(() => {
     if (!videoId || typeof window === 'undefined' || !containerRef.current) return;
     const node = containerRef.current;
-
-    const sendCmd = (func) => {
-      try {
-        iframeRef.current?.contentWindow?.postMessage(
-          JSON.stringify({ event: 'command', func, args: [] }),
-          '*'
-        );
-      } catch (_) {}
-    };
 
     const obs = new IntersectionObserver(
       (entries) => {
@@ -40,6 +43,84 @@ export default function SidebarVideoAdCard({ videoAd }) {
     obs.observe(node);
     return () => obs.disconnect();
   }, [videoId]);
+
+  // Listen for YouTube player state + handle browser autoplay-with-sound fallback
+  useEffect(() => {
+    if (!activated || typeof window === 'undefined') return;
+
+    const onMessage = (e) => {
+      try {
+        const data = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+        if (!data || !iframeRef.current || e.source !== iframeRef.current.contentWindow) return;
+        const playerState =
+          data.event === 'onStateChange' ? data.info :
+          data.event === 'infoDelivery' ? data.info?.playerState :
+          undefined;
+        if (playerState === 1) {
+          isPlayingRef.current = true;
+          if (fallbackTimerRef.current) {
+            clearTimeout(fallbackTimerRef.current);
+            fallbackTimerRef.current = null;
+          }
+        }
+        if (data.event === 'infoDelivery' && typeof data.info?.muted === 'boolean') {
+          setIsMuted(data.info.muted);
+        }
+      } catch (_) {}
+    };
+
+    const onFirstGesture = () => {
+      if (!userMutedRef.current) {
+        sendCmd('unMute');
+        sendCmd('setVolume', [100]);
+        sendCmd('playVideo');
+        setIsMuted(false);
+      }
+      window.removeEventListener('pointerdown', onFirstGesture);
+      window.removeEventListener('keydown', onFirstGesture);
+      window.removeEventListener('touchstart', onFirstGesture);
+    };
+
+    window.addEventListener('message', onMessage);
+    window.addEventListener('pointerdown', onFirstGesture, { passive: true });
+    window.addEventListener('keydown', onFirstGesture, { passive: true });
+    window.addEventListener('touchstart', onFirstGesture, { passive: true });
+
+    // If unmuted autoplay is blocked on cold load, fall back to muted autoplay so video still plays
+    fallbackTimerRef.current = setTimeout(() => {
+      if (!isPlayingRef.current && !userMutedRef.current) {
+        sendCmd('mute');
+        sendCmd('playVideo');
+        setIsMuted(true);
+      }
+    }, 1100);
+
+    return () => {
+      window.removeEventListener('message', onMessage);
+      window.removeEventListener('pointerdown', onFirstGesture);
+      window.removeEventListener('keydown', onFirstGesture);
+      window.removeEventListener('touchstart', onFirstGesture);
+      if (fallbackTimerRef.current) {
+        clearTimeout(fallbackTimerRef.current);
+        fallbackTimerRef.current = null;
+      }
+    };
+  }, [activated]);
+
+  const handleToggleMute = (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    const nextMuted = !isMuted;
+    userMutedRef.current = nextMuted;
+    setIsMuted(nextMuted);
+    if (nextMuted) {
+      sendCmd('mute');
+    } else {
+      sendCmd('unMute');
+      sendCmd('setVolume', [100]);
+      sendCmd('playVideo');
+    }
+  };
 
   if (!videoAd || !videoAd.youtube_url || !videoId) return null;
 
@@ -91,7 +172,8 @@ export default function SidebarVideoAdCard({ videoAd }) {
 
       <div
         onClick={() => {
-          setMutedAuto(false);
+          userMutedRef.current = false;
+          setIsMuted(false);
           setActivated(true);
         }}
         role={activated ? undefined : 'button'}
@@ -99,7 +181,8 @@ export default function SidebarVideoAdCard({ videoAd }) {
         onKeyDown={(e) => {
           if (!activated && (e.key === 'Enter' || e.key === ' ')) {
             e.preventDefault();
-            setMutedAuto(false);
+            userMutedRef.current = false;
+            setIsMuted(false);
             setActivated(true);
           }
         }}
@@ -115,15 +198,53 @@ export default function SidebarVideoAdCard({ videoAd }) {
         }}
       >
         {activated ? (
-          <iframe
-            ref={iframeRef}
-            src={`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&mute=${mutedAuto ? 1 : 0}&playsinline=1&rel=0&enablejsapi=1`}
-            title={title || `${label} video`}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            allowFullScreen
-            referrerPolicy="strict-origin-when-cross-origin"
-            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }}
-          />
+          <>
+            <iframe
+              ref={iframeRef}
+              onLoad={() => {
+                try {
+                  iframeRef.current?.contentWindow?.postMessage(
+                    JSON.stringify({ event: 'listening' }),
+                    '*'
+                  );
+                } catch (_) {}
+              }}
+              src={`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&mute=0&playsinline=1&rel=0&enablejsapi=1`}
+              title={title || `${label} video`}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }}
+            />
+            <button
+              type="button"
+              onClick={handleToggleMute}
+              aria-label={isMuted ? 'Unmute video' : 'Mute video'}
+              title={isMuted ? 'Unmute video' : 'Mute video'}
+              style={{
+                position: 'absolute',
+                bottom: 10,
+                right: 10,
+                zIndex: 12,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                padding: '0.32rem 0.68rem',
+                borderRadius: 999,
+                background: 'rgba(4, 8, 15, 0.84)',
+                border: '1px solid rgba(255, 255, 255, 0.28)',
+                color: '#fff',
+                fontSize: '0.68rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                backdropFilter: 'blur(8px)',
+                boxShadow: '0 4px 14px rgba(0, 0, 0, 0.4)',
+              }}
+            >
+              <i className={`fa-solid ${isMuted ? 'fa-volume-xmark' : 'fa-volume-high'}`} aria-hidden="true" />
+              <span>{isMuted ? 'Unmute' : 'Mute'}</span>
+            </button>
+          </>
         ) : (
           <>
             <img

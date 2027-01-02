@@ -4,16 +4,6 @@ import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { EVENT_CATEGORIES, formatEventDateWAT, isTopSofeEvent } from '@/lib/eventsHelper';
 
-const CRAWL_EVENT_LINKS = [
-  { label: 'Lagos Events', href: '/events?city=Lagos', city: 'Lagos' },
-  { label: 'Abuja Events', href: '/events?city=Abuja', city: 'Abuja' },
-  { label: 'Nairobi Meetups', href: '/events?city=Nairobi&category=Meetup', city: 'Nairobi', category: 'Meetup' },
-  { label: 'Accra Campus Nodes', href: '/events?city=Accra&category=Campus%20Node', city: 'Accra', category: 'Campus Node' },
-  { label: 'Online Workshops', href: '/events?category=Workshop', category: 'Workshop' },
-  { label: 'Hackathons', href: '/events?category=Hackathon', category: 'Hackathon' },
-  { label: 'Conferences', href: '/events?category=Conference', category: 'Conference' },
-];
-
 export default function EventsHubClient({ initialEvents = [] }) {
   const [events, setEvents] = useState(initialEvents);
   const [loading, setLoading] = useState(false);
@@ -100,7 +90,7 @@ export default function EventsHubClient({ initialEvents = [] }) {
         .se-hero-cta { display: flex; justify-content: center; gap: 0.6rem; flex-wrap: wrap; }
         .se-btn-primary { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.6rem 1.15rem; border-radius: 10px; background: linear-gradient(135deg, #FF8A00 0%, #E65100 100%); color: #fff; font-weight: 800; font-size: 0.82rem; text-decoration: none; border: none; cursor: pointer; box-shadow: 0 8px 20px rgba(255,138,0,0.22); }
         .se-btn-ghost { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.6rem 1.1rem; border-radius: 10px; background: var(--panel); color: var(--white); font-weight: 700; font-size: 0.82rem; text-decoration: none; border: 1px solid var(--border); cursor: pointer; }
-        .se-filter-bar { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 0.65rem 0.85rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; margin-bottom: 0.55rem; }
+        .se-filter-bar { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 0.65rem 0.85rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; margin-bottom: 1.1rem; }
         .se-search-wrap { flex: 1 1 220px; position: relative; min-width: 0; }
         .se-search-wrap i { position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 0.82rem; pointer-events: none; }
         .se-search-wrap input, .se-select { width: 100%; box-sizing: border-box; background: var(--black); color: var(--white); border: 1px solid var(--border); border-radius: 9px; padding: 0.58rem 0.8rem; font-size: 0.82rem; outline: none; }
@@ -155,7 +145,7 @@ export default function EventsHubClient({ initialEvents = [] }) {
       </section>
 
       {/* Filter & Sort Bar */}
-      <div className="se-filter-bar" role="region" aria-label="Event search, filter and sort" style={{ marginBottom: '0.55rem' }}>
+      <div className="se-filter-bar" role="region" aria-label="Event search, filter and sort" style={{ marginBottom: '1.1rem' }}>
         <div className="se-seg" role="tablist" aria-label="Event timeframe">
           {[
             { id: 'upcoming', label: 'Upcoming' },
@@ -202,75 +192,6 @@ export default function EventsHubClient({ initialEvents = [] }) {
             <option value="all">All Cities</option>
             {cities.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
-        )}
-      </div>
-
-      {/* Crawlable City & Category Links (SEO sitelinks & fast browsing) */}
-      <div
-        role="navigation"
-        aria-label="Browse events by city and category"
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: '0.45rem',
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginBottom: '1rem',
-        }}
-      >
-        {CRAWL_EVENT_LINKS.map((item) => {
-          const active =
-            (item.city && city.toLowerCase() === item.city.toLowerCase()) ||
-            (!item.city && item.category && category.toLowerCase() === item.category.toLowerCase());
-          return (
-            <Link
-              key={item.label}
-              href={item.href}
-              onClick={(e) => {
-                e.preventDefault();
-                setCity(item.city || 'all');
-                setCategory(item.category || 'all');
-                setScope('all');
-              }}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                padding: '0.32rem 0.78rem',
-                borderRadius: 999,
-                fontSize: '0.72rem',
-                fontWeight: 600,
-                textDecoration: 'none',
-                background: active ? 'rgba(255,138,0,0.16)' : 'var(--panel)',
-                border: active ? '1px solid #FF8A00' : '1px solid var(--border)',
-                color: active ? '#FF8A00' : 'var(--muted)',
-              }}
-            >
-              {item.label}
-            </Link>
-          );
-        })}
-        {(city !== 'all' || category !== 'all' || scope !== 'upcoming' || search.trim()) && (
-          <button
-            type="button"
-            onClick={() => {
-              setCity('all');
-              setCategory('all');
-              setScope('upcoming');
-              setSearch('');
-            }}
-            style={{
-              background: 'transparent',
-              border: '1px dashed var(--border)',
-              color: 'var(--white)',
-              padding: '0.32rem 0.75rem',
-              borderRadius: 999,
-              fontSize: '0.7rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            Reset
-          </button>
         )}
       </div>
 

@@ -657,15 +657,34 @@ export default function DashboardClient() {
     try {
       if (refCode) {
         const refsSnap = await getDocs(query(collection(db, 'referrals'), where('referrer_code', '==', refCode), limit(100)));
-        const rawRefs = refsSnap.docs.map((d) => d.data());
+        const rawRefs = refsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
 
-        const enriched = rawRefs.map((r) => ({
-          ...r,
-          foundation_complete: r.foundation_complete === true || r.status === 'qualified' || r.status === 'completed',
-          career_enrolled: r.career_enrolled === true || r.has_paid === true,
-          email_verified: r.email_verified === true || r.status === 'verified'
-        }));
-        setReferrals(enriched);
+        // Deduplicate by referred_user_id so duplicate legacy referral docs never inflate counts
+        const byReferred = new Map();
+        rawRefs.forEach((r) => {
+          const key = r.referred_user_id || r.referee_id || r.referred_email || r.id;
+          const prev = byReferred.get(key);
+          const fDone = r.foundation_complete === true || r.status === 'qualified' || r.status === 'completed';
+          const cDone = r.career_enrolled === true || r.has_paid === true;
+          const eVer = r.email_verified === true || r.status === 'verified' || r.status === 'valid';
+          if (!prev) {
+            byReferred.set(key, {
+              ...r,
+              foundation_complete: fDone,
+              career_enrolled: cDone,
+              email_verified: eVer,
+            });
+          } else {
+            byReferred.set(key, {
+              ...prev,
+              ...r,
+              foundation_complete: prev.foundation_complete || fDone,
+              career_enrolled: prev.career_enrolled || cDone,
+              email_verified: prev.email_verified || eVer,
+            });
+          }
+        });
+        setReferrals(Array.from(byReferred.values()));
       }
 
       // Fetch platform payout configuration
@@ -3333,9 +3352,9 @@ export default function DashboardClient() {
                 </div>
               </div>
 
-              {/* Referral Tuition Milestones (3 verified -> ₦5,000 · 10 verified -> 50% OFF Career Track) */}
+              {/* Referral Tuition Milestones (3 Foundation Grads -> ₦5,000 · 10 Foundation Grads -> 50% OFF Career Track) */}
               {(() => {
-                const verifiedRefCount = referrals.filter((r) => r.email_verified === true || r.emailVerified === true || r.verified === true || r.status === 'verified' || r.foundation_complete === true).length;
+                const foundationGradCount = referrals.filter((r) => r.foundation_complete === true).length;
                 const m3Claimed = tuitionVouchers.some((v) => v.source_type === 'referral_milestone' && Number(v.source_milestone) === 3);
                 const m10Claimed = tuitionVouchers.some((v) => v.source_type === 'referral_milestone' && Number(v.source_milestone) === 10);
                 return (
@@ -3352,11 +3371,11 @@ export default function DashboardClient() {
                           <i className="fa-solid fa-gift" style={{ color: '#FF8A00' }} aria-hidden="true" /> Referral Tuition Milestones
                         </div>
                         <div style={{ fontSize: '0.72rem', color: 'var(--muted, rgba(200,215,240,0.68))' }}>
-                          Earn non-withdrawable Career Track tuition credits as your referrals verify their email.
+                          Earn non-withdrawable Career Track tuition credits as your referrals complete the Foundation Course.
                         </div>
                       </div>
                       <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#5B8CFF' }}>
-                        {verifiedRefCount} Verified Referral{verifiedRefCount === 1 ? '' : 's'}
+                        {foundationGradCount} Foundation Graduate{foundationGradCount === 1 ? '' : 's'}
                       </span>
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '0.8rem' }}>
@@ -3364,13 +3383,14 @@ export default function DashboardClient() {
                         { target: 3, reward: '₦5,000 Tuition Credit', claimed: m3Claimed },
                         { target: 10, reward: '50% OFF Career Track', claimed: m10Claimed },
                       ].map((m) => {
-                        const pct = Math.min(100, Math.round((verifiedRefCount / m.target) * 100));
-                        const unlocked = verifiedRefCount >= m.target;
+                        const pct = Math.min(100, Math.round((foundationGradCount / m.target) * 100));
+                        const unlocked = foundationGradCount >= m.target;
+                        const remaining = m.target - foundationGradCount;
                         return (
                           <div key={m.target} style={{ padding: '0.8rem 0.95rem', borderRadius: 10, background: 'var(--deep, #080E1A)', border: '1px solid var(--border, rgba(200,215,240,0.14))' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
-                              <strong style={{ fontSize: '0.8rem', color: 'var(--white, #fff)' }}>{m.target} Verified → {m.reward}</strong>
-                              <span style={{ fontSize: '0.68rem', color: unlocked ? '#10b981' : 'var(--muted, #94a3b8)', fontWeight: 700 }}>{Math.min(verifiedRefCount, m.target)}/{m.target}</span>
+                              <strong style={{ fontSize: '0.8rem', color: 'var(--white, #fff)' }}>{m.target} Foundation Grads → {m.reward}</strong>
+                              <span style={{ fontSize: '0.68rem', color: unlocked ? '#10b981' : 'var(--muted, #94a3b8)', fontWeight: 700 }}>{Math.min(foundationGradCount, m.target)}/{m.target}</span>
                             </div>
                             <div style={{ height: 6, borderRadius: 99, background: 'rgba(200,215,240,0.12)', overflow: 'hidden', marginBottom: '0.55rem' }}>
                               <div style={{ width: `${pct}%`, height: '100%', background: unlocked ? '#10b981' : '#5B8CFF', transition: 'width 0.3s ease' }} />
@@ -3394,7 +3414,7 @@ export default function DashboardClient() {
                                   cursor: unlocked ? 'pointer' : 'not-allowed'
                                 }}
                               >
-                                {claimingMilestone === m.target ? 'Claiming…' : unlocked ? `Claim ${m.reward}` : `${m.target - verifiedRefCount} more to unlock`}
+                                {claimingMilestone === m.target ? 'Claiming…' : unlocked ? `Claim ${m.reward}` : `${remaining} more Foundation grad${remaining === 1 ? '' : 's'} to unlock`}
                               </button>
                             )}
                           </div>
@@ -3435,7 +3455,7 @@ export default function DashboardClient() {
                       </span>
                     </div>
                     <div style={{ fontSize: '0.74rem', color: 'var(--muted, rgba(200,215,240,0.68))', marginTop: '0.2rem' }}>
-                      Earned from on-time course completions (10% · 7 days) or referral milestones (₦5,000 / 50% · 30 days).
+                      Earned from on-time course completions (10% · 7 days) or Foundation referral milestones (₦5,000 / 50% · 30 days).
                     </div>
                   </div>
                   <Link

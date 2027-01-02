@@ -142,36 +142,10 @@ export default function AcademyClient() {
         .acad-sub {
           font-size: 0.86rem;
           color: var(--muted);
-          margin: 0 auto 0.78rem;
+          margin: 0 auto 0.55rem;
           line-height: 1.48;
           max-width: 660px;
         }
-        .acad-pillar-links {
-          display: flex;
-          flex-wrap: wrap;
-          justify-content: center;
-          gap: 0.45rem;
-        }
-        .acad-pillar-link {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.35rem;
-          padding: 0.42rem 0.9rem;
-          border-radius: 9px;
-          background: var(--panel);
-          border: 1px solid var(--border);
-          color: var(--white);
-          font-size: 0.76rem;
-          font-weight: 700;
-          text-decoration: none;
-        }
-        .acad-pillar-link:first-child {
-          background: linear-gradient(135deg, #FF8A00 0%, #E65100 100%);
-          border-color: transparent;
-          color: #fff;
-        }
-        .acad-pillar-link:hover { border-color: var(--orange); color: var(--orange); }
-        .acad-pillar-link:first-child:hover { color: #fff; opacity: 0.92; }
         .acad-controls-desk {
           display: grid;
           grid-template-columns: 225px minmax(0, 1fr) 225px;
@@ -266,9 +240,6 @@ export default function AcademyClient() {
           .acad-heading-col { text-align: center; }
           .acad-h1 { font-size: 1.18rem; text-align: center; }
           .acad-sub { font-size: 0.76rem; margin: 0 auto 0.45rem; text-align: center; }
-          .acad-pillar-links { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scrollbar-width: none; }
-          .acad-pillar-links::-webkit-scrollbar { display: none; }
-          .acad-pillar-link { white-space: nowrap; flex-shrink: 0; font-size: 0.68rem; padding: 0.32rem 0.7rem; }
         }
       `}</style>
 
@@ -306,18 +277,6 @@ export default function AcademyClient() {
               <p className="acad-sub">
                 Move beyond passive tutorials—complete structured tracks, earn XP, ship verified protocol bounties, and unlock paid fellowships.
               </p>
-              <div className="acad-pillar-links" role="navigation" aria-label="Academy pillars">
-                <a
-                  href="#courses-catalogue"
-                  onClick={() => setActiveFilter('foundation')}
-                  className="acad-pillar-link"
-                >
-                  Foundational Tracks
-                </a>
-                <Link href="/cbie" className="acad-pillar-link">CBIE Certification</Link>
-                <Link href="/bounties" className="acad-pillar-link">Vetted Bounties</Link>
-                <Link href="/glossary" className="acad-pillar-link">Daily XP &amp; Word of the Day</Link>
-              </div>
             </div>
           </div>
 

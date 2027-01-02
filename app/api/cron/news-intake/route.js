@@ -7,6 +7,9 @@ export const dynamic = 'force-dynamic';
 
 const RSS_FEEDS = [
   { name: 'TechCabal', url: 'https://techcabal.com/feed/' },
+  { name: 'Techpoint Africa', url: 'https://techpoint.africa/feed/' },
+  { name: 'Disrupt Africa', url: 'https://disruptafrica.com/feed/' },
+  { name: 'Web3 Jobs & Grants', url: 'https://news.google.com/rss/search?q=web3+grants+OR+bounties+OR+blockchain+jobs+hiring&hl=en-US&gl=US&ceid=US:en' },
   { name: 'CoinDesk', url: 'https://www.coindesk.com/arc/outboundfeeds/rss/' },
   { name: 'Cointelegraph', url: 'https://cointelegraph.com/rss' },
   { name: 'Decrypt', url: 'https://decrypt.co/feed' },

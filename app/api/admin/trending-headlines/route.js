@@ -45,11 +45,11 @@ export async function POST(req) {
   const body = await req.json().catch(() => ({}));
   const category = resolveDiscoveryCategory(body.category || 'all');
   const catProfile = CATEGORY_DISCOVERY_PROFILES[category] || CATEGORY_DISCOVERY_PROFILES.all;
-  const niche = sanitizeUntrustedText(body.niche || 'crypto and web3', 100);
+  const niche = sanitizeUntrustedText(body.niche || 'web3, crypto, and tech', 100);
   const rawRegion = sanitizeUntrustedText(body.region || 'africa and global', 80);
   const region =
     category === 'africa'
-      ? 'Africa ONLY — Nigeria, Kenya, South Africa, Ghana, Rwanda, Egypt, Morocco, and pan-African Web3, fintech & crypto markets'
+      ? 'Africa ONLY — Nigeria, Kenya, South Africa, Ghana, Rwanda, Egypt, Morocco, and pan-African Web3, fintech, AI, and tech startup ecosystems'
       : rawRegion;
   const tone = sanitizeUntrustedText(body.tone || 'analytical, no-hype', 80);
   const count = Math.min(12, Math.max(3, parseInt(body.count || '10', 10) || 10));
@@ -84,13 +84,20 @@ export async function POST(req) {
   if (keys.hasGoogleKey) {
     try {
       // Step 1: Real-time web discovery via Gemini Google Search Grounding (separate from JSON schema)
-      const africaRule =
-        category === 'africa'
-          ? ' STRICT GEOGRAPHY RULE: Every single story MUST be directly about an African country, African regulator (CBN, SEC Nigeria, CMA Kenya, FSCA, etc.), African exchange/startup, or African crypto adoption corridor. Do NOT return pure US or European regulatory stories.'
-          : '';
+      let categoryRule = '';
+      if (category === 'africa') {
+        categoryRule =
+          ' STRICT GEOGRAPHY & ECOSYSTEM RULE: Every single story MUST cover happenings across the African Web3 OR African Tech ecosystem (startups, venture funding, fintech, mobile money, AI/developer hubs, exchanges, or African regulators like CBN, SEC Nigeria, CMA Kenya, FSCA). Do NOT return pure US or European stories.';
+      } else if (category === 'career') {
+        categoryRule =
+          ' STRICT OPPORTUNITIES RULE: Every item MUST highlight an active, currently OPEN Web3/tech job opening, hiring wave, protocol grant program (e.g., Ethereum, Arbitrum, Optimism, Solana, Base, Polygon, Stellar, Superteam, Gitcoin), fellowship, hackathon, or paid bounty accessible to remote/African builders. Include concrete role types, grant pools, or deadlines when available.';
+      } else if (category === 'all') {
+        categoryRule =
+          ' ONE-STOP WEB3 & TECH MIX RULE: Return a balanced mix that MUST include (a) at least 2–3 open Web3/tech jobs, active protocol grants, or paid bounty programs; (b) at least 2–3 happenings across the African Web3 & Tech ecosystems (startups, fintech, AI, funding, regulation); and (c) top global Web3 & tech stories from the past 24–72 hours.';
+      }
       const searchRes = await runGoogleSearchDiscovery({
-        system: `You are an experienced Web3 financial & technology editor at Sofe Node. Identify real, verifiable trending topics from the past 24-72 hours with factual neutrality and zero hype. Cross-reference multiple credible sources wherever possible.${africaRule}`,
-        prompt: `Find the ${count} most important recent trending topics for category "${catProfile.label}" covering: ${catProfile.queryHint}. Additional niche filter: "${niche}". Region focus: "${region}". Prefer stories corroborated by multiple independent credible sources (official announcements, regulatory updates, data reports, and industry coverage). Avoid meme token promotion. Include direct source references.${africaRule}`,
+        system: `You are an experienced Web3 financial & technology editor at Sofe Node, building a one-stop Web3 and Tech publication. Identify real, verifiable trending topics, opportunities, and ecosystem happenings from the past 24-72 hours with factual neutrality and zero hype. Cross-reference multiple credible sources wherever possible.${categoryRule}`,
+        prompt: `Find the ${count} most important recent items for category "${catProfile.label}" covering: ${catProfile.queryHint}. Additional niche filter: "${niche}". Region focus: "${region}". Prefer stories corroborated by official protocol announcements, job/grant portals, startup funding disclosures, regulatory updates, and credible tech/crypto coverage. Avoid meme token promotion. Include direct source references.${categoryRule}`,
       });
       candidateSourceMaterial = searchRes.rawText;
       groundingUrls = searchRes.groundingUrls;
@@ -112,9 +119,13 @@ export async function POST(req) {
       ? intakeSnap.docs.map((d) => d.data()).filter((i) => i.title && i.source_url)
       : [];
     if (category === 'africa' && rssRows.length) {
-      const africaRe = /\b(africa|african|nigeria|nigerian|kenya|kenyan|ghana|south africa|rwanda|egypt|morocco|naira|cbn|techcabal|yellow card|busha|quidax|luno|valr|mpesa|m-pesa)\b/i;
+      const africaRe = /\b(africa|african|nigeria|nigerian|kenya|kenyan|ghana|south africa|rwanda|egypt|morocco|naira|cbn|techcabal|techpoint|disrupt africa|yellow card|busha|quidax|luno|valr|mpesa|m-pesa|startup|fintech)\b/i;
       const africaMatches = rssRows.filter((r) => africaRe.test(`${r.title} ${r.summary || ''}`));
       if (africaMatches.length >= 2) rssRows = africaMatches;
+    } else if (category === 'career' && rssRows.length) {
+      const careerRe = /\b(job|jobs|hiring|career|grant|grants|bounty|bounties|fellowship|hackathon|remote|developer|engineer|apply|funded|scholarship|program)\b/i;
+      const careerMatches = rssRows.filter((r) => careerRe.test(`${r.title} ${r.summary || ''}`));
+      if (careerMatches.length >= 2) rssRows = careerMatches;
     }
     if (!rssRows.length) {
       return NextResponse.json(

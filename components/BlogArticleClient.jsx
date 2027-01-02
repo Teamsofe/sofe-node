@@ -131,38 +131,128 @@ export default function BlogArticleClient({
   const leftRailRef = useRef(null);
   const rightRailRef = useRef(null);
 
-  // Lazy YouTube autoplay-on-scroll + click-to-play unmuted inside article body
+  // Lazy YouTube autoplay-on-scroll (sound ON until muted) + visible bottom-right Mute/Unmute button
   useEffect(() => {
     const root = proseRef.current;
     if (!root || typeof window === 'undefined') return;
     const embeds = Array.from(root.querySelectorAll('.sofe-yt-lazy[data-yt-id]'));
     if (embeds.length === 0) return;
 
-    const mountIframe = (el, mute = true) => {
+    const sendYtCmd = (el, func, args = []) => {
+      try {
+        const frame = el.querySelector('iframe');
+        frame?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), '*');
+      } catch (_) {}
+    };
+
+    const setMuteUi = (btn, muted) => {
+      if (!btn) return;
+      btn.setAttribute('aria-label', muted ? 'Unmute video' : 'Mute video');
+      btn.setAttribute('title', muted ? 'Unmute video' : 'Mute video');
+      btn.innerHTML = `<i class="fa-solid ${muted ? 'fa-volume-xmark' : 'fa-volume-high'}" aria-hidden="true"></i><span>${muted ? 'Unmute' : 'Mute'}</span>`;
+    };
+
+    const timers = [];
+    const activeEntries = [];
+
+    const mountIframe = (el) => {
       const ytId = el.getAttribute('data-yt-id') || '';
       const ytTitle = el.getAttribute('data-yt-title') || 'Embedded YouTube video';
       if (!ytId || el.dataset.ytLoaded === '1') return;
       el.dataset.ytLoaded = '1';
+      el.dataset.ytUserMuted = '0';
+      el.dataset.ytMuted = '0';
+      el.dataset.ytPlaying = '0';
       el.innerHTML = '';
+
       const iframe = document.createElement('iframe');
-      iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?autoplay=1&mute=${mute ? 1 : 0}&playsinline=1&rel=0&enablejsapi=1`;
+      iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?autoplay=1&mute=0&playsinline=1&rel=0&enablejsapi=1`;
       iframe.title = ytTitle;
       iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
       iframe.allowFullscreen = true;
       iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+      iframe.addEventListener('load', () => {
+        try {
+          iframe.contentWindow?.postMessage(JSON.stringify({ event: 'listening' }), '*');
+        } catch (_) {}
+      });
       el.appendChild(iframe);
+
+      const muteBtn = document.createElement('button');
+      muteBtn.type = 'button';
+      muteBtn.className = 'sofe-yt-mute-btn';
+      setMuteUi(muteBtn, false);
+      muteBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        ev.preventDefault();
+        const nextMuted = el.dataset.ytMuted !== '1';
+        el.dataset.ytUserMuted = nextMuted ? '1' : '0';
+        el.dataset.ytMuted = nextMuted ? '1' : '0';
+        setMuteUi(muteBtn, nextMuted);
+        if (nextMuted) {
+          sendYtCmd(el, 'mute');
+        } else {
+          sendYtCmd(el, 'unMute');
+          sendYtCmd(el, 'setVolume', [100]);
+          sendYtCmd(el, 'playVideo');
+        }
+      });
+      el.appendChild(muteBtn);
+
+      activeEntries.push({ el, iframe, muteBtn });
+
+      const t = setTimeout(() => {
+        if (el.dataset.ytPlaying !== '1' && el.dataset.ytUserMuted !== '1') {
+          sendYtCmd(el, 'mute');
+          sendYtCmd(el, 'playVideo');
+          el.dataset.ytMuted = '1';
+          setMuteUi(muteBtn, true);
+        }
+      }, 1100);
+      timers.push(t);
     };
 
-    const sendYtCmd = (el, func) => {
+    const onMessage = (e) => {
       try {
-        const frame = el.querySelector('iframe');
-        frame?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*');
+        const data = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+        if (!data) return;
+        const entry = activeEntries.find((x) => e.source === x.iframe.contentWindow);
+        if (!entry) return;
+        const playerState =
+          data.event === 'onStateChange' ? data.info :
+          data.event === 'infoDelivery' ? data.info?.playerState :
+          undefined;
+        if (playerState === 1) entry.el.dataset.ytPlaying = '1';
+        if (data.event === 'infoDelivery' && typeof data.info?.muted === 'boolean') {
+          entry.el.dataset.ytMuted = data.info.muted ? '1' : '0';
+          setMuteUi(entry.muteBtn, data.info.muted);
+        }
       } catch (_) {}
     };
 
+    const onFirstGesture = () => {
+      activeEntries.forEach(({ el, muteBtn }) => {
+        if (el.dataset.ytUserMuted !== '1') {
+          sendYtCmd(el, 'unMute');
+          sendYtCmd(el, 'setVolume', [100]);
+          sendYtCmd(el, 'playVideo');
+          el.dataset.ytMuted = '0';
+          setMuteUi(muteBtn, false);
+        }
+      });
+      window.removeEventListener('pointerdown', onFirstGesture);
+      window.removeEventListener('keydown', onFirstGesture);
+      window.removeEventListener('touchstart', onFirstGesture);
+    };
+
+    window.addEventListener('message', onMessage);
+    window.addEventListener('pointerdown', onFirstGesture, { passive: true });
+    window.addEventListener('keydown', onFirstGesture, { passive: true });
+    window.addEventListener('touchstart', onFirstGesture, { passive: true });
+
     const clickHandlers = [];
     embeds.forEach((el) => {
-      const onClick = () => mountIframe(el, false);
+      const onClick = () => mountIframe(el);
       el.addEventListener('click', onClick);
       clickHandlers.push([el, onClick]);
     });
@@ -173,7 +263,7 @@ export default function BlogArticleClient({
           const el = entry.target;
           if (entry.isIntersecting) {
             if (el.dataset.ytLoaded !== '1') {
-              mountIframe(el, true);
+              mountIframe(el);
             } else {
               sendYtCmd(el, 'playVideo');
             }
@@ -188,6 +278,11 @@ export default function BlogArticleClient({
 
     return () => {
       obs.disconnect();
+      timers.forEach(clearTimeout);
+      window.removeEventListener('message', onMessage);
+      window.removeEventListener('pointerdown', onFirstGesture);
+      window.removeEventListener('keydown', onFirstGesture);
+      window.removeEventListener('touchstart', onFirstGesture);
       clickHandlers.forEach(([el, fn]) => el.removeEventListener('click', fn));
     };
   }, [sanitizedHtml]);
